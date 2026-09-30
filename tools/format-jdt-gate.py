@@ -228,7 +228,7 @@ def dry_run_incremental(java, lib_dir, build_dir, xml, src_dir, changed_files):
         dump = Path(td) / "dump"
         dump.mkdir()
         rc = dry_run(java, lib_dir, build_dir, xml, src_dir,
-                     files_list=changed_files, dump_dir=dump)
+                     files_list=changed_files, dump_dir=dump, emit=False)
         if rc == 0:
             # rc 0 恒等价 wrapper differ==0，故该事实可确定性断言
             log("PASS（本 change 改动文件全部与 profile 一致）")
@@ -286,10 +286,17 @@ def _closure_ready(lib):
 # ---------- 干跑 ----------
 
 def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=None,
-          files_list=None, dump_dir=None):
+          files_list=None, dump_dir=None, emit=True):
     """files_list：显式文件集（相对路径列表，对应 Java --files-file）。
     提供时仅检查该子集（替代目录全量 walk）——用于 CI/外部工具精确指定文件。
-    dump_dir：--dump-dir 透传（wrapper 写 differ 文件 formatted 副本，P51 增量差分用）。"""
+    dump_dir：--dump-dir 透传（wrapper 写 differ 文件 formatted 副本，P51 增量差分用）。
+    emit：是否由本函数输出 Gate Result。**Result 的 emit 责任归最外层调用者** ——
+        `dry_run_incremental` 会调用本函数，若两者都 emit 则同一进程输出两行 JSON，
+        违反附一「Result 必须单行」并被附四 R3 判为 E5（N5）。故增量路径传 emit=False。"""
+    def out(stage, outcome, facts, diagnostics, code):
+        """emit 受开关约束：被增量路径调用时只返回 code，由外层统一 emit。"""
+        return emit_result(stage, outcome, facts, diagnostics, code) if emit else code
+
     lib_dir = Path(lib_dir)
     build_dir = Path(build_dir)
     cp = f"{lib_dir}/*{os.pathsep}{build_dir}"   # 闭包 jar 目录通配（分隔符按平台 os.pathsep）
@@ -300,7 +307,7 @@ def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=Non
                  "-d", str(build_dir), str(WRAPPER_SRC)])
         if r.returncode != 0:
             log(f"javac 失败: {r.stderr.strip()[:300]}")
-            return emit_result("env", "failed", {}, {"error": f"javac 失败: {r.stderr.strip()[:300]}"}, 3)
+            return out("env", "failed", {}, {"error": f"javac 失败: {r.stderr.strip()[:300]}"}, 3)
     cmd = [str(java), "-cp", cp, "JdtFormatCheck", str(xml), str(src_dir)]
     if apply:
         cmd.append("--apply")
@@ -320,15 +327,15 @@ def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=Non
         log(f"wrapper 运行失败（rc={r.returncode}）: {r.stderr.strip()[:300] or r.stdout.strip()[:300]}")
         # wrapper 仅退出 0/1/2（System.exit 仅 2 处：用法错误 / differ 判定），
         # 故此处 rc 必为 2 或 stdout 缺 files= —— 属工具启动/输出异常，非代码质量。
-        return emit_result("env", "failed", {"wrapper_rc": r.returncode},
-                           {"error": r.stderr.strip()[:300] or r.stdout.strip()[:300]}, 3)
+        return out("env", "failed", {"wrapper_rc": r.returncode},
+                   {"error": r.stderr.strip()[:300] or r.stdout.strip()[:300]}, 3)
     log(r.stdout.strip())
     if apply:
         # apply 模式：wrapper 已完成写回（exit 0），检查结果由 git diff 承担。
         # 写回完成 ≠ 检查通过，故不记 passed；apply 的 Result Contract 已延后（V1 排除），
         # 以 unclassified 标记而非编造 stage/outcome。双保险：main 已拦截 --json+--apply。
-        return emit_result("unclassified", "failed", {},
-                           {"deferred": "apply 模式 Result Contract 延后（V1 排除）"}, 0)
+        return out("unclassified", "failed", {},
+                   {"deferred": "apply 模式 Result Contract 延后（V1 排除）"}, 0)
     differ = 0
     for line in r.stdout.splitlines():
         if "differ=" in line:
@@ -337,7 +344,7 @@ def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=Non
             except Exception:
                 pass
     # differ 阈值（DIFF_WARN_MAX_FILES=5）：0=passed / 1..5=warned / >5=failed
-    return emit_result(
+    return out(
         "check", "passed" if differ == 0 else "warned" if differ <= DIFF_WARN_MAX_FILES else "failed",
         {"differ": differ}, {},
         0 if differ == 0 else (1 if differ <= DIFF_WARN_MAX_FILES else 2),

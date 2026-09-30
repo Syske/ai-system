@@ -741,3 +741,105 @@ $ python3 tools/format-jdt-gate.py <src> --changed --batch --json --skip
 | **A2** | 暂缓（Gate 产品语义，不影响 Runtime Contract） |
 | **B2-03** | 独立处理（引号路径解析，与本轮无关） |
 | **N2 / D1** | V2 |
+
+---
+
+# N5 修复（Implemented，2026-09-30）
+
+`format-jdt-c2 --changed` 曾**违反单行 Result Contract**，位于 D2 目标路径上。
+
+## 不变量
+
+```text
+一个 Gate invocation → 一个合法 Result → stdout 恰好一行 JSON
+```
+
+## 修法：emit 责任归最外层调用者
+
+`dry_run` 增加 `emit=True` 开关，并以局部辅助 `out(...)` 约束其内部 4 个出口
+（`javac 失败` · `wrapper 失败` · `apply` 延后 · `differ` 判定）；
+`dry_run_incremental` 调用时传 `emit=False`，由自己统一 emit。
+
+```text
+dry_run_incremental
+    └─ dry_run(..., emit=False)      ← 只返回 code，不输出
+    └─ emit_result(...)              ← 唯一出口
+```
+
+**未改**：Result Schema · Registry · Interpreter · Runner · `--changed` 语义 · N3a/N3b。
+
+## 验证：七项要求全部满足
+
+| # | 要求 | 结果 |
+|---|---|---|
+| 1 | `--changed` 正常路径 → 恰好 1 行 | ✅ |
+| 2 | `--changed` 无改动 → 恰好 1 行 | ✅ |
+| 3 | `--changed` 有差异 → 恰好 1 行 | ✅ |
+| 4 | `--batch` 非增量路径 → 不受影响 | ✅ |
+| 5 | **真实 Runner 走 `--changed`** → 不再 E5 | ✅（`executed` / `check/passed`，非 `execution-failed`） |
+| 6 | 删除任一 emit → 测试失败 | ✅（4 处全部） |
+| 7 | 增加第二个 emit → 测试失败 | ✅（2 处全部） |
+
+> **要求 5 的实现方式**：在**内存副本**的 Registry 上给 `format-jdt-c2` 加
+> `--changed`，**真 Registry 不动** —— 测试断言了「真 Registry 当前不含
+> `--changed`」作为前提。这正是 **Capability Revalidation 原则**的应用：
+> **先证明能力真实可用，再决定是否接入 Registry。**
+
+## Failure-Proof：8/8 变异全部被捕获
+
+| # | 变异 | 结果 |
+|---|---|---|
+| 6-a | 删除 `rc==0` 分支的 emit | FAILED (1) |
+| 6-b | 删除阈值分支的 emit | FAILED (4) |
+| 6-c | 撤销 `emit=False`（**恢复双发**） | FAILED (5) |
+| 6-d | 删除 `not-applicable` 分支的 emit | FAILED (1) |
+| 7-a | `dry_run` 内部再加一次 emit | FAILED (6) |
+| 7-b | `env`（javac）出口绕过 `out` 开关 | FAILED (1) |
+| 7-c | `env`（wrapper）出口绕过 `out` 开关 | FAILED (1) |
+
+## 修复过程中补上的三处测试覆盖缺口
+
+| # | 缺口 | 补法 |
+|---|---|---|
+| 1 | `rc == 0` 增量分支**无覆盖** —— 删掉它的 emit 测试仍全绿 | 构造「两版均合规但有真实 diff」的内容，走 `rc==0` 分支 |
+| 2 | `not-applicable`（存量基线全豁免）分支**无覆盖** | 提交含 tab 行的存量债，再只改动另一处干净内容 |
+| 3 | `env` 失败分支的 `out()` 开关**无覆盖** —— 首版「绕过 out 开关」变异测不出 | 直接单测 `dry_run`，并**置 `_JSON_MODE = True`** |
+
+> 第 3 处的原因值得记录：`format-jdt-gate` 的 `emit_result` 受 `_JSON_MODE`
+> 门控（附三引入），首版直接调 `dry_run` 未置该标志 → `emit=True` 也不输出 →
+> 变异无法被观察。**测试必须先确认被测机制在测试条件下真的生效。**
+
+## 另一处测试自身缺陷
+
+`NOISY` 样本原为「多余空行」，但实测 `differ=0`（不触发 JDT 重排），
+使「要求 3」退化为与「要求 1」同路径。已换成确实触发重排的内容
+（单行 `if`），并新增 `BASELINE_1/2` 样本。
+
+> 与 D2-6 的两次同类问题一致：**验证样本若不真正触发目标路径，
+> 测试通过但没有区分力。**
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1013 OK**（1002 → 1013，+11） |
+| N5 套件 | 11 OK |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+## 后续顺序（按裁定）
+
+```text
+N5 修复                    ✅ 本节
+Failure-Proof              ✅ 8/8
+真实 Runner --changed 验证  ✅ 要求 5
+        ↓
+重新裁定 N3a/N3b           ⬜
+        ↓
+再决定是否把 --changed 接入 Registry  ⬜
+```
+
+> **不立即把 `--changed` 加入 Registry。** 先确认「Gate 宣称支持的每条执行
+> 模式，都能独立通过 Result Contract + Runner」—— 与 Capability Revalidation
+> 原则一致：**先证明能力真实存在，再把能力接入 Registry。**
