@@ -233,8 +233,11 @@ class TestRealRunnerWithChanged(N5Base):
         reg = gr.load_registry(REPO)
         for g in reg["gates"]["develop"]:
             if g["name"] == "format-jdt-c2":
-                self.assertNotIn("--changed", g["cmd"],
-                                 "前提：真 Registry 当前不含 --changed")
+                # 2026-09-30 起 `--changed` 已被 Registry 正式采纳（门禁语义
+                # 裁定 B），故此处**不再**断言「Registry 不含 --changed」。
+                # 那条前提在 N5 当时成立，Adoption 后失效 —— 继续断言它等于
+                # 要求 Registry 永久不得采纳该能力，与裁定直接冲突。
+                # 现在改为幂等补齐：Registry 若已含 --changed 则保持原样。
                 g["cmd"] = g["cmd"].replace("--json", "--json --changed")
         return reg
 

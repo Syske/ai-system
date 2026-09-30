@@ -1612,3 +1612,145 @@ templates/runtime/runtime-develop.md:272  comment-lint.py fix … --diff（remed
 ```
 
 **继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
+
+---
+
+# ③④ 裁定落定 + Registry Adoption + D2 重验（2026-09-30）
+
+## 最终裁定
+
+| 项目 | 裁定 |
+|---|---|
+| Develop scope | **changed** |
+| 存量违规 | **接受豁免** |
+| 豁免是否留痕 | **必须**（已完成） |
+| Full verification | **需要建立** |
+| 是否现在实现 full workflow | **不需要** |
+| 是否阻塞 Registry Adoption | **不阻塞** |
+| full 能力最终挂哪里 | **后续独立裁定** |
+
+## 留痕（`config/main-chain-capabilities.yaml`）
+
+Develop Gate Scope Contract + Baseline Exemption + Full Verification Debt
+写入 Registry，紧邻 `gates: develop`。核心措辞按裁定原文：
+
+> `--changed` intentionally excludes unchanged files from the develop gate.
+> Existing violations in unchanged files are treated as baseline and are NOT
+> a develop failure. Full-scope verification is responsible for detecting
+> repository-wide baseline violations.
+
+并显式写入禁止性表述：看到 `baseline_files: 0` **不得**判为漏检 bug，
+**不得**以「修复」为名把 `--changed` 改回全量。
+
+> 留痕若只写在报告里，会在某次 Registry 编辑中丢失。
+> 因此新增 `TestScopeContractTraceability`（5 项）把它**钉住**。
+
+### Full Verification Debt（明确记录，未偿还）
+
+> 当前系统尚无正式的 repository-wide / full-scope 门禁。develop Registry 是
+> 这三个 Gate 在整个系统中唯一的门禁调用点，因此存量问题不会在 develop 中
+> 暴露，只能通过后续专项 / 人工扫描发现。后续应建立独立的 full verification
+> 能力（挂载位置待独立裁定）。
+
+**不通过扩展 D2 偿还** —— 否则会把「Runtime Stable / Develop Integration
+与 Gate 产品语义分离」重新混在一起。
+
+## ④ Capability Revalidation
+
+新 adopted 单元 `format-jdt-c2 {--batch, --changed}` 经 Runner 实测：
+
+```text
+混合 worktree（deleted+rename+staged+untracked+modified）
+  exit 0  executed  check/warned  {'new_diff_files': 4, 'baseline_files': 0, 'changed': 4}
+含存量违规的 worktree
+  exit 0  executed  check/warned  {'new_diff_files': 1, 'baseline_files': 0, 'changed': 1}
+```
+
+`{--batch}`（full）重新登记为 `auxiliary` + verified —— **full 模式保留**
+为 Gate 自身能力，裁定的只是 develop 采用 changed。
+
+## ⑤ Registry Adoption
+
+```text
+format-check    {src} --changed --json --check-commit      （未变）
+comment-lint    {src} --diff --json                        （未变）
+format-jdt-c2   {src} --batch --changed --json [--skip]    ← 本次唯一改动
+```
+
+## ⑥ D2 Contract / Failure-Proof 重验
+
+| 范围 | 结果 |
+|---|---|
+| D2 / Runner / Template / Faults（118 例） | **OK** |
+| 真实 develop 端到端（读真实 Registry，无覆盖） | **exit 0  decision pass** |
+
+```text
+含存量违规 worktree -> exit 0 decision pass
+  format-check    executed  check/warned  {'FAIL': 0, 'WARN': 2}
+  comment-lint    executed  check/warned  {'DELETE': 0, 'REVIEW': 1, 'actionable': 1, ...}
+  format-jdt-c2   executed  check/warned  {'new_diff_files': 1, 'baseline_files': 0, 'changed': 1}
+```
+
+> `baseline_files: 0` 出现在**通过**的 develop 中 —— 这正是契约的直接后果，
+> 而非漏检。
+
+## Failure-Proof：8/8 捕获（含两处新发现）
+
+| 探针 | 捕获者 |
+|---|---|
+| 删除整段 Scope Contract 留痕 | `test_scope_contract_is_traced_in_registry` |
+| 豁免措辞改成「**是** develop failure」 | `test_baseline_exemption_wording_is_explicit` |
+| 谎称 Full Verification Debt **已偿还** | `test_full_verification_debt_is_recorded` |
+| 谎称 Gate full 模式**已移除** | `test_full_mode_is_retained_as_gate_capability` |
+| 抹掉 `baseline_files: 0` 不得判为漏检的声明 | `test_baseline_zero_is_not_a_bug` |
+| Registry 引入未验证新参数 `--turbo` | `test_registry_only_declares_verified_cells` |
+| 从矩阵删掉新组合格（组件冒充组合） | `test_combination_cannot_be_substituted_by_components` |
+| JDT 退回 `--batch`（全量） | `test_adopted_cells_match_registry_exactly` + **新增** `test_adopted_commands_are_change_scoped` |
+| comment-lint 去掉 `--diff`（全量） | **新增** `test_adopted_commands_are_change_scoped` |
+
+### 新发现（第四处装饰性断言）
+
+Adoption 后把 `--changed` 改回全量，`test_adopted_scope_is_recorded`
+**未捕获**。原因：它只校验 `ADOPTED_SCOPE` **常量自身的自洽性，不读
+Registry**；而组合检查也不失败，因为 full 组合本身也是已验证能力。
+
+> 一个名字里带「scope is recorded」的测试，实际并不验证 scope ——
+> **测试名承诺的语义必须真的被断言**。
+
+已新增 **Registry 派生的**防回退断言：develop 的每个 enabled 门禁都必须
+带变更范围标记（`--changed` / `--diff`），否则失败。修正后 JDT 与
+comment-lint 两条回退路径均被捕获。
+
+## 一处已失效的测试前提
+
+`test_n5_single_result` 原有前提断言「真 Registry 当前不含 `--changed`」。
+该前提在 N5 当时成立，**Adoption 后失效** —— 继续断言它等于要求 Registry
+永久不得采纳该能力，与裁定直接冲突。已改为**幂等补齐**（Registry 若已含
+`--changed` 则保持原样），保留测试目的（单行 Result + Runner 接受）。
+
+> 前提断言与被测行为是两回事。前提被裁定推翻时，应更新前提，
+> 而不是删除测试，也不是让测试继续要求旧前提成立。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1038 OK**（1032 → 1038，+6） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `path-audit` | BROKEN (0) |
+
+## 状态
+
+```text
+① 门禁语义裁定 B                          ✅
+② 三 Gate changed-scope 一致性            ✅ 检查对象已是同一集合
+③ 存量豁免接受 + 留痕                     ✅ 含 5 项钉住测试
+④ Capability Revalidation                 ✅ 新组合格实测通过
+⑤ Registry Adoption                       ✅ JDT 收敛到 --batch --changed
+⑥ develop Contract / D2 Failure-Proof     ✅ 118 例 OK + 真实 develop exit 0
+Full Verification Debt                    ⬜ 未偿还（需独立 full verification）
+```
+
+**继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2

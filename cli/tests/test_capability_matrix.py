@@ -90,7 +90,7 @@ MATRIX = (
     # ── adopted：Registry 当前真实执行的 command 组合 ────────────────────
     ("format-check",    "--changed --check-commit",      frozenset({"--changed", "--check-commit"}),   "adopted",   True),
     ("comment-lint",    "--diff",                        frozenset({"--diff"}),                         "adopted",   True),
-    ("format-jdt-c2",   "--batch",                       frozenset({"--batch"}),                       "adopted",   True),
+    ("format-jdt-c2",   "--batch --changed",             frozenset({"--batch", "--changed"}),           "adopted",   True),
     # ── auxiliary：已验证但未被采用的候选，**不能替代上面的组合验证** ──────
     ("format-check",    "default",                       frozenset(),                                   "auxiliary", True),
     ("format-check",    "--changed",                     frozenset({"--changed"}),                     "auxiliary", True),
@@ -98,6 +98,8 @@ MATRIX = (
     ("comment-lint",    "default",                       frozenset(),                                   "auxiliary", True),
     ("format-jdt-c2",   "default",                       frozenset(),                                   "auxiliary", True),
     ("format-jdt-c2",   "--changed",                     frozenset({"--changed"}),                     "auxiliary", True),
+    # full 模式**保留**（Gate 自身能力，裁定只是 develop 改用 changed）
+    ("format-jdt-c2",   "--batch（全量）",                 frozenset({"--batch"}),                       "auxiliary", True),
     # ── deferred / disabled ──────────────────────────────────────────────
     ("format-jdt-c2",   "--apply",                       frozenset({"--apply"}),                       "deferred",  False),
     ("checkstyle-gate", "default",                       frozenset(),                                   "disabled",  False),
@@ -115,8 +117,14 @@ MATRIX = (
 ADOPTED_SCOPE = {
     ("format-check", frozenset({"--changed", "--check-commit"})): "changed",
     ("comment-lint", frozenset({"--diff"})): "hunks",
-    ("format-jdt-c2", frozenset({"--batch"})): "full",
+    ("format-jdt-c2", frozenset({"--batch", "--changed"})): "hunks",
 }
+
+# 门禁语义裁定（2026-09-30）：**B —— develop 采用「本次变更代码门禁」**。
+# 三个 adopted 单元的检查范围已统一为变更范围。
+# 存量豁免（baseline_files: 0）是有意取舍，不是漏检 —— 措辞与 Debt 留痕在
+# config/main-chain-capabilities.yaml，由 TestScopeContractTraceability 钉住。
+BASELINE_EXEMPTION = frozenset({"--batch", "--changed"})
 
 COLUMNS = ("gate", "mode", "flags", "kind", "verified")
 
@@ -290,7 +298,31 @@ class TestRuleEnforcement(CapabilityMatrixBase):
             ("comment-lint", "default"),
             ("format-jdt-c2", "default"),
             ("format-jdt-c2", "--changed"),
+            ("format-jdt-c2", "--batch（全量）"),
         }, "候选能力名单已变动 —— 需同步 Capability Revalidation 记录")
+
+    def test_adopted_commands_are_change_scoped(self):
+        """**Registry 派生的防回退断言**：develop 的每个门禁都必须带变更范围标记。
+
+        为什么需要这条：`test_adopted_scope_is_recorded` 只校验
+        `ADOPTED_SCOPE` 常量自身的自洽性，**不读 Registry** —— 把
+        `--changed` 从 cmd 删掉时它不会失败（Failure-Proof 已实测）。
+        而组合检查也不会失败，因为 full 组合本身也是已验证能力。
+
+        裁定 B 的核心承诺是「develop 采用本次变更代码门禁」。若有人为了
+        「修复 `baseline_files: 0`」而把某个门禁改回全量，本测试必须失败。
+        """
+        SCOPE_FLAGS = frozenset({"--changed", "--diff"})
+        for gate, g in _registry_gates().items():
+            if not g.get("enabled", False):
+                continue
+            flags = _flags_of(g["cmd"])
+            self.assertTrue(
+                flags & SCOPE_FLAGS,
+                f"{gate} 的 develop command {sorted(flags)} 不带任何变更范围标记"
+                f"（{sorted(SCOPE_FLAGS)}）—— 裁定 B 要求 develop 采用本次变更"
+                f"代码门禁，改回全量等于把 Task Verification 与 Repository "
+                f"Baseline Verification 重新混在一起")
 
     def test_adopted_scope_is_recorded(self):
         """每个 adopted 单元都必须记录**实测检查范围**（维度④）。
@@ -306,11 +338,15 @@ class TestRuleEnforcement(CapabilityMatrixBase):
             scopes[row["gate"]] = ADOPTED_SCOPE[(row["gate"], row["flags"])]
         # 现状：format-check / comment-lint 是变更范围，JDT 是全量 worktree。
         # 采纳任何 --changed 候选前必须先决定 develop 的门禁语义。
+        # 裁定 B 之后：三个 adopted 单元范围**已统一**为变更范围。
+        # 若此处出现 "full"，说明有人把 JDT 改回了全量 —— 那会绕过裁定。
         self.assertEqual(scopes, {
             "format-check": "changed",
             "comment-lint": "hunks",
-            "format-jdt-c2": "full",
+            "format-jdt-c2": "hunks",
         }, "adopted 单元的实测范围已变动 —— 需重新评估 develop 门禁语义")
+        self.assertNotIn("full", scopes.values(),
+                         "adopted 单元不得为全量范围（裁定 B：develop = changed）")
 
     def test_no_adopted_deferred_or_disabled(self):
         """deferred / disabled 单元不得被 Registry 声明。"""
@@ -323,6 +359,65 @@ class TestRuleEnforcement(CapabilityMatrixBase):
                     g and g.get("enabled", False)
                     and _flags_of(g["cmd"]) == row["flags"],
                     f"{row['gate']} {row['mode']} 为 {row['kind']}，不得被 Registry 声明")
+
+
+class TestScopeContractTraceability(unittest.TestCase):
+    """Develop 门禁范围契约必须在 Registry 附近**留痕**，且不可被静默删除。
+
+    存量豁免是**有意取舍**。若不留痕，未来看到
+    `format-jdt-c2` 报 `baseline_files: 0` 的人会把它当成漏检 bug，
+    并以「修复」为名把 `--changed` 改回全量 —— 那等于把 Task Verification
+    与 Repository Baseline Verification 重新混在一起。
+
+    留痕若只写在报告里，会在某次 Registry 编辑中丢失。因此钉住它。
+    """
+
+    REGISTRY = REPO / "config/main-chain-capabilities.yaml"
+
+    def _text(self):
+        return self.REGISTRY.read_text(encoding="utf-8")
+
+    def test_scope_contract_is_traced_in_registry(self):
+        t = self._text()
+        for needed in (
+            "Develop Gate Scope Contract",
+            "本次工作区发生变更且当前存在的源码文件",
+            "存量豁免（Baseline Exemption）",
+        ):
+            self.assertIn(needed, t, f"Registry 缺少范围契约留痕：{needed}")
+
+    def test_baseline_exemption_wording_is_explicit(self):
+        """豁免措辞必须明确到不可能被误读为缺陷。"""
+        t = self._text()
+        for needed in (
+            "intentionally excludes unchanged files",
+            "are NOT",
+            "a develop failure",
+            "Full-scope verification is responsible",
+        ):
+            self.assertIn(needed, t, f"存量豁免措辞不完整：{needed}")
+
+    def test_baseline_zero_is_not_a_bug(self):
+        t = self._text()
+        self.assertIn("baseline_files: 0", t,
+                      "缺少「baseline_files: 0 不得判为漏检」的显式声明")
+        self.assertIn("不得", t, "缺少禁止性表述")
+
+    def test_full_verification_debt_is_recorded(self):
+        """Full Verification Debt 必须留痕，且不得声称已偿还。"""
+        t = self._text()
+        self.assertIn("Full Verification Debt", t, "缺少 Full Verification Debt 记录")
+        debt = t[t.index("Full Verification Debt"):]
+        self.assertIn("未偿还", debt[:200], "Debt 未标记为未偿还")
+        self.assertIn("不阻塞", debt[:600], "未声明该 Debt 不阻塞 Registry Adoption")
+
+    def test_full_mode_is_retained_as_gate_capability(self):
+        """裁定的是 develop 的范围，**不是**删除 Gate 的 full 模式。"""
+        t = self._text()
+        i = t.index("Full Verification Debt")
+        seg = t[max(0, i - 900):i]
+        self.assertIn("full 模式**保留**", seg,
+                      "未声明 Gate 的 full 模式被保留")
 
 
 if __name__ == "__main__":

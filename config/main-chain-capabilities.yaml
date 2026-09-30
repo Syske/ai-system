@@ -69,6 +69,38 @@ capabilities:
 #   反例（真实发生）：format-jdt-c2 --changed 曾违反单行 Result Contract，
 #   若当时直接加进本 cmd，develop 会立刻变成 exit 2 / Gate Execution: FAILED。
 #   能力矩阵见 reports/P79-V1-AUDIT.md「Capability Matrix」。
+#
+# ── Develop Gate Scope Contract（2026-09-30 裁定）────────────────────────
+#
+# Develop 的门禁范围 = **本次工作区发生变更且当前存在的源码文件**：
+#   modified / untracked / staged new / renamed 新路径  -> 纳入
+#   deleted / renamed 旧路径                          -> 排除（文件不存在）
+#   clean 或无匹配源码                                -> not-applicable
+#
+# 存量豁免（Baseline Exemption）—— **有意取舍，不是漏检**：
+#   `--changed` intentionally excludes unchanged files from the develop gate.
+#   Existing violations in unchanged files are treated as baseline and are NOT
+#   a develop failure. Full-scope verification is responsible for detecting
+#   repository-wide baseline violations.
+#
+#   实测依据：format-jdt-c2 从 --batch（全量）收敛到 --batch --changed 后，
+#   facts 从 {differ: 2} 变为 {new_diff_files: 1, baseline_files: 0}。
+#   看到 `baseline_files: 0` 时，那是本契约的直接结果，
+#   **不得**判为漏检 bug，也**不得**以「修复」为名把 --changed 改回全量 ——
+#   那会把 Task Verification 与 Repository Baseline Verification 重新混在一起。
+#
+#   Gate 的 full 模式**保留**（属 Gate 自身能力，未删除）；裁定的只是
+#   「develop 采用 changed 作为其门禁范围」。
+#
+# Full Verification Debt（**未偿还**）：
+#   当前系统尚无正式的 repository-wide / full-scope 门禁。develop Registry 是
+#   这三个 Gate 在整个系统中唯一的门禁调用点，因此存量问题不会在 develop 中
+#   暴露，只能通过后续专项 / 人工扫描发现。后续应建立独立的 full verification
+#   能力（挂载位置待独立裁定：verify / release / 独立 workflow）。
+#
+#   该 Debt **不阻塞** Registry Adoption，也**不**通过扩展 D2 来偿还 ——
+#   否则会把「Runtime Stable / Develop Integration 与 Gate 产品语义分离」
+#   重新混在一起。
 gates:
   develop:
     - name: format-check              # A 层规范泄漏快检（提交前）
@@ -94,7 +126,7 @@ gates:
       execution_policy: {on_failed: block}
       env: python3
     - name: format-jdt-c2              # C2 精确格式（eclipse JDT 干跑）
-      cmd: "python3 ai-system/tools/format-jdt-gate.py {src} --batch --json [--skip]"
+      cmd: "python3 ai-system/tools/format-jdt-gate.py {src} --batch --changed --json [--skip]"
       enabled: true
       optional: true
       supports_json: true
