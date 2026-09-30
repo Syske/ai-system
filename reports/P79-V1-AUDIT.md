@@ -1754,3 +1754,150 @@ Full Verification Debt                    ⬜ 未偿还（需独立 full verific
 ```
 
 **继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
+
+---
+
+# A2 裁定：`--skip` 产品语义冻结（2026-09-30）
+
+**未改动 D2 / Runtime。** Registry 未变（`[--skip]` 原样保留）。
+
+## 为什么现在必须裁定
+
+门禁语义裁定 B 之后，Registry 正式采用了它：
+
+```text
+format-jdt-c2 {src} --batch --changed --json [--skip]
+```
+
+`--skip` 已从「历史债务」变成**当前 adopted command 的产品语义**。
+
+## 决定性发现：`[--skip]` 是从未被行使的可选片段
+
+`templates/runtime/runtime-develop.md:209` 硬编码：
+
+```json
+"options": { "skip": false }
+```
+
+而 Interpreter 的 `[--skip]` 由 `options.skip` 决定展开或干净移除。
+
+> **Registry 暗示存在一个「是否降级」的选择，而唯一的调用方把它钉死为
+> false —— 这个选择事实上不存在。**
+
+A2 的真正问题因此不是「skip 语义是什么」，而是
+**「这个选择到底存不存在、由谁行使」**。
+
+## 冻结的八条
+
+| # | 问题 | 裁定 |
+|---|---|---|
+| 1 | `--skip` 表示什么 | **环境降级策略**（反应式），不是参与开关 |
+| 2 | 谁可以设置 | **仅调用方**（`options.skip`）；Gate 不得自设，AI 不得按任务自决 |
+| 3 | 何时生效 | 仅当 ① 环境探测失败 **且** ② `--batch` 生效；两分支之外永不读取 |
+| 4 | env 正常时 | **必须被忽略**（已实测）；否则退化为「关掉 JDT」的通用开关 |
+| 5 | `env/failed` 与 `not-applicable` 边界 | 边界是**调用方是否预先授权降级**，**不是** Gate 是否 `optional` |
+| 6 | develop 是否自动传入 | **不传**（钉死 `skip: false`）；`[--skip]` 仅供操作者显式覆盖 |
+| 7 | `not_participating` 是否取代 | **不取代** —— 反应式 vs 预判式 |
+| 8 | 是否保留现有行为 | **保留**；A2 缺的是冻结的 Contract 与钉住的测试，不是重设计 |
+
+## `--skip` 与 `not_participating` 的边界
+
+| | `--skip` | `not_participating` |
+|---|---|---|
+| 决定者 | **Gate 自己**（探测后） | **调用方**（spawn 前） |
+| 时机 | **反应式** | **预判式** |
+| 进程 | 已 spawn | **不 spawn** |
+| 产出 | 合法 Result（`check/not-applicable`） | 无 Result，entry = `not-participating` + reason |
+| 前置条件 | `--batch` 且环境探测失败 | gate 必须 `optional: true`，reason 必填 |
+| env 正常时 | **被忽略**，门禁照常执行 | 不适用 |
+
+**选用规则**
+
+```text
+调用方已知环境不可用   -> not_participating（不 spawn，reason 必填）
+调用方不知道           -> 不传 skip；Gate 自行探测 -> env/failed -> 阻断
+操作者显式覆盖         -> options.skip = true（降级为 not-applicable）
+```
+
+> 第三条是**操作者级别的逃生舱**，不是 runtime 的常规路径。让 runtime 静默
+> 降级格式门禁，正是本工作区一直在消除的「Task Verification 与 Repository
+> Baseline 混在一起」的同族问题。
+
+## 实测事实表（`test_skip_semantics.py` 的依据）
+
+| 场景 | Result | execution_status | Runner exit | decision |
+|---|---|---|---|---|
+| env 正常 + `skip=True` | `check/warned` | executed | 0 | pass |
+| env 正常 + `skip=False` | `check/warned` | executed | 0 | pass |
+| env 不可用 + `skip=True` | `check/not-applicable` | executed | 0 | pass |
+| **env 不可用 + `skip=False`** | **`env/failed`** | executed | **1** | **block** |
+| `not_participating` + reason | — | not-participating | 0 | pass |
+| `not_participating` 无 reason | — | execution-failed | 2 | error |
+| `not_participating` 非 optional | — | execution-failed | 2 | error |
+
+> **`skip=True` 与 `skip=False` 在 env 正常时 Result 完全一致** ——
+> 这条「无影响」性质由 `test_skip_has_no_effect_on_result_when_env_healthy`
+> 逐字段比对钉住，而不只是断言 outcome。
+
+## Failure-Proof：5/5 捕获
+
+| 探针 | 变异 | 捕获者 |
+|---|---|---|
+| ① | JDK 分支撤掉 skip 条件（无条件跳过） | `test_jdk_missing_branch_without_skip_blocks` |
+| ② | JDT 闭包分支撤掉 skip 条件 | `env_unusable_without_skip_blocks` · `optional_does_not_imply_skip` · `skip_only_effective_when_env_unusable` · `both_env_branches_behave_identically` |
+| ③ | develop 改为 `skip: true`（静默降级） | `test_develop_pins_skip_false` |
+| ④ | Registry 把 `[--skip]` 变成强制 `--skip` | `test_skip_expands_only_when_options_says_so` |
+| ⑤ | Runner 让 `not_participating` 仍 spawn 门禁 | `test_not_participating_is_preemptive_and_does_not_spawn` |
+
+## 一处真实覆盖缺口
+
+探针 ① 首次**未被捕获**。原因：`--skip` 守着**两个** env 分支，而空 HOME
+模拟下 JDK 仍能从 `/usr/lib/jvm/*` 找到（`find_java` 最后一级探测），
+于是实际命中的是 **JDT 闭包分支**，**JDK 分支从未被执行到**。
+
+> **覆盖缺口与断言强度是两回事**：断言可以很强，但若它守护的分支从未执行，
+> 它对缺陷就完全免疫。
+
+已用 `--java <不存在的路径>` 确定性触发 JDK 分支（`find_java` 对显式路径
+只做存在性判断），并新增 `TestBothEnvBranchesAreCovered`（3 项），其中
+`test_both_env_branches_behave_identically` 保证两个分支语义一致 ——
+否则行为会取决于「哪次探测先失败」。
+
+## 两个无效探针（诚实记录）
+
+1. **移除测试自身的断言**（`assertFalse(... spawn.calls ...)` 改成 `pass`）
+   → 测试当然通过。**破坏测试自身不构成 Failure-Proof**，必须破坏
+   **被测系统**（探针 ⑤ 改为让 Runner 真的 spawn，才有效）。
+2. **锚点未命中**：闭包分支缩进是 12 空格而非 16，变异实际未施加，
+   却因探针脚本无断言而报成「未捕获」——**把「变异没生效」误读成
+   「测试没区分力」**。已改为施加前先断言锚点命中。
+
+> 这与本轮早先 zsh 分词那次同族：**必须先证明「变异真的生效」，
+> 才能对「测试是否有效」下结论。**
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1053 OK**（1038 → 1053，+15） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `path-audit` | BROKEN (0) |
+| **D2 / Runtime** | **未改动** |
+| **Registry** | **未改动** |
+
+## 状态
+
+```text
+A2 --skip 语义          ✅ 冻结（八条）+ 15 项钉住测试 + 5/5 Failure-Proof
+B2-03 引号路径           ⬜ 下一项（独立处理）
+N2 cwd/repo             ⬜ V2
+D1 enum SSOT            ⬜ V2
+Full Verification Debt  ⬜ accepted / deferred（需独立 full verification 设计）
+D2 / Runtime            ⬜ 不再碰
+```
+
+> 本轮形成的重要原则：**一个已稳定的契约，不因为发现相邻问题就继续扩大
+> 变更范围。** 当前 `V1 Runtime Stable + D2 Complete + Develop Adoption
+> Complete + A2 Frozen` 是一个收口点。
