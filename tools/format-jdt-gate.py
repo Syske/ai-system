@@ -361,7 +361,10 @@ def setup_environment(java):
                 expected = expected_file.read_text(encoding="utf-8").split()[0].strip()
                 if expected and expected.lower() != digest.lower():
                     log(f"ERROR: {target.name} 校验和不匹配（期望 {expected}）")
-                    return 3
+                    # 失败一律返回 None（与下载失败 / javac 失败一致）。
+                    # 曾返回 3：3 是真值，会让 --setup 的 `0 if ok else 3` 退出 0（报成功），
+                    # 并让交互式 `lib, build = res` 抛 TypeError。
+                    return None
         except Exception as e:
             log(f"下载失败（网络/公司源？）: {e}")
             return None
@@ -448,8 +451,11 @@ def main(argv=None):
             log("未找到 JDK（可 --java <路径> 提供，或安装后重试）")
             return emit_result("env", "failed", {}, {"error": "未找到 JDK"}, 3)
         ok = setup_environment(java)
-        return emit_result("env", "passed" if ok else "failed", {},
-                           {} if ok else {"error": "JDT 运行环境配置失败"}, 0 if ok else 3)
+        # 不依赖真值：成功必须是 (lib, build) 二元组，失败一律 None。
+        # 这样任何非二元组的意外返回值都不会被误判为成功（失败不得返回成功）。
+        done = isinstance(ok, tuple)
+        return emit_result("env", "passed" if done else "failed", {},
+                           {} if done else {"error": "JDT 运行环境配置失败"}, 0 if done else 3)
 
     java = find_java(args.java)
     if not java:

@@ -431,6 +431,60 @@ class TestGateResultContract(unittest.TestCase):
         exits = [ln.strip() for ln in src.splitlines() if "System.exit" in ln]
         self.assertEqual(len(exits), 2, f"wrapper 退出点数量变化，需重新评估：{exits}")
 
+    # ---- setup 失败不得返回成功（独立 bugfix 的 Failure-Proof）----
+
+    def test_setup_environment_checksum_mismatch_returns_falsy(self):
+        # 根因回归：checksum 不匹配曾 return 3 —— 3 是真值，
+        # 会让 `0 if ok else 3` 退出 0（报成功）、让 `lib, build = res` 抛 TypeError。
+        tmp = tempfile.mkdtemp()
+        lib = pathlib.Path(tmp) / "lib"
+        lib.mkdir()
+        _, fname = fjg.JDT_JARS[0]
+        target = lib / fname
+        target.with_name(target.name + ".sha256").write_text("deadbeef\n", encoding="utf-8")
+
+        def fake_urlretrieve(_url, dest):
+            pathlib.Path(dest).write_bytes(b"payload")
+
+        import urllib.request
+        with mock.patch.object(fjg, "LIB_DIR", lib), \
+             mock.patch.object(urllib.request, "urlretrieve", side_effect=fake_urlretrieve), \
+             mock.patch.object(fjg, "run",
+                               return_value=mock.Mock(returncode=0, stdout="", stderr="")):
+            res = fjg.setup_environment("/usr/bin/java")
+        self.assertIsNone(res)
+        self.assertFalse(res, "checksum 失败必须为假值，否则调用方会误判成功")
+
+    def test_setup_failure_exits_nonzero(self):
+        # 用户可见不变量：--setup 失败必须非 0 退出
+        with mock.patch.object(fjg, "find_java", return_value="/usr/bin/java"), \
+             mock.patch.object(fjg, "setup_environment", return_value=None):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = fjg.main(["/tmp", "--setup"])
+        self.assertEqual(code, 3)
+
+    def test_setup_truthy_non_tuple_is_not_success(self):
+        # 防御：真值但非二元组不得被当作成功（3 / "" 之外的意外值同样安全）
+        with mock.patch.object(fjg, "find_java", return_value="/usr/bin/java"), \
+             mock.patch.object(fjg, "setup_environment", return_value=3):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = fjg.main(["/tmp", "--setup", "--json"])
+            lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+            result = json.loads(lines[-1])
+        self.assertEqual(code, 3)
+        self.assertEqual((result["stage"], result["outcome"]), ("env", "failed"))
+
+    def test_setup_success_still_exits_zero(self):
+        # 回归：修复不得影响成功路径
+        with mock.patch.object(fjg, "find_java", return_value="/usr/bin/java"), \
+             mock.patch.object(fjg, "setup_environment", return_value=("/l", "/b")):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = fjg.main(["/tmp", "--setup"])
+        self.assertEqual(code, 0)
+
     # ---- 回归防护：新增出口不得改变既有 exit 行为 ----
 
     def test_json_flag_does_not_change_exit_semantics(self):
