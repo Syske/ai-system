@@ -459,3 +459,166 @@ D2-7 Failure-Proof                         ⬜
 ```
 
 **本节未修改任何实现文件。**
+
+---
+
+# D2-3：接入契约冻结（**Frozen**）
+
+**定义**：develop → Runner 的**适配边界**。**不扩大 V1 Runner。**
+
+## 七点冻结
+
+### 1. Stage 6 只调用一次 Runner
+
+```text
+Stage 6 Validation
+    ↓
+build request
+    ↓
+gate-runner.py <request.json>          唯一一次
+    ↓
+consume Completion
+```
+
+**不再逐个调用 gate。**（D2-2 Q1：单点，不双跑。）
+
+### 2. Request 严格最小模型
+
+```json
+{ "gate_set": "develop",
+  "inputs":  { "src": "<worktree>/src" },
+  "options": { "skip": false },
+  "not_participating": {} }
+```
+
+**不增加**：`repo` · `check_commit` · `json` · `on_failed` · gate command ·
+gate enabled 状态。
+
+前四项分别属 Registry / Interpreter / Runner 内部职责；
+后两项属 Registry 职责。**workflow 一旦复制，即重建第二套事实源**（B1 的教训）。
+
+### 3. Completion 只消费 Runner 事实
+
+| Agent **允许**读取 | Agent **禁止**据此推导 |
+|---|---|
+| `decision` · `exit` | gate 的 exit code |
+| `gates[].execution_status` | `DELETE` / `REVIEW` 计数 |
+| `gates[].result.stage` / `.outcome` | stdout 文本 |
+| `gates[].result.facts` | diagnostics 文本 |
+
+> 读取 `stage` / `outcome` 是**消费**；由它们**重新判定** PASS/WARN/FAIL 是**重新解释**。
+> 区别在于是否产出了新的判定词。
+
+### 4. develop 的阻断判断只认 Runner exit
+
+| exit | 措辞 | 触发条件（示例） |
+|---|---|---|
+| `0` | Gate Decision: PASSED / NOT BLOCKED | — |
+| `1` | Gate Decision: BLOCKED | `env/failed + on_failed:block` 也是 exit 1 |
+| `2` | Gate Execution: FAILED | E4 / E5 / E6 |
+
+> **不得因为「都是失败」而合并 1 与 2。** 附八规则 9 的审计价值正在于此：
+> 阻断（代码/内容问题）与门禁没跑起来（工具链问题）必须可区分。
+
+### 5. `comment-lint fix` 保留为**独立补救动作**
+
+```text
+Runner 负责：Gate execution
+Runner 不负责：remediation
+```
+
+允许 Agent 在 **Runner 返回之后**根据结果决定是否执行 `comment-lint fix`，
+但它**不得被描述成 Gate execution 的一部分**。
+
+> 依据：Registry 中**没有** `fix` 条目（只有 `check` 模式）——
+> `fix` 从来不在门禁执行集合内。
+
+### 6. 删除旧模板的「解释层」（D2-5 实施，L1–L8）
+
+诊断日志段落的**目标形态**：
+
+```text
+Gate Completion:
+- decision
+- exit
+- per-gate execution_status
+```
+
+**不得再出现**：
+
+```text
+format-check passed
+comment-lint failed
+exit 2 means ...
+```
+
+> 这类内容重新建立了第二套 Gate 语义。
+
+### 7. Runner 输出是 Stage 6 唯一机器事实来源
+
+**目标形态**：
+
+```text
+Registry -> Interpreter -> Runner -> Completion -> develop
+```
+
+**不得保留**：
+
+```text
+Registry ─────┐
+Template ─────┼→ Agent 自己理解 → develop
+Gate stdout ──┤
+Gate exit ────┘
+```
+
+## 8. 特别钉死：Completion **不得**再设计一套 summary
+
+Runner **已提供**：
+
+```text
+decision · exit · gates[].execution_status · gates[].result · diagnostics
+```
+
+develop 只需**呈现**这些事实，**不得再产生**：
+
+```text
+passed_gates · failed_gates · warnings · gate_summary
+```
+
+> 任何这类派生结构都是「事实 → Agent 二次解释 → 新事实」的漂移入口。
+> 这与 D2-2 Q4 拒绝「摘要视图」是同一条原则，在接入阶段**更重要** ——
+> 因为接入点正是一切派生最容易发生的地方。
+
+## 9. D2-4 Contract Tests 的覆盖目标
+
+**测调用方（Stage 6 / `runtime-develop.md`），不测 Runner** ——
+Runner 已被 ⑩（34 例 + FP 8/8）与 ⑬（21 例真实故障注入）充分覆盖。
+
+| # | 断言 |
+|---|---|
+| T1 | request 精确符合 D2-2 Schema（**且不含** `repo` / `check_commit` / `json` / `on_failed` / cmd / enabled） |
+| T2 | Stage 6 只调用一次 Runner（不逐个调用 gate） |
+| T3 | 不再直接执行 4 个 gate command |
+| T4 | 不再解释 gate exit code（模板中无「Exit: 0 PASS / 1 WARN…」式表述） |
+| T5 | exit 0/1/2 按三种 Completion 语义处理 |
+| T6 | `comment-lint fix` 仍在 execution contract **之外** |
+| T7 | 旧残留全部消失：`format-check-a` · `checkstyle-gate` 执行文案 · 手工诊断格式 |
+
+> T7 的存在理由：E1 与 E5 已经是**两次实际发生**的模板漂移
+> （`checkstyle-gate` 已被 `enabled: false` 却在模板中仍可执行；
+> `format-check-a` 在 B1 改名后仍残留于 `:274`）。**漂移已经发生过两次，
+> 就必须有能拦住它的断言。**
+
+## 10. 推进
+
+```text
+D2-1 审 runtime-develop Gate 执行逻辑      ✅
+D2-2 develop <-> Runner Contract           ✅
+D2-3 接入契约冻结                          ✅ 本节
+D2-4 Contract Tests（测调用方）             ⬜
+D2-5 最小实现（L1–L8 旧语义消除）          ⬜
+D2-6 真实 develop 验证                     ⬜
+D2-7 Failure-Proof                        ⬜
+```
+
+**本节未修改任何实现文件。**
