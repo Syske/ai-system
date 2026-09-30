@@ -194,7 +194,7 @@ Formatting gate (Stage 6 Validation):
   verifies this.
 - Run the configured development gates from `config/main-chain-capabilities.yaml`
   (`gates.develop`, ordered):
-  - `format-check-a` (mandatory): `python3 ai-system/tools/format-check.py <worktree>/src
+  - `format-check` (mandatory): `python3 ai-system/tools/format-check.py <worktree>/src
     --changed --json --check-commit` — PASS → proceed; FAIL/WARN → fix or justify before
     completing (one-line Javadoc, non-ASCII method names, task-id leaks, Map-assembled
     payloads, 4-space indent ratio, method visibility §Visibility, commit subject

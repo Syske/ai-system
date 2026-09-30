@@ -63,7 +63,9 @@ capabilities:
 #   特别注意：optional != continue，warned != policy，report-only 更不能承担 policy。
 gates:
   develop:
-    - name: format-check-a            # A 层规范泄漏快检（提交前）
+    - name: format-check              # A 层规范泄漏快检（提交前）
+      # 注：原名 format-check-a 是 Result Contract 之前的「A 层」遗留命名，
+      # 与工具自报的 gate=format-check 不一致 -> 按附四 R3 会判 E5，故对齐。
       cmd: "python3 ai-system/tools/format-check.py {src} --changed --json [--check-commit]"
       enabled: true
       optional: false

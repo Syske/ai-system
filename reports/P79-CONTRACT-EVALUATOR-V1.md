@@ -2055,3 +2055,119 @@ template + inputs + options  ->  argv[]
 ⑫    Runner 实现                     ⬜ 未开始
 ⑬    Runner Failure-Proof            ⬜ 未开始
 ```
+
+---
+
+# 附十：Gate Runner 实现（Implemented，2026-09-30）
+
+冻结序列第 ⑫ 步完成。**Runner V1 端到端跑通。**
+
+## 改动范围
+
+| 文件 | 性质 |
+|---|---|
+| `tools/gate-runner.py` | **新增** —— 编排 + 聚合 |
+| `cli/tests/test_gate_runner.py` | **新增** 34 例（**Contract 测试先于实现落地**） |
+| `cli/tests/test_gate_registry_alignment.py` | 同步 gate 改名 |
+| `config/main-chain-capabilities.yaml` | `format-check-a` → `format-check` |
+| `templates/runtime/runtime-develop.md` | 同步改名 |
+| `tools/README.md` | 登记 `gate-runner.py` |
+
+**未改**：任何 Gate 实现（`format-check.py` / `format-jdt-gate.py` / `comment-lint.py`）· Interpreter。
+
+## 实施中发现并修正的两处真实不一致
+
+### ① Registry gate 名与工具自报名不符
+
+| 来源 | 名字 |
+|---|---|
+| Registry | `format-check-a` |
+| `format-check.py` 自报 | `format-check` |
+
+按附四 R3（`gate` 名不匹配 → E5），`format-check-a` **永远无法执行**。该名是 Result Contract **之前**的「A 层」遗留命名。
+
+**处置**：Registry 改名为 `format-check`（并留注释说明原因），`runtime-develop.md` 同步。
+
+> 这是 §11.5「Schema Freeze 触发 Capability Revalidation」的又一实例 —— 命名同样是契约的一部分。
+
+### ② Registry `cmd` 的路径基准从未被规定
+
+`cmd` 写作 `python3 ai-system/tools/format-check.py` —— 这是**工作区根相对**路径（`ai-system` 的父目录）。附八从未规定相对哪个目录，结果三个 gate **全部**因脚本找不到而 E5。
+
+**处置**：`spawn` 固定 `cwd = ai-system 的父目录`（`WORKSPACE_ROOT`）。**这不是 Runner 在猜能力** —— 路径基准是 Registry 自身的书写约定，Runner 只是遵从。
+
+## 三条不可让步的规则（实现层已锁死）
+
+| 规则 | 实现 |
+|---|---|
+| 三态严格保持 | `EXECUTION_STATUS = ("executed", "not-participating", "execution-failed")` |
+| **E1–E6 不得伪造 Gate Result** | `_failed()` 只写 `diagnostics`，**不写 `result`** |
+| `on_failed` 只参与聚合 | 聚合处读 `on_failed`，**从不回写 `result["outcome"]`** |
+
+### 参与资格（附八 §4 的触发条件 —— 契约原未定义）
+
+`not-participating` 的**触发**在冻结时未定义。实现采用**显式声明 + 必填原因**：
+
+```text
+not_participating = {gate_name: reason}
+```
+
+| 约束 | 理由 |
+|---|---|
+| **仅 `optional: true` 的 gate 可声明** | `optional` 是参与资格；mandatory 报 `participation-denied` |
+| **reason 必填** | 附四规则 10：未参与必须记录原因、不得静默 |
+| **Runner 不探测环境** | 那等于重新实现 gate 语义（`format-jdt-c2` 的 JDT 就绪判断属于 gate） |
+
+## 端到端实测（真实 gate，非替身）
+
+```text
+exit = 1 | decision = block
+  format-check     executed   check/passed
+  comment-lint     executed   check/failed     ← 检出可删注释
+  format-jdt-c2    executed   check/passed
+```
+
+`exit 1` 而非 2：gate 全部正常执行并给出合法 Result，聚合因 `comment-lint` 的 `failed` + `on_failed: block` 而阻断。
+
+## Failure-Proof：8/8 变异全部被捕获
+
+| # | 故意破坏 | 结果 |
+|---|---|---|
+| 1 | **`execution-failed` 伪造 Gate Result** | FAILED (4) |
+| 2 | E6 `unclassified` 被放行为 `executed` | FAILED (1) |
+| 3 | 忽略 `on_failed=continue` | FAILED (2) |
+| 4 | **`exit 1` 被吞**（阻断不报错） | FAILED (2) |
+| 5 | gate 名不匹配被放过 | FAILED (1) |
+| 6 | mandatory gate 可声明不参与 | FAILED (1) |
+| 7 | **单行 JSON 约束失效** | FAILED (1) ← 补隔离测试后 |
+| 8 | **gate Result 被裁剪** | FAILED (2) |
+
+### 破坏7 的测试隔离问题（记录）
+
+首版测试用 `indent=2` 的多行 JSON，但**首行是 `{` 会先解析失败**，走不到行数检查 —— 变异因此未被捕获。
+
+改为「**首行合法 JSON + 尾随噪声**」后才真正隔离出行数检查本身。这与 Interpreter 阶段的 `__pycache__` 假失败同源：**测试通过不等于测试有区分力**。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **906 OK**（871 → 906，+35） |
+| Runner 套件 | 34 OK |
+| `check.py` | PASS（2 既有 WARN） |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `language-gate`（gate-runner.py） | WARN（`cjk_ratio` 偏低，docstring 为中文、标识符为英文，**与 Interpreter 同类**） |
+
+## 现状：V1 闭环完成
+
+```text
+Result Contract   3 gate 全部 Schema 一致 + Failure-Proof
+Registry          3 gate 能力声明双成立 + on_failed + 校验 15 例
+Interpreter       纯函数 + Failure-Proof 8/8（25 例）
+Runner            编排 + 聚合 + Failure-Proof 8/8（34 例）
+```
+
+**下一步 ⑬ Runner Failure-Proof 的更深层验证**：真实工作区故障注入（如 gate 被删、jar 缺失、stdout 污染）下的分类正确性。
+
+**V1 明确未做**（按冻结边界）：持久化 · metrics · 并行 · Gate dependency · 重试 · 动态 policy · 新增 Result 字段。

@@ -40,7 +40,7 @@ V1_EXCLUDED = {"checkstyle-gate"}
 
 # supports_json 的 gate 对应的工具脚本（用于校验 --json 是真实可执行事实）
 GATE_TOOL = {
-    "format-check-a": "tools/format-check.py",
+    "format-check": "tools/format-check.py",
     "comment-lint": "tools/comment-lint.py",
     "format-jdt-c2": "tools/format-jdt-gate.py",
 }
