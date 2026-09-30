@@ -1033,3 +1033,241 @@ Gate Runner               → NOT STARTED
 ```
 
 **下一阶段**：Gate Execution Contract（Registry 命令模板解释器 + `execution_status` 判定 + `result_policy`）。前置条件已满足 —— 三个 gate 均有确定性 Result 出口，其中 `format-jdt-c2` 提供了 `unclassified` 的真实样本。
+
+
+---
+
+# 附四：Gate Execution Contract V1（FROZEN，2026-09-30）
+
+**Contract 已冻结。Runner 未开始。** Q1–Q6 全部裁定，Q6 经重构后采纳。
+
+## 1. 十条核心规则（冻结）
+
+```text
+ 1. Registry 定义 Gate 能力；Runner 不猜测、不补能力。
+
+ 2. Runner 只消费合法的 Result Contract JSON。
+    缺失 / 非法 / schema 越界 = Runner Execution Failure。
+
+ 3. stage 是事实分类，不参与默认执行决策。
+
+ 4. outcome 是 Gate 结果。
+    passed  → 不阻断
+    warned  → 默认继续
+    failed  → 默认阻断
+
+ 5. 所有 failed 默认同等阻断，包括 env/failed。
+
+ 6. unclassified 是合法 stage。
+    Runner 必须显式处理，禁止映射成其他 stage。
+    未覆盖的枚举值必须 fail-loud。
+
+ 7. enabled Gate 无 Result Contract → Contract Error。
+    禁止静默跳过。
+
+ 8. 单 Gate failed 不立即停止。
+    默认执行完所有可执行 Gate，再统一聚合。
+
+ 9. Gate Failure 与 Runner Execution Failure 分离审计。
+
+10. optional 不改变 Gate 的 outcome。
+    optional 不得自动把 failed 降级为 warned/passed。
+    是否继续由显式 execution policy 决定。
+```
+
+## 2. 职责边界（冻结）
+
+```text
+              Gate Result Contract
+                      │
+           ┌──────────┴──────────┐
+           │                     │
+         stage                 outcome
+       「为什么」              「结果是什么」
+                                 │
+                  passed / warned / failed
+                                 │
+                                 ▼
+                        Execution Policy
+                             「怎么办」
+```
+
+> **Result Contract 回答「Gate 发生了什么」，Execution Contract 回答「Runner 怎么办」。两者不合并。**
+
+## 3. 三项决定设计走向的真实事实
+
+| # | 事实 | 影响 |
+|---|---|---|
+| 1 | **Registry 4 条 `cmd` 无一条含 `--json`** | 3 个 gate 已有 Result Contract，但 Registry 从不请求 —— **出口存在却无人调用** |
+| 2 | `comment-lint` 的 `optional: false` 与其 `cmd` 的 `--report-only` 冲突 | 「声明阻断」与「实际不阻断」矛盾 |
+| 3 | `checkstyle-gate` `enabled: true` 但**无 Result Contract**（V1 排除） | Runner 面对「声明启用但无契约」的 gate |
+| 4 | 全仓**无** `execution_status` / `execution_policy` 任何既有定义 | 纯新增 |
+
+`cmd` 模板另有两类无解释器语法：`{src}` / `{repo}` / `{checkstyle_java}` / `{checkstyle_jar}` 占位符，与 `[--flag]` 可选标记。
+
+## 4. ① Gate 如何被调用（request）
+
+```yaml
+request:
+  gate: <gate-id>        # Registry name，唯一
+  mode: judge            # V1 仅 judge；apply / setup 不在 V1（见附三）
+  target: <resolved>     # 已解析的 src 绝对路径
+  options: [ … ]
+```
+
+**Registry 声明的是 Runner 可依赖的能力契约，不是 Runner 的参数生成建议：**
+
+```yaml
+gates:
+  develop:
+    - name: format-check-a
+      supports_json: true      # 能力契约：此 gate 产出 Result Contract
+      cmd: "… --json …"        # 且 cmd 必须实际携带 --json
+```
+
+> **Q1 冻结**：Registry 显式声明 `supports_json: true` **且** `cmd` 含 `--json`；Runner **校验**，缺失即**拒绝执行**。
+>
+> **否决**：Runner 自行追加 `--json` 后「试试看能不能跑」—— 那会重新引入**隐式能力探测**，并使 Failure-Proof 无法定义。**Runner 无权知道 `checkstyle-gate` 是否支持。**
+>
+> **否决**：把 Registry 声明当作「参数生成建议」再由 Runner 补全 —— 同上，Runner 不猜能力。
+
+## 5. ② Gate 如何返回
+
+Runner 的**唯一**输入是 stdout 上的那一行 JSON。
+
+| 规则 | 内容 |
+|---|---|
+| R1 | **不得由 exit code 推断 `stage` / `outcome`** |
+| R2 | **不得解析 stdout / stderr 的其他内容** |
+| R3 | JSON 缺失、不可解析、键集不符、`gate` 不匹配、枚举越界 → **Runner Execution Failure** |
+| R4 | `stage=unclassified` → Contract Error → **Runner Execution Failure** |
+| R5 | 校验通过 → 交由第 6 节的 outcome 规则处理 |
+
+> **R3 的归属是关键**：跑完却没产出 Result 的 gate 是**契约违反**，不是「检查失败」。二者必须可区分。
+
+## 6. ③ outcome 的执行语义
+
+| `outcome` | V1 默认行为 |
+|---|---|
+| `passed` | 继续 |
+| `warned` | 继续 + 记录 |
+| `failed` | **阻断** |
+| `not-applicable` | 继续 + 记录（未作判断，**不等于通过**） |
+
+**Q2 / Q3 冻结**：
+
+- `warned` 与 `failed` **语义正交** —— `warned` 默认继续，不等于 `failed`。
+- **所有 `failed` 默认同等阻断，包括 `env/failed`。**
+
+> `check/failed` = 检查发现代码存在问题；`env/failed` = 检查环境无法满足执行条件。
+> **原因完全不同，但对 Runner 的动作相同：阻断。**
+>
+> 一旦出现 `if stage == "env": continue`，就是让 `stage` 偷偷参与决策，**Schema 正交性即被破坏**。若未来要让环境类走 best-effort 放行，**必须由 policy 显式表达**，不得靠 `stage` 隐式分流。
+
+## 7. ④ `unclassified`
+
+**合法 stage，但不得被解释。**
+
+```
+stage=unclassified → Contract Error → Runner Execution Failure → 阻断 + 审计
+```
+
+**明确禁止**映射为 `env/failed` 或 `check/failed` —— 映射即等于替 Gate 编造语义，正是附一要防的根因。
+
+**非假想场景** —— `format-jdt-c2` 已有两个真实产出点：
+
+| 产出点 | 场景 | exit |
+|---|---|---|
+| 用户主动中止 | 交互式选择终止 | 3 |
+| `--json --apply` | apply 模式延后 | 2 |
+
+**实现要求（冻结）**：`stage` / `outcome` 分派**必须穷举枚举并以 `else: raise` 收尾** —— 未知值必须抛错，**不得有兜底默认分支**。
+
+## 8. ⑤ Runner 自身的失败
+
+| 事实 | 类别 | 后果 |
+|---|---|---|
+| gate 启动并产出合法 Result，`outcome=failed` | **Gate Failure** | 阻断 |
+| gate 无法启动 / 无 Result / Result 非法 / `unclassified` / **无 Result Contract 却 enabled** | **Runner Execution Failure / Contract Error** | 阻断 |
+
+```
+format-check failed           → Gate Failure,          outcome=failed
+Runner 无法启动 format-check  → Runner Execution Failure
+无契约的 enabled gate         → Contract Error
+```
+
+**Q4 冻结**：**拒绝执行 + Contract Error**，禁止静默跳过 —— 与普通 Gate Failure 分离审计（规则 9）。
+
+## 9. 聚合（Q5 冻结）
+
+**跑完再聚合**，不因单个 gate 失败而中止。
+
+**追加边界（冻结）**：
+
+> **一个 Gate failed 不得改变后续 Gate 的输入，也不得让 Runner 修改后续 Gate 的执行语义。**
+
+```
+Gate A → failed
+Gate B → 仍按原 request 执行
+Gate C → 仍按原 request 执行
+        ↓ aggregate
+```
+
+**否决**：`A failed` → Runner 改 B 的参数 / 降级 B / 跳过 B。V1 **不引入** dependency / 隐式降级。
+
+## 10. `optional` 与 execution policy（Q6 重构后冻结）
+
+**`optional` 是「参与资格」属性，不是「失败语义」属性。**
+
+```yaml
+# Registry / request 层 —— 参与资格
+enabled:  true | false
+optional: true | false      # 该 Gate 是否必须参与本次执行
+
+# Policy 层 —— 显式失败处理
+execution_policy:
+  on_failed: block | continue
+```
+
+语义：
+
+| 情形 | 结果 |
+|---|---|
+| `required` + `failed` | **阻断** |
+| `optional` + gate 未参与 | 允许不参与（**必须记录原因，不得静默**） |
+| `optional` + gate 执行且 `failed` | **仍是 `failed`**，记录为 `failed`；是否阻断由 `on_failed` 决定 |
+
+**明确否决两种简化**：
+
+```text
+optional=true → failed 自动变 warn      ✗ 把 Gate 事实与 Runner 策略耦合
+optional=true → failed 自动继续        ✗ 后门：绕过 failed 阻断
+```
+
+> `optional` 绝不可成为绕过 `failed` 阻断的隐式后门。
+
+## 11. Runner 实现前的前置条件（尚未满足）
+
+| # | 前置条件 | 状态 |
+|---|---|---|
+| 1 | Registry 为 3 个 gate 声明 `supports_json: true` 且 `cmd` 含 `--json` | ❌ **未做**（事实 #1） |
+| 2 | `checkstyle-gate` 处置（`enabled: true` 但无契约 → 规则 7 会直接阻断） | ❌ **未裁定** |
+| 3 | `comment-lint` 的 `optional: false` 与 `--report-only` 冲突（事实 #2） | ❌ **未裁定** |
+| 4 | `{src}` / `[--flag]` 模板语法解释器 | ❌ **不存在** |
+| 5 | 「未参与」事实的记录方式（`not-executed`?） | ❌ **留待 Runner 设计** |
+
+> **第 5 项刻意不在本 Contract 中预设** —— 规则 10 只要求「必须记录原因、不得静默」，具体记录形态属 Runner 设计范畴，不在此处编造。
+
+## 12. 冻结后的推进顺序
+
+```text
+① Result Contract Schema          ✅ 附一
+② format-check                   ✅ 附二 (8607da7)
+③ format-jdt-c2                  ✅ 附三 (a3e2d9c)
+   ③b --setup checksum bugfix    ✅ (0ef9477)
+④ Gate Execution Contract        ✅ 本节（已冻结）
+⑤ Registry 前置条件落地          ⬜ 未开始（第 11 节 1–4 项）
+⑥ Gate Runner 设计               ⬜ 未开始
+⑦ Runner Failure-Proof           ⬜ 未开始
+⑧ 整体 Gate Execution            ⬜ 未开始
+```
