@@ -366,6 +366,26 @@ format-jdt-c2 采集            -> []                             ← 同样逃�
 > 才使 N3a / N3b 浮出水面。二者均以**现有语义**写入测试并注明「未修」，
 > 而非被顺手改掉 —— 否则会再一次在 Gate 实现里做无裁定的语义变更。
 
+### N3a / N3b 冻结为 Gate Debt（不进 D2）
+
+**裁定（2026-09-30）**：**冻结为 Gate debt backlog，不修。**
+
+理由：修它们会需要重新裁定 Gate 的 `--changed` 采集语义（删除的文件算不算
+「本次改动」？重命名后按新路径还是旧路径？），那是**独立的语义决定**，
+与 D2「建立消费者」无关。若在 D2 中顺手修，会把一次 Runtime 接入变成
+Gate 行为重新裁定。
+
+**当前状态即为最佳状态**：已被真实测试发现 · 复现条件明确 ·
+有 `format-check` 的正确实现可作参照 · 未污染 Runtime 契约。
+
+| 项 | 内容 |
+|---|---|
+| 位置 | Gate debt backlog（`format-jdt-c2` 采集层） |
+| 复现 | 未暂存重命名（`mv A.java B.java`）→ 采集到已删除的 `A.java`；`git mv A.java C.java` → 返回 `"A.java -> C.java"` |
+| 参照实现 | `format-check.py:519`（含 `p.exists()` 过滤） |
+| 现有测试 | `TestJdtChangedFileCollection.test_4_deleted_java_is_collected_n3a_not_fixed` · `test_5_staged_rename_yields_garbage_rel_n3b_not_fixed` |
+| 重新评估时机 | 需先裁定「`--changed` 是否应包含已删除文件 / 重命名如何归属」 |
+
 ### N2 —— Runner 的 `cwd` 与 gate 自身的 git 语境（V2 Debt，非 Bug）
 
 审计过程中确认：Runner 固定 `cwd = 工作区根`（为解析 Registry 的
