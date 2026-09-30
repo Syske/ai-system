@@ -2,7 +2,7 @@
 
 **日期**：2026-09-30
 **阶段**：D2-1（审 `runtime-develop` 当前 Gate 执行逻辑）
-| Status | **Proposed** |
+| Status | **Implemented** |
 
 **性质**：**只读**。未修改任何实现文件。
 **前提**：V1 Runtime Contract **Stable** —— 本阶段只建立**消费者**，不重新设计 Runtime。
@@ -287,7 +287,7 @@ D2-7 Failure-Proof                         ⬜
 
 | 角色 | 结论 | 日期 |
 |---|---|---|
-| User (AI Maintainer operator) | **proposed** —— D2-1 只读审查完成，Q1–Q6 待裁定；裁定前不修改 `runtime-develop.md` | 2026-09-30 |
+| User (AI Maintainer operator) | **approved** —— Q1–Q6 全部采纳；七点接入契约冻结；D2-4/D2-5 合并提交（保留红→绿证据）；D2-6 PASS；D2-7 9/9。**正式收口 D2，不再做 D2-8** | 2026-09-30 |
 
 ---
 
@@ -973,3 +973,43 @@ D2-1 ✅  D2-2 ✅  D2-3 ✅  D2-4 ✅  D2-5 ✅  D2-6 ✅ PASS  D2-7 ✅ 9/9
 | **A2** `--skip` → `not-applicable` 语义风险 | P1 Debt（Gate 产品语义） |
 | **D1** 冻结枚举无 SSOT | V2 Debt |
 | **N2** Runner cwd 与 Gate repo context 未统一建模 | V2 context boundary debt |
+
+---
+
+# D2 收口（2026-09-30）
+
+## 正式定性
+
+```text
+V1 Gate Runtime     : Stable
+D2 Develop Integration: Complete
+```
+
+**不做 D2-8。** 继续在 Runtime / develop 接入层寻找理论边界，
+会重新进入「为了完美而增加复杂度」的循环。D2 的证据链已完整：
+
+```text
+V1 Runtime Contract
+    ↓  D2-2  Request / Result / Completion
+D2-4 Contract Tests（红 18 → 绿 24）
+    ↓  D2-5  实际接入（L1–L8 旧语义消除）
+D2-6 真实 Worktree 验证（四场景 + 七检查）PASS
+    ↓  D2-7  接入层 Failure-Proof 9/9
+```
+
+D2-7 的 **M1–M9 全捕获**说明现在真正防住的是**接入层回退**，
+而不只是证明当前代码能工作。
+
+## 问题归属转移
+
+工作重心从 **Runtime 理论边界** 转到 **Gate 自身的债务治理**：
+
+| 优先级 | 项目 | 处置 |
+|---|---|---|
+| **P0** | **N4** 未跟踪文件被 comment-lint 漏检 | 下一项独立修复 |
+| **P1** | N3a / N3b 删除与 rename 语义 | 单独裁定后修 |
+| **P1** | A2 `--skip` 语义 | 暂不改 Runtime，单独决定产品语义 |
+| **P2** | N2 cwd / repo context | V2 |
+| **P2** | D1 枚举 SSOT | V2 |
+
+## 遗留债优先级（User 裁定，2026-09-30）

@@ -1075,7 +1075,6 @@ def main(argv=None):
         by_rule[verdict.rule_id] = by_rule.get(verdict.rule_id, 0) + 1
     failures = by_action.get(ACTION_DELETE, 0)
     reviews = by_action.get(ACTION_REVIEW, 0)
-    # outcome 与 exit 均由 facts 确定性推导，二者恒一致。
     # outcome 与 exit 均由 facts 确定性推导，二者恒一致。是否阻断由
     # execution_policy.on_failed 决定 —— 不属 Gate Result 语义。
     outcome = "failed" if failures else ("warned" if reviews else "passed")

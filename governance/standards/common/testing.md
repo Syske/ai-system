@@ -145,6 +145,27 @@ literal, a worked example, the spec).
 tests imagined behavior and the shape of things rather than user-facing behavior.
 Work in vertical slices instead: one test → one implementation → repeat.
 
+**Under-scoped assertion** — the assertion inspects a narrower scope than the
+semantics it protects, so a violation outside that scope passes silently. The
+tell: the test greps one line while the rule spans a paragraph, or asserts a
+keyword that also occurs elsewhere so the constraint can be removed from the
+place that matters.
+
+The scope of an assertion must cover the **complete scope of the protected
+semantics**. For constraints that cross lines, paragraphs or structures, use a
+structural assertion (extract the whole block; assert the required statement is
+present) — never a single-line stand-in.
+
+Required:
+
+**Assert the negative explicitly.** When the rule is "X must not be Y", assert
+that the exact negative statement is *present*, not merely that some related
+keyword is absent.
+
+Scope discipline applies to both the **subject** (what is inspected) and the
+**witness** (what proves absence). An assertion over the wrong subject is as
+useless as one over the right subject with a tautological witness.
+
 ---
 
 # Repeatability
