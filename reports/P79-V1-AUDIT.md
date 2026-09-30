@@ -1455,3 +1455,160 @@ Registry Adoption   ←  等待门禁语义裁定                      ⬜
 ```
 
 **继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
+
+---
+
+# 门禁语义裁定：B —— Develop 采用「本次变更代码门禁」（2026-09-30）
+
+**Registry 仍未修改。** 本节冻结裁定 + 完成采纳前的一致性与强度验证。
+
+## 冻结的 Contract（Registry Adoption 的前置条件）
+
+> **Develop Gate 的检查范围 = 本次工作区发生变更且当前存在的源码文件。**
+
+| 状态 | 纳入 | 处理方式 |
+|---|---|---|
+| modified | ✅ | 检查当前内容 |
+| untracked | ✅ | 整文件视为新增 |
+| staged new | ✅ | 检查当前内容 |
+| renamed 新路径 | ✅ | 检查当前内容 |
+| **deleted** | ❌ | 文件不存在 |
+| **renamed 旧路径** | ❌ | 文件不存在 |
+| clean / 无匹配源码 | — | `not-applicable` |
+
+**与 N3 冻结的 `--changed` Contract 完全一致** —— 不需要创造第二套范围语义。
+
+### 裁定理由（非「changed 更快」）
+
+> **develop 的责任边界应该是验证本次变更，而不是替整个 worktree 做一次
+> 全量质量扫描。**
+
+当前混合态不是经过设计的架构，而是 `--changed` 逐个加入过程中
+**自然形成的残留** —— 它从未被显式决策过。
+
+选择 B **不意味着降低门禁强度**，而是消除不一致：
+
+```text
+当前混合态（未经决策）          统一后
+  format-check    changed         format-check    changed
+  comment-lint    hunks          comment-lint    hunks
+  format-jdt-c2   full       →   format-jdt-c2   changed   ← 唯一实质变化
+```
+
+### 保留的边界
+
+**不删除 Gate 的 full 模式**：
+
+```text
+Gate capability
+├── full      （保留，Gate 自身能力）
+└── changed   （develop 采用）
+```
+
+裁定的不是「Gate 以后只支持 changed」，而是
+**「develop 采用 changed 作为其门禁范围」**。
+未来 `release` / `baseline` / `repository audit` 可继续使用 full。
+
+## 验证一：三 Gate changed-scope 一致性 ✅
+
+同一 worktree（`D` deleted · `M` modified · `R` rename · `A` staged · `??` untracked）：
+
+```text
+format-check  --changed  : ['M.java', 'Renamed.java', 'Staged.java', 'Untracked.java']
+comment-lint  --diff    : ['M.java', 'Renamed.java', 'Staged.java', 'Untracked.java']
+format-jdt-c2 --changed : ['M.java', 'Renamed.java', 'Staged.java', 'Untracked.java']
+
+三者一致: True    deleted 的 Keep.java 已排除: True
+```
+
+**三个 Gate 的检查对象已是同一集合**，具备收敛到统一 changed-scope 的基础。
+
+## 验证二：门禁强度对比 ⚠️ 存在实质覆盖损失
+
+对照实验：同一 worktree，`Changed.java` 本次变更引入违规，
+`Unchanged.java` 存在**存量违规**（单行 Javadoc / 中文日志 / `Date` / 2 空格缩进）且本次未触碰。
+
+| Gate | full | changed | 覆盖变化 |
+|---|---|---|---|
+| `format-check` | 命中 Changed + Unchanged | 仅 Changed | Unchanged 的违规不再阻断 |
+| `comment-lint` | 命中 Changed + Unchanged | 仅 Changed | Unchanged 的注释不再检查 |
+| `format-jdt-c2` | `differ: 2` | `new_diff_files: 1, baseline_files: 0` | **Unchanged 的格式差异转为基线豁免** |
+
+> **`baseline_files: 0` 是本轮最关键的数字**：JDT 明确把未变更文件的
+> 格式差异**豁免为基线**，不再计入。这不是 bug，而是 P51 增量差分的
+> 设计意图（存量基线豁免、新增行拦截）。
+
+### 结论：存量违规会永久潜伏
+
+```text
+Unchanged.java 的 4 项违规
+   ↓
+full  →  阻断（当前唯一覆盖来源）
+changed →  豁免（baseline）
+   ↓
+直到有人触碰该文件，才会被门禁发现
+```
+
+**这与裁定的「历史存量问题不应因本次任务重新暴露」一致**，
+是**有意的取舍**，不是缺陷。但必须把它的后果说清楚。
+
+## ⚠️ 验证三：系统中不存在全量 / 基线门禁
+
+全仓检索三个 Gate 的调用点：
+
+```text
+config/main-chain-capabilities.yaml:81   format-check.py   {src} --changed --json --check-commit
+config/main-chain-capabilities.yaml:88   comment-lint.py   {src} --diff --json
+config/main-chain-capabilities.yaml:97   format-jdt-gate.py {src} --batch --json [--skip]
+templates/runtime/runtime-develop.md:272  comment-lint.py fix … --diff（remediation，非门禁）
+```
+
+> **develop Registry 是这三个 Gate 在整个系统中唯一的门禁调用点。**
+> 没有任何 release / baseline / repository audit 阶段的全量门禁。
+
+因此采纳 B 的真实后果是：
+
+```text
+当前（混合态）：JDT full 提供了「偶然的」基线覆盖
+采纳 B 后    ：系统将没有任何全量范围门禁
+```
+
+**这不是「降低强度」的抽象担忧，而是一个当前不存在的兜底。**
+
+## 采纳前必须解决 / 明确接受
+
+| # | 事项 | 性质 |
+|---|---|---|
+| 1 | 存量违规豁免是**有意取舍**，需在 Registry 附近留痕，避免未来被误读为缺陷 | 文档 |
+| 2 | 系统当前**无全量门禁**；`release` / `verify` 阶段是否需要补一个 full 门禁 | **待决策** |
+| 3 | 若不补，需明确接受「存量问题只靠人工/专项扫描发现」 | **待决策** |
+
+> 我不擅自决定第 2/3 项 —— 它涉及 release / verify workflow 的职责边界，
+> 超出「develop 门禁范围」这一裁定的范围。**但它必须被显式决策，
+> 不能沉默地被 B 覆盖掉。**
+
+## 一处自身失误（诚实记录）
+
+首次跑 JDT 对照时用了 `for m in "--batch" "--batch --changed"` 配合未加引号的
+`$m`，得到 `unrecognized arguments: --batch --changed` —— 疑似 `--changed`
+不受支持。实际是 **zsh 不对未加引号的变量做分词**，两个 flag 被当成单个 argv。
+
+> 差点把**我的命令错误**误判成 **Gate 能力缺陷**。
+> 「能力不存在」与「我的调用写错了」必须先区分开，再决定动作。
+
+## 门禁
+
+本节为裁定 + 验证，**未修改 Registry**。工作树仅新增本报告章节。
+
+## 状态
+
+```text
+① 门禁语义裁定                        ✅ B（本次变更代码门禁）
+② 三 Gate changed-scope 一致性验证    ✅ 三者检查对象已是同一集合
+③ 全量兜底是否存在                    ⚠️ 不存在 —— 需显式决策
+④ Capability Revalidation             ⬜ 采纳后重做
+⑤ Registry Adoption                   ⬜ 待 ③ 决策
+⑥ develop Contract / D2 Failure-Proof ⬜ 采纳后重做
+```
+
+**继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
