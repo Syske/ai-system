@@ -195,19 +195,25 @@ Formatting gate (Stage 6 Validation):
 - Run the configured development gates from `config/main-chain-capabilities.yaml`
   (`gates.develop`, ordered):
   - `format-check-a` (mandatory): `python3 ai-system/tools/format-check.py <worktree>/src
-    --changed --check-commit` — PASS → proceed; FAIL/WARN → fix or justify before
+    --changed --json --check-commit` — PASS → proceed; FAIL/WARN → fix or justify before
     completing (one-line Javadoc, non-ASCII method names, task-id leaks, Map-assembled
     payloads, 4-space indent ratio, method visibility §Visibility, commit subject
     → commit-content.md). `--check-commit` is REQUIRED (last-commit subject check).
-  - `comment-lint` (mandatory; P69 MVP runs it **report-only**, i.e. it never blocks the
-    task in this phase): `python3 ai-system/tools/comment-lint.py <worktree>/src --diff --report-only`
+    `--json` emits the Gate Result Contract (single-line JSON: `stage` / `outcome` /
+    `facts` / `diagnostics`).
+  - `comment-lint` (mandatory): `python3 ai-system/tools/comment-lint.py <worktree>/src
+    --diff --json`
     — comment-quality gate over **this change's added lines only** (no historical debt):
     judges each new comment as `KEEP` / `DELETE` / `REVIEW` per
     `governance/standards/common/documentation.md` → Comment Content / Comment Quality
     (whitelist-first: business rule / external contract / compatibility / concurrency /
     performance / security signals are never deleted). Exit: 0 PASS / 1 WARN (REVIEW items
-    need your judgment; `--report-only` caps FAIL at 1) / 2 FAIL (deletable comments remain)
-    / 3 usage or ENV error. **The gate itself is read-only** — to clean up, run
+    need your judgment) / 2 FAIL (deletable comments remain)
+    / 3 usage or ENV error. `--json` emits the Gate Result Contract; `outcome` is derived
+    strictly from `facts` (any `DELETE` → `failed`), and whether a `failed` outcome blocks
+    the task is decided by the execution policy's `on_failed` — **not** by the gate itself
+    (the former `--report-only` flag has been removed; it had become a no-op).
+    **The gate itself is read-only** — to clean up, run
     `python3 ai-system/tools/comment-lint.py fix <worktree>/src --diff` (dry-run, prints a
     unified diff) and only then `--apply`; commit the cleanup separately. JavaDoc is never
     touched. Item-level guidance: skill `comment-cleaner`.

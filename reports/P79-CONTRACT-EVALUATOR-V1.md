@@ -1623,3 +1623,110 @@ Runner               ❌ NOT STARTED
 ⑩ 「未参与」记录形态                                        ⬜
 ⑪ Runner 设计                                              ⬜
 ```
+
+---
+
+# 附七：Template Interpreter Contract V1（FROZEN，2026-09-30）
+
+**只冻结模板语法，不实现解释器。Runner 仍未开始。**
+
+## 0. Registry 中实际存在的模板语法（穷举，非推测）
+
+| Gate | enabled | `cmd` | 占位符 | 可选片段 |
+|---|---|---|---|---|
+| `format-check-a` | `true` | `… format-check.py {src} --changed --json [--check-commit]` | `src` | `--check-commit` |
+| `comment-lint` | `true` | `… comment-lint.py {src} --diff --json` | `src` | — |
+| `format-jdt-c2` | `true` | `… format-jdt-gate.py {src} --batch --json [--skip]` | `src` | `--skip` |
+| `checkstyle-gate` | **`false`** | `{checkstyle_java} -jar {checkstyle_jar} -c {repo}/checkstyle.xml {src}` | `checkstyle_jar` · `checkstyle_java` · `repo` · `src` | — |
+
+**全部占位符（4 个）**：`src` · `repo` · `checkstyle_java` · `checkstyle_jar`
+**全部可选片段（2 个）**：`--check-commit` · `--skip`
+
+> **enabled 的三个 gate 只用到 `{src}`**；其余 3 个占位符全部属于 `enabled: false` 的 `checkstyle-gate`。
+
+**两处易被实现错的事实**：
+
+1. **`{repo}/checkstyle.xml` —— 占位符后紧跟字符**。`{repo}` 与 `/checkstyle.xml` 位于**同一个 argv token**。故替换必须是 **token 内子串替换**，不能按整 token 匹配 `{xxx}`。
+2. **`{checkstyle_java}` 位于 token 首位置**（`argv[0]`），即解释器产出的是 **argv 数组**（含可执行文件），不是 shell 字符串。
+
+## 1. 职责边界（冻结，最重要一条）
+
+> **Template Interpreter 只负责「模板 → argv」，不负责 Gate 能力判断、Result Contract 判断或 Execution Policy。**
+
+```text
+Registry
+   │  cmd template
+   ▼
+Template Interpreter
+   │  argv
+   ▼
+Gate Process
+   │  Result JSON
+   ▼
+Result Contract
+   ▼
+Execution Policy
+```
+
+> 解释器**不**判断 `supports_json` · **不**解析 Result · **不**决定阻断。
+> 否则 Runner 会退化为同时解释 Registry / 模板 / Gate Result / Policy 的「大杂烩」。
+
+## 2. 两类语法（冻结）
+
+| 语法 | 语义 | 规则 |
+|---|---|---|
+| `{name}` | **必填位置参数占位符** | 取值由 `request` 提供的 `inputs` 决定 |
+| `[--flag]` | **可选参数片段** | 出现则**原样**作为一个 argv token；不出现则**干净移除** |
+
+**硬规则**：
+
+| # | 规则 |
+|---|---|
+| T1 | 解释器**不得自行猜测**其他 `{xxx}` / `[xxx]` 语义 |
+| T2 | **未识别的占位符必须失败**，不得原样执行（`{srcc}` → 静默当字面量 = 灾难） |
+| T3 | 必填占位符在 `inputs` 中缺失 → **失败** |
+| T4 | 可选片段缺失时**干净移除**：不得留多余空格、不得产生孤立参数或空 token |
+| T5 | 替换为 **token 内子串替换**（支持 `{repo}/checkstyle.xml`） |
+| T6 | 产出为 **argv 数组**（`argv[0]` = 可执行文件），**不经 shell**（不 `shell=True`、不拼字符串） |
+| T7 | 未知语法（未闭合 `{`、未闭合 `[` 等）→ **失败** |
+| T8 | 解释器**不校验** `inputs` 的值是否合法（如路径是否存在）—— 那是 Gate 自己的事（表现为 `stage=input`） |
+
+> **T2 的理由**：`{srcc}`（拼写错误）若被当字面量，命令会带着一个诡异参数执行，产生**无法解释的结果**。宁可启动失败。
+>
+> **T8 的理由**：`{src}` 指向不存在的目录时，**正确行为是让 Gate 自己报 `stage=input` / `failed`** —— 若解释器抢先校验，就等于把 Gate 的 `stage` 语义搬到了 Runner，重新破坏职责边界。
+
+## 3. 可选片段的取值来源（**未冻结 —— 需裁定**）
+
+`[--skip]` 与 `[--check-commit]` 的出现条件**当前 Registry 未定义**。「不出现时干净移除」只规定了**移除行为**，未规定**谁决定出现**。
+
+| 方案 | 说明 | 评价 |
+|---|---|---|
+| (a) `request.options` 显式列出 | Runner/request 层决定传哪些可选参数 | 显式，但 Runner 需知道 gate 的可选参数 |
+| (b) Registry 声明条件 | 如 `optional_flags: {--skip: env.jdt.available}` | 声明式，但需引入条件语言 |
+| (c) 恒定出现 | 总是传 | `--skip` 会使 gate 永远跳过 —— **不可接受** |
+
+> **倾向 (a)**，但这是**实质设计决定**，不自行拍定。
+
+## 4. 模板校验范围（**未冻结 —— 需裁定**）
+
+`checkstyle-gate` 为 `enabled: false`，但其模板含 3 个占位符与 `{repo}/` 紧邻形态。
+
+| 方案 | 说明 | 评价 |
+|---|---|---|
+| (a) 校验**全部**模板（含 disabled） | 语法错误在 CI 即暴露 | disabled 模板的占位符语义无消费者，可能过度约束 |
+| (b) 只校验 **enabled** 模板 | 只保证会被执行的模板正确 | `{repo}/` 这类紧邻形态在 V1 **完全不被验证** |
+| (c) 全部**语法**校验 + enabled 额外**求值**校验 | 语法 universally 检查；求值只对 enabled | 折中 |
+
+> **倾向 (c)**：语法是 Registry 自身的一致性要求（应全查）；而「`inputs` 是否齐备」只对会执行的模板有意义。
+
+## 5. 冻结后的推进顺序
+
+```text
+①–⑧ Result Contract + Registry Alignment   ✅
+   ⑧b runtime-develop.md 契约对齐           ✅（受保护路径，已授权）
+⑨ Template Interpreter Contract            ✅ 本节（语法已冻结）
+   ⑨b §3 / §4 两项待裁定                    ⬜
+⑩ Runner 设计                               ⬜ 未开始
+```
+
+> **本节不含任何实现。** 解释器代码、Runner 代码均未开始。
