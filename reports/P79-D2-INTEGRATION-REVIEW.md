@@ -761,3 +761,96 @@ D2-7 Failure-Proof         ⬜
 红→绿证据链完整写入本节与提交信息。
 
 **未改**：任何 Gate 实现 · Interpreter · Runner · Registry 契约 · 任何 V1 冻结内容。
+
+---
+
+# D2-6：接入层真实链路验证（**PASS**）
+
+**不重复验证 Runner 本身**（⑩/⑬ 已覆盖）。验证的是
+**接入层语义是否漂移**：`Stage 6 → Request → Runner → Completion → develop 决策`。
+
+全部走**真实进程**（子进程调用 `tools/gate-runner.py`）与**真实 git worktree**
+（临时仓：有历史提交 + 在途未提交改动）。
+
+## 四类场景实测
+
+| 场景 | 构造 | 预期 | 实测 |
+|---|---|---|---|
+| ① 全部通过 | 干净代码 + `skip` | exit `0` / `pass` | ✅ |
+| ② **真实 comment-lint 违规** | `// 获取用户`（确定可删） | exit `1` / `block`，该 gate `check/failed` + `facts.DELETE>=1` | ✅ |
+| ③ Runner Execution Failure | `inputs` 缺失 -> **E3** | exit `2` / `error` / `execution-failed` + **无 `result`** | ✅ |
+| ④ `not-applicable` 被保留 | `format-check --changed` 无改动文件 | `check/not-applicable`，且**未被改写**为任何其他状态 | ✅ |
+
+## 六项检查
+
+| # | 检查 | 结果 |
+|---|---|---|
+| 1 | Runner 只启动一次 | ✅ |
+| 2 | Request 恰为四部分（`inputs` 键集 `{src}`、`options` 键集 `{skip}`、`not_participating == {}`） | ✅ |
+| 3 | stdout 原样消费：恰好一行；gate Result 键集原样（`gate/stage/outcome/facts/diagnostics`），未重命名/裁剪 | ✅ |
+| 4 | `exit 1` 只表现为 `decision=block`；顶层**无** `blocked_by` / `failed_gate` 等归因派生字段 | ✅ |
+| 5 | `exit 2` 与 Gate Failure **不合并**（`decision` 分别为 `pass` 与 `error`） | ✅ |
+| 6 | Runner Result **无** `passed_gates` / `failed_gates` / `gate_summary`；只含四要素 | ✅ |
+| 7 | `comment-lint fix` 不在 Registry（不属门禁执行集合） | ✅ |
+
+## D2-6 期间发现的两个事实
+
+### N4 —— `comment-lint --diff` 看不见**未跟踪文件**里的注释（新发现，同类不同路径）
+
+```text
+场景A 未跟踪：  git status --porcelain -> ?? src/
+               git diff -U0 HEAD 行数 -> 0        ← 未跟踪文件不在其中
+               comment-lint --diff   -> passed DELETE=0     ← 注释逃过检查
+场景B 已跟踪+已修改：git diff -U0 HEAD 行数 -> 8
+               comment-lint --diff   -> failed DELETE=1
+```
+
+**与 N1 同类但代码路径不同**：N1 是 `git status --porcelain` 把未跟踪**目录**折叠
+（已用 `-uall` 修）；N4 是 `comment-lint` 取新增行走 `git diff -U0 HEAD`，
+而 **`git diff HEAD` 天然不含未跟踪文件**。
+
+> **后果**：新建（尚未 `git add`）Java 文件里的注释逃过 `comment-lint`。
+>
+> **D2-6 未修** —— 按裁定不顺手重裁 Gate 的 changed-file 语义。
+> 建议**独立 Gate fix**，与 N1 同流程（先按四类场景写测试，再改）。
+
+### `options.skip` **不是**「别跑这个 gate」的通用开关
+
+实测：`format-jdt-c2` 在**本机 JDT 就绪**时，`--skip` **根本不被读到** ——
+检查实际执行并产出真实结果（本例 `warned`，因格式化差异）。
+
+`--skip` 只在**环境不可用**时被消费（`:406-408` JDK 缺失 / `:432-434` 闭包缺失）。
+
+> 这**印证 A2 的语义**：`skip` 是「环境不可用时的退路」，不是「跳过该 gate」。
+> 若把 `options.skip` 当成通用跳过开关使用，会得到与预期相反的结果
+> （gate 照跑，且**不**受 skip 保护）。
+>
+> **本发现已改变 D2-6 场景④ 的构造**：原打算用 jdt + `--skip` 复现
+> `not-applicable`，但它**不可确定复现**（依赖本机 JDT 是否就绪）。
+> 改用 `format-check --changed` 无改动文件 —— 可确定复现，且同样是
+> gate 自报的 `check/not-applicable`。
+
+## D2-6 期间修正的三处测试自身问题
+
+| # | 问题 | 修正 |
+|---|---|---|
+| 1 | `_write_work` 直接新建**未跟踪**文件 -> comment-lint 看不到 -> 场景② 误判为 pass | 改为「先提交基线、再修改」= develop 真实形态 |
+| 2 | 场景④ 用 jdt + `--skip` 复现 `not-applicable` | 不可确定复现（依赖本机 JDT）；改用 `format-check` 无改动 |
+| 3 | 场景④ 遗留 `jdt` 变量引用（改名后 `NameError`） | 清理 |
+
+> 三处都是**修测试而非改契约**。其中第 1、2 两处若不修正，会得出
+> 「接入层语义漂移」的**错误结论** —— 与本项目此前多次「测试写错被误读为
+> 真实问题」的模式相同。
+
+## 推进
+
+```text
+D2-1 ✅  D2-2 ✅  D2-3 ✅  D2-4 ✅  D2-5 ✅  D2-6 ✅ PASS
+D2-7 接入层 Failure-Proof                       ⬜
+```
+
+**下一步 D2-7 专门针对接入层破坏做变异**（不重复 ⑬ 的 OS 故障注入）：
+Stage 6 双调用 Runner · Request 偷加 `check_commit` · `exit=1` 当 Gate Failure 文案 ·
+`exit=2` 当普通 BLOCKED · 恢复手工执行某个 Gate · 恢复 `format-check-a` ·
+恢复 `checkstyle-gate` 执行文案 · 引入 `gate_summary` ·
+把 `comment-lint fix` 错误纳入 Runner execution。
