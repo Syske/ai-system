@@ -843,3 +843,115 @@ Failure-Proof              ✅ 8/8
 > **不立即把 `--changed` 加入 Registry。** 先确认「Gate 宣称支持的每条执行
 > 模式，都能独立通过 Result Contract + Runner」—— 与 Capability Revalidation
 > 原则一致：**先证明能力真实存在，再把能力接入 Registry。**
+
+---
+
+# N5 关闭 + Capability Matrix 建立（2026-09-30）
+
+## N5 正式关闭
+
+修复已完成并通过 Failure-Proof 8/8（见上节）。**但关闭时保留一条流程记录**：
+
+> **Gate 宣称支持的执行模式 ≠ Runner 当前实际使用的执行模式。**
+
+N5 若未被 N3a/N3b 审查顺带发现，一旦有人「优化」Registry 加上 `--changed`，
+**develop 会直接变成 exit 2 / Gate Execution: FAILED**。
+
+## 冻结规则：Capability Revalidation（Registry 侧）
+
+> **Registry 新增一个 command option 前，必须先对该 Gate 的该执行模式单独完成
+> Result Contract + Runner 验证。**
+
+```text
+Gate mode
+   ↓
+独立验证（Result Contract 单独成立）
+   ↓
+Runner 验证（不触发 E1–E6）
+   ↓
+真实执行
+   ↓
+Failure-Proof
+   ↓
+能力可接入 Registry
+```
+
+**不接受的捷径**：
+
+```text
+--help 里有 --changed
+   ↓
+Registry 加参数
+   ↓
+完成            ← N5 就在这里
+```
+
+> **Registry 只声明已经证明可执行的能力，而不是 Gate 理论上拥有的所有能力。**
+
+## Capability Matrix（每格均为实测，非推断）
+
+| Gate | Mode | Registry | Contract | Runner | 真实执行 |
+|---|---|---|---|---|---|
+| `format-check` | default | ✅ | ✅ | ✅ | ✅ |
+| `format-check` | `--check-commit` | ✅（B1 无条件） | ✅ | ✅ | ✅ |
+| `format-check` | `--changed` | ❌ 未声明 | ✅ | ✅ **实测** | ✅ |
+| `comment-lint` | default（全量） | ❌ 未声明 | ✅ | ✅ **实测** | ✅ |
+| `comment-lint` | `--diff` | ✅ | ✅ | ✅ | ✅ |
+| `format-jdt-c2` | default | ✅ | ✅ | ✅ | ✅ |
+| `format-jdt-c2` | `--changed` | ❌ **暂不接入** | ✅（N5 已修） | ✅ **实测** | ✅ |
+| `format-jdt-c2` | `--apply` | ⏸ V1 排除 | `unclassified`+deferred | — | — |
+| `checkstyle-gate` | default | ⏸ disabled | — | — | — |
+| `checkstyle-gate` | `--changed` | ⏸ disabled | — | — | — |
+
+**七格「已接入或可接入」的能力全部实测通过**（Runner exit 0、`executed`、
+合法 `stage`/`outcome`）。本轮**新实测**了三个此前未验证的格子：
+`format-check --changed` · `comment-lint default` · `format-jdt-c2 --changed`（N5 要求 5）。
+
+## 从「找缺陷」转向「覆盖枚举」
+
+连续发现的缺陷已说明：**当前最大风险从「实现错误」转向「覆盖面错误」**。
+
+```text
+N1   -uall 遗漏（2 处）
+N4   同族第二处
+     同族第三处（扫描发现）
+N5   隐藏的双 Result emit
++ 多次测试自身区分力不足
++ 模板与 Registry 漂移（E1 / E5）
++ Runner 进程级契约遗漏（C2）
+```
+
+因此工作方式从「找一个 → 修一个 → 再扫描」转为
+**「契约/能力矩阵 → 全量枚举 → 每格有验证状态」**。
+
+**本矩阵的规则化形态**：Registry 每增加一个参数，本质上就是矩阵增加一个
+**已验证能力单元**；反之，矩阵中出现「Gate 支持但未验证」的格子，就是
+**潜在的 N5**。
+
+## 下一步：N3a/N3b 的最小语义裁定
+
+**不做实现修复。** 先把 `--changed` 的 deleted / renamed 语义冻结为矩阵：
+
+| 状态 | 是否纳入 `--changed` | 处理方式 |
+|---|---|---|
+| tracked + modified | ✅（现状一致） | 检查当前内容 |
+| untracked | ✅（`-uall` 后一致） | 整文件视为新增 |
+| staged new | ✅（现状一致） | 检查当前内容 |
+| **deleted** | **待裁定** | **待裁定** |
+| **renamed** | **待裁定** | **待裁定** |
+
+**rename 需先决定它在 Gate 语义上代表什么** —— 不应把 Git porcelain 的
+`old -> new` 字符串当文件路径继续向下传（`format-jdt-c2` 当前在某些
+路径下正是这样，见 N3b）。
+
+**裁定后再一次性统一四个 Gate**，然后 Failure-Proof → 重验 `--changed`
+全链路 → Capability Revalidation → 再决定是否接入 Registry。
+
+## 继续隔离（不因 N3 扩大 Runtime 范围）
+
+| 项 | 状态 |
+|---|---|
+| A2 `--skip` 语义 | 隔离 |
+| B2-03 引号路径解析 | 隔离 |
+| N2 cwd / repo context | V2 |
+| D1 枚举 SSOT | V2 |

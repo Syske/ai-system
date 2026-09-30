@@ -61,6 +61,14 @@ capabilities:
 #   否决「由调用方传入」：同一份 Registry 在不同调用者下产生不同执行语义，
 #   会让「谁决定阻断」在审计上变模糊。
 #   特别注意：optional != continue，warned != policy，report-only 更不能承担 policy。
+#
+# Capability Revalidation（新增参数前必读）：
+#   **Registry 只声明已经证明可执行的能力，而不是 Gate 理论上拥有的所有能力。**
+#   新增 command option 前必须对该执行模式单独完成：
+#     Result Contract 独立成立 -> Runner 不触发 E1–E6 -> 真实执行 -> Failure-Proof
+#   反例（真实发生）：format-jdt-c2 --changed 曾违反单行 Result Contract，
+#   若当时直接加进本 cmd，develop 会立刻变成 exit 2 / Gate Execution: FAILED。
+#   能力矩阵见 reports/P79-V1-AUDIT.md「Capability Matrix」。
 gates:
   develop:
     - name: format-check              # A 层规范泄漏快检（提交前）
