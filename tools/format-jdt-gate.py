@@ -22,6 +22,7 @@ r"""C2 eclipse JDT formatter 干跑门禁（机器环境感知版，2026-09-02�
         3=ENV 不可用（且未显式跳过）
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -59,8 +60,26 @@ JDT_JARS = [
 ]
 
 
+# Gate Result Contract V1（frozen 2026-09-30）：--json 时人类输出改道 stderr，
+# 保证 stdout 只有一行结构化结果（Runner 不得解析文本猜业务语义）。
+_JSON_MODE = False
+
+
 def log(msg):
-    print(f"[jdt-gate] {msg}")
+    print(f"[jdt-gate] {msg}", file=sys.stderr if _JSON_MODE else sys.stdout)
+
+
+def emit_result(stage, outcome, facts, diagnostics, code):
+    """输出 Gate Result 并**原样返回既有 exit code** —— 不新增、不改写 exit 语义。
+
+    stage 与 outcome 正交；facts 为判定依据（Runner 可依赖），
+    diagnostics 仅审计（Runner 不得依赖）。
+    stage=unclassified 是 Contract Gap 的显式机器状态，不得被猜测映射。
+    """
+    if _JSON_MODE:
+        print(json.dumps({"gate": "format-jdt-c2", "stage": stage, "outcome": outcome,
+                          "facts": facts, "diagnostics": diagnostics}, ensure_ascii=False))
+    return code
 
 
 def run(cmd, **kw):
@@ -202,8 +221,9 @@ def dry_run_incremental(java, lib_dir, build_dir, xml, src_dir, changed_files):
         rc = dry_run(java, lib_dir, build_dir, xml, src_dir,
                      files_list=changed_files, dump_dir=dump)
         if rc == 0:
+            # rc 0 恒等价 wrapper differ==0，故该事实可确定性断言
             log("PASS（本 change 改动文件全部与 profile 一致）")
-            return 0
+            return emit_result("check", "passed", {"differ": 0, "changed": len(changed_files)}, {}, 0)
         if rc == 3:
             return 3
         new_diff_files = 0
@@ -226,9 +246,14 @@ def dry_run_incremental(java, lib_dir, build_dir, xml, src_dir, changed_files):
                 baseline_files += 1
                 log(f"BASELINE（存量基线豁免）: {rel}（JDT hunks {len(jdt_ranges)} 处均未触碰本次改动行）")
         log(f"增量口径：新增差异 {new_diff_files} 文件 / 存量基线豁免 {baseline_files} 文件 / 本 change 改动 {len(changed_files)} 文件")
+        facts = {"new_diff_files": new_diff_files, "baseline_files": baseline_files,
+                 "changed": len(changed_files)}
         if new_diff_files == 0:
-            return 0
-        return 1 if new_diff_files <= DIFF_WARN_MAX_FILES else 2
+            # 有 differ 但均未触碰本次改动行 → 存量基线全部豁免，本次无可判对象
+            return emit_result("check", "not-applicable", facts,
+                               {"reason": "存量基线豁免（JDT hunk 未触碰本次改动行）"}, 0)
+        return emit_result("check", "warned" if new_diff_files <= DIFF_WARN_MAX_FILES else "failed",
+                           facts, {}, 1 if new_diff_files <= DIFF_WARN_MAX_FILES else 2)
 
 
 def find_lib_dir(explicit_jar):
@@ -266,7 +291,7 @@ def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=Non
                  "-d", str(build_dir), str(WRAPPER_SRC)])
         if r.returncode != 0:
             log(f"javac 失败: {r.stderr.strip()[:300]}")
-            return 3
+            return emit_result("env", "failed", {}, {"error": f"javac 失败: {r.stderr.strip()[:300]}"}, 3)
     cmd = [str(java), "-cp", cp, "JdtFormatCheck", str(xml), str(src_dir)]
     if apply:
         cmd.append("--apply")
@@ -284,11 +309,17 @@ def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=Non
     # rc 0=一致 / 1=有差异 均为 wrapper 正常输出；其余（含 stdout 无 files=）判失败
     if r.returncode not in (0, 1) or "files=" not in r.stdout:
         log(f"wrapper 运行失败（rc={r.returncode}）: {r.stderr.strip()[:300] or r.stdout.strip()[:300]}")
-        return 3
+        # wrapper 仅退出 0/1/2（System.exit 仅 2 处：用法错误 / differ 判定），
+        # 故此处 rc 必为 2 或 stdout 缺 files= —— 属工具启动/输出异常，非代码质量。
+        return emit_result("env", "failed", {"wrapper_rc": r.returncode},
+                           {"error": r.stderr.strip()[:300] or r.stdout.strip()[:300]}, 3)
     log(r.stdout.strip())
     if apply:
-        # apply 模式：wrapper 已完成写回（exit 0），检查结果由 git diff 承担
-        return 0
+        # apply 模式：wrapper 已完成写回（exit 0），检查结果由 git diff 承担。
+        # 写回完成 ≠ 检查通过，故不记 passed；apply 的 Result Contract 已延后（V1 排除），
+        # 以 unclassified 标记而非编造 stage/outcome。双保险：main 已拦截 --json+--apply。
+        return emit_result("unclassified", "failed", {},
+                           {"deferred": "apply 模式 Result Contract 延后（V1 排除）"}, 0)
     differ = 0
     for line in r.stdout.splitlines():
         if "differ=" in line:
@@ -296,7 +327,12 @@ def dry_run(java, lib_dir, build_dir, xml, src_dir, apply=False, ignore_file=Non
                 differ = int(line.split("differ=")[1].split()[0])
             except Exception:
                 pass
-    return 0 if differ == 0 else (1 if differ <= DIFF_WARN_MAX_FILES else 2)
+    # differ 阈值（DIFF_WARN_MAX_FILES=5）：0=passed / 1..5=warned / >5=failed
+    return emit_result(
+        "check", "passed" if differ == 0 else "warned" if differ <= DIFF_WARN_MAX_FILES else "failed",
+        {"differ": differ}, {},
+        0 if differ == 0 else (1 if differ <= DIFF_WARN_MAX_FILES else 2),
+    )
 
 
 # ---------- setup（授权配置环境） ----------
@@ -375,11 +411,25 @@ def main(argv=None):
                          "提供时仅检查该子集（替代全量 walk）")
     ap.add_argument("--ignore-file", default=None,
                     help="已知边界文件清单（wrapper --ignore-file；默认无；C2 仓内 known-ignore.txt）")
+    ap.add_argument("--json", action="store_true",
+                    help="Gate Result Contract：stdout 仅输出结构化结果"
+                         "（gate/stage/outcome/facts/diagnostics）；人类可读输出改道 stderr")
     args = ap.parse_args(argv)
+
+    global _JSON_MODE
+    _JSON_MODE = args.json
+
+    # apply 模式的 Result Contract 已明确延后（V1 只含 judge 语义）。
+    # 不为它编造 stage/outcome —— 以 unclassified 显式标记 Contract Gap，
+    # Runner 遇之必须产生 Contract Error。该组合此前不存在，故不改变既有行为。
+    if args.json and args.apply:
+        log("--json 与 --apply 同用：apply 模式 Result Contract 延后（V1 排除），不产生 judge Result")
+        return emit_result("unclassified", "failed", {},
+                           {"deferred": "apply 模式 Result Contract 延后（V1 排除 judge 之外的写回语义）"}, 2)
 
     if not Path(args.src_dir).is_dir():
         log(f"ERROR: 源目录不存在: {args.src_dir}")
-        return 2
+        return emit_result("input", "failed", {}, {"error": f"源目录不存在: {args.src_dir}"}, 2)
 
     changed = None
     if args.changed:
@@ -388,7 +438,7 @@ def main(argv=None):
             log("--changed：非 git 仓，回退全量扫描")
         elif not changed:
             log("PASS（本 change 无改动 .java 文件）")
-            return 0
+            return emit_result("check", "not-applicable", {"changed": 0}, {}, 0)
         else:
             log(f"--changed：本 change 改动 {len(changed)} 个 .java，增量差分（hunk × 改动行交集）")
 
@@ -396,16 +446,19 @@ def main(argv=None):
         java = find_java(args.java)
         if not java:
             log("未找到 JDK（可 --java <路径> 提供，或安装后重试）")
-            return 3
+            return emit_result("env", "failed", {}, {"error": "未找到 JDK"}, 3)
         ok = setup_environment(java)
-        return 0 if ok else 3
+        return emit_result("env", "passed" if ok else "failed", {},
+                           {} if ok else {"error": "JDT 运行环境配置失败"}, 0 if ok else 3)
 
     java = find_java(args.java)
     if not java:
         log("JDK 不可用（探测路径：JAVA_HOME / ~/.jdks/* / PATH / /usr/lib/jvm/*）")
         if args.batch:
             log("非交互模式：可用 --java <java 路径> 提供，或 --skip 跳过本次")
-            return 3 if not args.skip else 0
+            if args.skip:
+                return emit_result("check", "not-applicable", {}, {"skipped": "--skip"}, 0)
+            return emit_result("env", "failed", {}, {"error": "JDK 不可用（非交互）"}, 3)
         while True:
             c = interact("JDK 未找到：提供路径 [p]/跳过本次 [s]/终止 [a]？", "p/s/a")
             if c == "p":
@@ -414,16 +467,18 @@ def main(argv=None):
                 except EOFError:
                     # R2：EOF 时按 skip 语义（等价 --skip，exit 0）
                     log("非交互输入结束：按 --skip 语义跳过本次检查")
-                    return 0
+                    return emit_result("check", "not-applicable", {}, {"skipped": "EOF 按 --skip 语义"}, 0)
                 java = find_java(p)
                 if java:
                     break
                 log("路径无效，请重试或选其他项")
             elif c == "s":
                 log("已跳过本次 JDT 格式检查（用户选择）")
-                return 0
+                return emit_result("check", "not-applicable", {}, {"skipped": "用户选择跳过"}, 0)
             else:
-                return 3
+                # 用户主动中止：既非输入错误、非质量失败、非环境失败 —— 当前 Contract 无合理归属。
+                # 按冻结裁定保留 unclassified，不得为 Runner 方便而塞进 env/check。
+                return emit_result("unclassified", "failed", {}, {"error": "用户主动中止"}, 3)
         _write_env_yaml(_read_env_yaml(), {"java": str(java)})
 
     lib, build = find_lib_dir(args.jar)
@@ -431,7 +486,9 @@ def main(argv=None):
         log("JDT 组件不完整（lib 目录缺 jar：" + str(lib) + "）")
         if args.batch:
             log("非交互模式：--setup 自动配置（下载 JDT 闭包），或 --skip 跳过本次")
-            return 3 if not args.skip else 0
+            if args.skip:
+                return emit_result("check", "not-applicable", {}, {"skipped": "--skip"}, 0)
+            return emit_result("env", "failed", {}, {"error": "JDT 组件不完整（非交互）"}, 3)
         while True:
             c = interact("组件缺失：自动配置 [s(etup)]/跳过 [k]/终止 [a]？", "s/k/a")
             if c == "s":
@@ -442,9 +499,11 @@ def main(argv=None):
                 log("配置失败，请检查网络或手动放置 jar 到 ~/.local/lib/jdt-gate/")
             elif c == "k":
                 log("已跳过本次 JDT 格式检查（用户选择）")
-                return 0
+                return emit_result("check", "not-applicable", {}, {"skipped": "用户选择跳过"}, 0)
             else:
-                return 3
+                # 用户主动中止：既非输入错误、非质量失败、非环境失败 —— 当前 Contract 无合理归属。
+                # 按冻结裁定保留 unclassified，不得为 Runner 方便而塞进 env/check。
+                return emit_result("unclassified", "failed", {}, {"error": "用户主动中止"}, 3)
 
     files_list = None
     if args.files_list:

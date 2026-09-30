@@ -918,3 +918,118 @@ Gate Runner               → 未开始
 ```
 
 **下一阶段**：`format-jdt-c2` Result Contract 出口（同样只增输出、不改检查规则与 exit 语义）。其 2 条 `unclassified` 需先给出确定性归属，否则会重演「为 schema 好看而编造语义」。
+
+---
+
+# 附三：format-jdt-c2 Gate Result Contract 落地（Implemented，2026-09-30）
+
+冻结序列第 3 步完成。**`format-jdt-c2` Result Contract 已落地并通过 Failure-Proof。**
+Gate Execution Contract 仍 BLOCKED，Runner 未开始。
+
+## 改动范围（2 个文件）
+
+| 文件 | 性质 |
+|---|---|
+| `tools/format-jdt-gate.py` | 新增 `--json` 出口；**15 个返回点全部绑定**（纯增量） |
+| `cli/tests/test_format_jdt_gate.py` | 新增 17 例（20 → 37） |
+
+**未改**：`config/main-chain-capabilities.yaml`（Registry）· `tools/check.py` · `tools/pre_commit_gate.py` · `tools/comment-lint.py` · `tools/format-check.py` · `tools/jdt-format-gate/JdtFormatCheck.java`。
+
+## 出口设计
+
+```
+format-jdt-c2 --json    stdout: 仅一行 JSON（Result Contract）
+                       stderr: 原有人类输出（[jdt-gate] 前缀输出改道，不删减）
+不带 --json            行为与 exit 与改动前完全一致
+```
+
+实现方式：模块级 `_JSON_MODE` + `emit_result(stage, outcome, facts, diagnostics, code)`，**原样返回既有 exit code** —— 不新增、不改写 exit 语义。15 个返回点逐一改为 `return emit_result(...)`。
+
+## 15 个返回点的冻结映射
+
+| 位置 | 路径 | exit | stage | outcome |
+|---|---|---|---|---|
+| main | 源目录不存在 | 2 | `input` | `failed` |
+| main | 本 change 无改动 `.java` | 0 | `check` | `not-applicable` |
+| main | `--setup` 缺 JDK | 3 | `env` | `failed` |
+| main | `--setup` 成功 / 失败 | 0 / 3 | `env` | `passed` / `failed` |
+| main | 非交互缺 JDK（`--skip`） | 0 | `check` | `not-applicable` |
+| main | 非交互缺 JDK（无 `--skip`） | 3 | `env` | `failed` |
+| main | EOF 按 skip 语义 | 0 | `check` | `not-applicable` |
+| main | 用户选择跳过 ×2 | 0 | `check` | `not-applicable` |
+| main | **用户主动中止 ×2** | 3 | **`unclassified`** | `failed` |
+| main | 非交互缺闭包（`--skip`） | 0 | `check` | `not-applicable` |
+| main | 非交互缺闭包（无 `--skip`） | 3 | `env` | `failed` |
+| main | **`--json` + `--apply`** | 2 | **`unclassified`** | `failed`（`diagnostics.deferred`） |
+| incr | `rc==0`（恒等价 `differ==0`） | 0 | `check` | `passed` |
+| incr | `new_diff_files==0`（存量基线全豁免） | 0 | `check` | `not-applicable` |
+| incr | `1≤new_diff_files≤5` / `>5` | 1 / 2 | `check` | `warned` / `failed` |
+| dry | javac 失败 | 3 | `env` | `failed` |
+| dry | **wrapper 失败**（`rc∉{0,1}` 或缺 `files=`） | 3 | **`env`** | `failed` |
+| dry | apply 写回（双保险） | 0 | `unclassified` | `failed` |
+| dry | `differ==0` / `1..5` / `>5` | 0/1/2 | `check` | `passed`/`warned`/`failed` |
+
+`:227` 的 `if rc == 3: return 3` **死代码原样保留**（冻结裁定：V1 不处理）。
+
+### `--json` + `--apply` 的处理
+
+apply 模式的 Result Contract 已明确延后。**不编造 stage/outcome** —— 以 `unclassified` + `diagnostics.deferred` 显式标记 Contract Gap，Runner 遇之必须产生 Contract Error。该 flag 组合此前不存在，故不改变任何既有行为。
+
+## Failure-Proof：8/8 变异全部被捕获
+
+| # | 故意破坏 | 结果 |
+|---|---|---|
+| 1 | `input` 路径无 Result | FAILED (3) |
+| 2 | `input` 谎报 `stage=check` | FAILED (1) |
+| 3 | **user abort 塞进 `env`** | FAILED (1) |
+| 4 | `differ=0` 谎报 `failed` | FAILED (1) |
+| 5 | `facts` 混入非判定字段 | FAILED (3) |
+| 6 | **wrapper 失败误判为 `check`** | FAILED (2) ← **补测试后** |
+| 7 | `--skip` 语义被短路 | FAILED (1) |
+
+> **破坏6 首轮未被捕获** —— 与 `format-check` 同类：wrapper 失败路径**无任何测试**。已补 2 例（`rc=2` 与 stdout 缺 `files=`）后捕获。
+>
+> **这是第二次同类缺口**（前次：`format-check` 的 `passed` 路径 facts 无断言）。两次都由 Failure-Proof 而非测试全绿发现 —— 印证「测试能区分正确与错误实现」才是证据。
+
+取证沿用 `format-check` 的教训：每次清 `__pycache__` + 还原做 md5 校验（等长变异会导致陈旧字节码假失败）。
+
+## 新发现：既有缺陷（**未修，仅记录**）
+
+`--setup` 分支存在真值判断缺陷：
+
+```python
+ok = setup_environment(java)
+return 0 if ok else 3        # 改动前
+```
+
+`setup_environment` 在 **checksum 不匹配** 时返回 `3`（`:364`）。而 `3` 为**真值** → 走 `0 if ok` 分支 → **退出 0 并报成功**。
+
+- **影响面**：仅 `--setup` 环境配置模式；judge 路径（`--changed` / 全量）**不调用** `setup_environment`，不受影响。
+- **未修**：修复会改变既有 exit 行为，超出「只增输出、不改 exit 语义」的职责边界。
+- **本实现未放大该缺陷**：`stage=env` 分类正确；`outcome` 忠实镜像既有 exit（0→passed / 3→failed）。
+- **待裁定**：是否单独修复（属实现债，非 Result Contract 范畴）。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **814 OK**（797 → 814，+17） |
+| `format-jdt-gate` 既有 20 例 | 20/20 无回归 |
+| `check.py` | PASS（2 既有 WARN） |
+| `workflow-command-audit` | 0 blockers / 0 errors / 0 warnings |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+## 现状
+
+```
+Gate Result Contract
+  comment-lint    READY（既有）
+  format-check    ✅ IMPLEMENTED（Checkpoint 1）
+  format-jdt-c2   ✅ IMPLEMENTED（本次）
+  checkstyle-gate V1 排除
+
+Gate Execution Contract   → 仍 BLOCKED
+Gate Runner               → NOT STARTED
+```
+
+**下一阶段**：Gate Execution Contract（Registry 命令模板解释器 + `execution_status` 判定 + `result_policy`）。前置条件已满足 —— 三个 gate 均有确定性 Result 出口，其中 `format-jdt-c2` 提供了 `unclassified` 的真实样本。

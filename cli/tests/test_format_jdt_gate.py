@@ -4,7 +4,10 @@
 覆盖：JDK 探测优先序（--java 显式 > env.yaml > JAVA_HOME > ~/.jdks）/
 闭包完整性判定 / exit code 映射逻辑。不真正执行 java（环境无关）。
 """
+import contextlib
 import importlib.util
+import io
+import json
 import pathlib
 import sys
 import tempfile
@@ -234,6 +237,211 @@ class TestJdtGateIncremental(unittest.TestCase):
             cmd = fjg.run.call_args[0][0]
             self.assertIn("--ignore-file", cmd)
             self.assertEqual(cmd[cmd.index("--ignore-file") + 1], "/ig.txt")
+
+# ======================================================================
+# Gate Result Contract V1（frozen 2026-09-30）— Failure-Proof
+#
+# 目的：证明 Result Contract 是真实出口，而非装饰。
+# 若有人改动检查规则、exit 语义、stage/outcome 绑定或删掉任一路径的 Result，
+# 以下测试必挂。
+#
+# 硬约束（见 reports/P79-CONTRACT-EVALUATOR-V1.md 附节）：
+#   exit code 是进程通信机制，不是 Result Contract -> 不得用 exit 反推 outcome
+#   stage 与 outcome 正交
+#   facts 是判定依据（Runner 可依赖），diagnostics 仅审计（Runner 不得依赖）
+#   stage=unclassified 是 Contract Gap 的显式机器状态，不得被猜测映射
+# ======================================================================
+
+
+def _json_result(argv):
+    """运行 --json 并返回 (exit_code, Result dict)。"""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = fjg.main(argv)
+    lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+    assert lines, "stdout 无结构化结果 —— Result Contract 出口缺失"
+    return code, json.loads(lines[-1])
+
+
+def _reset_json_mode():
+    fjg._JSON_MODE = False
+
+
+class TestGateResultContract(unittest.TestCase):
+
+    def setUp(self):
+        _reset_json_mode()
+
+    def tearDown(self):
+        _reset_json_mode()
+
+    # ---- Schema 形状 ----
+
+    def test_schema_shape_is_exact(self):
+        _, r = _json_result(["/no/such/dir-xyz", "--json"])
+        self.assertEqual(set(r), {"gate", "stage", "outcome", "facts", "diagnostics"})
+        self.assertEqual(r["gate"], "format-jdt-c2")
+        self.assertIn(r["stage"], {"input", "check", "env", "unclassified"})
+        self.assertIn(r["outcome"], {"passed", "warned", "failed", "not-applicable"})
+
+    def test_json_mode_keeps_human_output_off_stdout(self):
+        # stdout 只能有 JSON —— 否则 Runner 必须解析文本，正是硬约束禁止的
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            fjg.main(["/no/such/dir-xyz", "--json"])
+        for line in buf.getvalue().splitlines():
+            if line.strip():
+                json.loads(line)  # 非 JSON 行会直接抛错
+
+    # ---- input 路径（与 check 路径同为 exit 2，由 stage 消歧）----
+
+    def test_input_path_is_stage_input(self):
+        code, r = _json_result(["/no/such/dir-xyz", "--json"])
+        self.assertEqual(code, 2)
+        self.assertEqual((r["stage"], r["outcome"]), ("input", "failed"))
+
+    def test_exit2_is_not_ambiguous_between_input_and_check(self):
+        # 硬约束直接反证：exit 2 同时出现在 input 与 check(failed) 两条路径
+        c1, r1 = _json_result(["/no/such/dir-xyz", "--json"])
+        self.assertEqual(c1, 2)
+        # check 侧的 exit 2 由 dry_run 的 differ 阈值产生（下方 threshold 测试覆盖），
+        # 此处断言 input 侧的 facts 为空 —— 二者不共享同一 facts 形状
+        self.assertEqual(r1["facts"], {})
+
+    # ---- env 路径 ----
+
+    def test_env_failed_when_java_missing(self):
+        with mock.patch.object(fjg, "find_java", return_value=None), \
+             mock.patch.object(fjg, "_closure_ready", return_value=True):
+            code, r = _json_result(["/tmp", "--json", "--batch"])
+        self.assertEqual(code, 3)
+        self.assertEqual((r["stage"], r["outcome"]), ("env", "failed"))
+
+    def test_env_failed_when_closure_incomplete(self):
+        with mock.patch.object(fjg, "find_java", return_value="/usr/bin/java"), \
+             mock.patch.object(fjg, "_closure_ready", return_value=False):
+            code, r = _json_result(["/tmp", "--json", "--batch"])
+        self.assertEqual(code, 3)
+        self.assertEqual((r["stage"], r["outcome"]), ("env", "failed"))
+
+    def test_skip_yields_not_applicable(self):
+        with mock.patch.object(fjg, "find_java", return_value=None), \
+             mock.patch.object(fjg, "_closure_ready", return_value=True):
+            code, r = _json_result(["/tmp", "--json", "--batch", "--skip"])
+        self.assertEqual(code, 0)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "not-applicable"))
+
+    # ---- unclassified：Contract Gap 的显式机器状态 ----
+
+    def test_user_abort_is_unclassified_not_env(self):
+        # 用户主动中止既非输入错误、非质量失败、非环境失败 —— 不得塞进 env/check
+        with mock.patch.object(fjg, "find_java", return_value=None), \
+             mock.patch.object(fjg, "interact", return_value="a"):
+            code, r = _json_result(["/tmp", "--json"])
+        self.assertEqual(code, 3)
+        self.assertEqual(r["stage"], "unclassified")
+        self.assertEqual(r["outcome"], "failed")
+
+    def test_apply_with_json_is_marked_deferred_not_invented(self):
+        # apply 的 Result Contract 已延后 —— 必须显式标记 unclassified，
+        # 不得编造 stage/outcome，也不得谎报 passed
+        code, r = _json_result(["/tmp", "--json", "--apply"])
+        self.assertEqual(r["stage"], "unclassified")
+        self.assertEqual(r["outcome"], "failed")
+        self.assertIn("deferred", r["diagnostics"])
+        self.assertEqual(code, 2)
+
+    # ---- check 路径：differ 阈值（0 / 1..5 / >5）----
+
+    def _differ_result(self, differ):
+        """让真实 dry_run 跑完 differ 解析（只 mock 进程边界 run()）。"""
+        tmp = tempfile.mkdtemp()
+        build = pathlib.Path(tmp) / "build"
+        build.mkdir()
+        # 预置 class 文件，dry_run 才会跳过 javac 直接调 wrapper
+        (build / "JdtFormatCheck.class").write_bytes(b"stub")
+        with mock.patch.object(fjg, "find_java", return_value="/usr/bin/java"), \
+             mock.patch.object(fjg, "_closure_ready", return_value=True), \
+             mock.patch.object(fjg, "find_lib_dir", return_value=(tmp, build)), \
+             mock.patch.object(fjg, "run") as m:
+            m.return_value = mock.Mock(returncode=0 if not differ else 1,
+                                       stdout=f"differ={differ}\nfiles=\n", stderr="")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                fjg.main(["/tmp", "--json"])
+            lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+            assert lines, "stdout 无结构化结果"
+            return json.loads(lines[-1])
+
+    def test_differ_zero_is_passed(self):
+        r = self._differ_result(0)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "passed"))
+        self.assertEqual(r["facts"], {"differ": 0})
+
+    def test_differ_within_threshold_is_warned(self):
+        r = self._differ_result(5)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "warned"))
+        self.assertEqual(r["facts"], {"differ": 5})
+
+    def test_differ_above_threshold_is_failed(self):
+        r = self._differ_result(6)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "failed"))
+        self.assertEqual(r["facts"], {"differ": 6})
+
+    def _wrapper_broken_result(self, rc, stdout):
+        """wrapper 自身失败的路径（rc 非 0/1，或 stdout 缺 files=）。"""
+        tmp = tempfile.mkdtemp()
+        build = pathlib.Path(tmp) / "build"
+        build.mkdir()
+        (build / "JdtFormatCheck.class").write_bytes(b"stub")
+        with mock.patch.object(fjg, "find_java", return_value="/usr/bin/java"), \
+             mock.patch.object(fjg, "_closure_ready", return_value=True), \
+             mock.patch.object(fjg, "find_lib_dir", return_value=(tmp, build)), \
+             mock.patch.object(fjg, "run") as m:
+            m.return_value = mock.Mock(returncode=rc, stdout=stdout, stderr="boom")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                fjg.main(["/tmp", "--json"])
+            lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+            assert lines, "stdout 无结构化结果"
+            return json.loads(lines[-1])
+
+    def test_wrapper_rc2_is_env_failed(self):
+        # wrapper 仅退出 0/1/2；rc=2 是用法错误 -> 工具启动/执行异常，非代码质量
+        r = self._wrapper_broken_result(2, "files=\n")
+        self.assertEqual((r["stage"], r["outcome"]), ("env", "failed"))
+        self.assertEqual(r["facts"], {"wrapper_rc": 2})
+
+    def test_wrapper_missing_files_marker_is_env_failed(self):
+        # stdout 缺 files= 亦判 wrapper 失败（:314 第二个条件）
+        r = self._wrapper_broken_result(0, "differ=0\n")
+        self.assertEqual((r["stage"], r["outcome"]), ("env", "failed"))
+
+    def test_threshold_boundary_is_five(self):
+        # 阈值常量被改动时必挂（DIFF_WARN_MAX_FILES=5）
+        self.assertEqual(fjg.DIFF_WARN_MAX_FILES, 5)
+
+    # ---- 死代码留档：wrapper rc=3 不存在 ----
+
+    def test_wrapper_never_exits_three(self):
+        # 核验依据：JdtFormatCheck.java 的 System.exit 仅 2 处（:35 -> 2 用法错误、
+        # :135 -> 0/1），故 format-jdt-gate.py 中 `if rc == 3` 永不可达。
+        # 若 wrapper 将来新增 exit 3，本测试提醒重新评估 :227 的死代码与 schema。
+        src = (REPO / "tools" / "jdt-format-gate" / "JdtFormatCheck.java").read_text(encoding="utf-8")
+        exits = [ln.strip() for ln in src.splitlines() if "System.exit" in ln]
+        self.assertEqual(len(exits), 2, f"wrapper 退出点数量变化，需重新评估：{exits}")
+
+    # ---- 回归防护：新增出口不得改变既有 exit 行为 ----
+
+    def test_json_flag_does_not_change_exit_semantics(self):
+        with mock.patch.object(fjg, "find_java", return_value=None), \
+             mock.patch.object(fjg, "_closure_ready", return_value=True):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                plain = fjg.main(["/tmp", "--batch"])
+            code_json, _ = _json_result(["/tmp", "--json", "--batch"])
+        self.assertEqual(plain, code_json)
+
 
 
 if __name__ == "__main__":
