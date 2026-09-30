@@ -210,12 +210,12 @@ class TestCli(unittest.TestCase):
         code, out, _ = self._run([str(self.root), "--json", "--parser", "stdlib"])
         self.assertEqual(code, 2)         # SAMPLE 含 `// 获取用户` → 确定可删 → FAIL
         payload = json.loads(out)
-        self.assertEqual(payload["parser"], "stdlib")
-        self.assertEqual(payload["comments"], len(EXPECTED))
-        self.assertEqual(payload["java_doc"], "skip")
+        self.assertEqual(payload["diagnostics"]["parser"], "stdlib")
+        self.assertEqual(payload["facts"]["comments"], len(EXPECTED))
+        self.assertEqual(payload["diagnostics"]["java_doc"], "skip")
         # JavaDoc 在候选中保留，但不计入进入判定的数量
-        self.assertEqual(payload["actionable"], len(EXPECTED) - 1)
-        self.assertGreaterEqual(payload["summary"]["DELETE"], 1)
+        self.assertEqual(payload["facts"]["actionable"], len(EXPECTED) - 1)
+        self.assertGreaterEqual(payload["facts"]["DELETE"], 1)
 
     def test_missing_path_returns_3(self):
         code, _, err = self._run([str(self.root / "nope.java")])
@@ -225,7 +225,7 @@ class TestCli(unittest.TestCase):
     def test_skips_build_dirs(self):
         code, out, _ = self._run([str(self.root), "--json", "--parser", "stdlib"])
         self.assertIn(code, (1, 2))       # SAMPLE 含确定可删项与待裁定项
-        paths = {c["path"] for c in json.loads(out)["candidates"]}
+        paths = {c["path"] for c in json.loads(out)["diagnostics"]["candidates"]}
         self.assertTrue(all("target" not in p for p in paths))
 
     def test_dump_candidates_human_readable(self):
@@ -294,25 +294,25 @@ class TestDiffMode(unittest.TestCase):
     def test_only_added_line_comments_are_kept(self):
         self._write(self.WITH_NEW)
         payload, _ = self._json()
-        self.assertEqual(payload["mode"], "diff")
-        texts = [c["text"] for c in payload["candidates"]]
+        self.assertEqual(payload["diagnostics"]["mode"], "diff")
+        texts = [c["text"] for c in payload["diagnostics"]["candidates"]]
         self.assertEqual(len(texts), 1)
         self.assertIn("获取用户", texts[0])
-        self.assertEqual(payload["comments"], 1)
-        self.assertGreaterEqual(payload["dropped"], 1)   # 存量注释被过滤并计数
+        self.assertEqual(payload["facts"]["comments"], 1)
+        self.assertGreaterEqual(payload["diagnostics"]["dropped"], 1)   # 存量注释被过滤并计数
 
     def test_full_mode_keeps_existing_comments(self):
         self._write(self.WITH_NEW)
         code, out, _ = self._run([str(self.repo), "--json", "--parser", "stdlib"])
         self.assertIn(code, (1, 2))
         payload = json.loads(out)
-        self.assertEqual(payload["mode"], "full")
-        self.assertEqual(payload["comments"], 2)
+        self.assertEqual(payload["diagnostics"]["mode"], "full")
+        self.assertEqual(payload["facts"]["comments"], 2)
 
     def test_untracked_file_is_fully_new(self):
         self._write("package demo;\n// 新增文件里的注释\nclass B { }\n", name="B.java")
         payload, _ = self._json()
-        texts = [c["text"] for c in payload["candidates"]]
+        texts = [c["text"] for c in payload["diagnostics"]["candidates"]]
         self.assertEqual(len(texts), 1)
         self.assertIn("新增文件", texts[0])
 
@@ -328,7 +328,7 @@ class TestDiffMode(unittest.TestCase):
             [str(self.repo), "--diff", "--json", "--parser", "stdlib"]
         )
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out)["candidates"], [])
+        self.assertEqual(json.loads(out)["diagnostics"]["candidates"], [])
 
     def test_non_git_dir_falls_back_to_full(self):
         """非 git 目录（必须在任何仓之外）→ 退化为全量并告警。"""
@@ -339,7 +339,7 @@ class TestDiffMode(unittest.TestCase):
                 [str(plain), "--diff", "--json", "--parser", "stdlib"]
             )
             self.assertIn(code, (1, 2))
-            self.assertEqual(json.loads(out)["mode"], "full")
+            self.assertEqual(json.loads(out)["diagnostics"]["mode"], "full")
             self.assertIn("退化为全量扫描", err)
 
     def test_changed_alias_behaves_like_diff(self):
@@ -348,7 +348,7 @@ class TestDiffMode(unittest.TestCase):
             [str(self.repo), "--changed", "--json", "--parser", "stdlib"]
         )
         self.assertIn(code, (1, 2))
-        self.assertEqual(json.loads(out)["mode"], "diff")
+        self.assertEqual(json.loads(out)["diagnostics"]["mode"], "diff")
 
 
 # --------------------------------------------------------------------------- #
@@ -585,18 +585,18 @@ class TestExitCodes(unittest.TestCase):
             "}\n"
         )
         self.assertEqual(code, 2)
-        self.assertGreaterEqual(payload["summary"]["DELETE"], 1)
+        self.assertGreaterEqual(payload["facts"]["DELETE"], 1)
 
     def test_review_only_yields_1(self):
         code, payload = self._run("class A {\n    // 该值由前端传入\n    int x = 1;\n}\n")
         self.assertEqual(code, 1)
-        self.assertEqual(payload["summary"]["DELETE"], 0)
-        self.assertGreaterEqual(payload["summary"]["REVIEW"], 1)
+        self.assertEqual(payload["facts"]["DELETE"], 0)
+        self.assertGreaterEqual(payload["facts"]["REVIEW"], 1)
 
     def test_no_comment_yields_0(self):
         code, payload = self._run("class A {\n    int x = 1;\n}\n")
         self.assertEqual(code, 0)
-        self.assertEqual(payload["summary"]["REVIEW"], 0)
+        self.assertEqual(payload["facts"]["REVIEW"], 0)
 
     def test_javadoc_not_judged(self):
         """JavaDoc 跳过判定（策略 java_doc=skip）——即使内容像泔水也不进 summary。"""
@@ -609,10 +609,10 @@ class TestExitCodes(unittest.TestCase):
             "}\n"
         )
         self.assertEqual(code, 0)
-        self.assertEqual(payload["summary"]["DELETE"], 0)
-        self.assertEqual(payload["summary"]["REVIEW"], 0)
-        self.assertEqual(payload["comments"], 1)
-        self.assertEqual(payload["actionable"], 0)
+        self.assertEqual(payload["facts"]["DELETE"], 0)
+        self.assertEqual(payload["facts"]["REVIEW"], 0)
+        self.assertEqual(payload["facts"]["comments"], 1)
+        self.assertEqual(payload["facts"]["actionable"], 0)
 
 
 class TestFixSafety(unittest.TestCase):
@@ -660,8 +660,8 @@ class TestFixSafety(unittest.TestCase):
     def test_check_reports_delete_before_fix(self):
         code, payload = self._check_code()
         self.assertEqual(code, 2)
-        self.assertEqual(payload["summary"]["DELETE"], 1)      # 仅 `// 获取用户` 为确定可删
-        self.assertGreaterEqual(payload["summary"]["REVIEW"], 1)
+        self.assertEqual(payload["facts"]["DELETE"], 1)      # 仅 `// 获取用户` 为确定可删
+        self.assertGreaterEqual(payload["facts"]["REVIEW"], 1)
 
     def test_dry_run_does_not_touch_file(self):
         code, out, _ = self._run(["fix", str(self.root), "--parser", "stdlib"])
@@ -705,29 +705,192 @@ class TestFixSafety(unittest.TestCase):
         self.assertIn("userService.process(user);\n", text)
         self.assertNotIn("// 处理用户", text)
 
-    def test_fix_json_payload(self):
+    def test_fix_json_is_deferred_not_a_result_contract(self):
+        # 裁定（附四 §11.3）：V1 Result Contract 只覆盖 judge。
+        # fix + --json 与 format-jdt-c2 --apply 同层 -> unclassified + deferred，
+        # 不编造 stage/outcome。原 fix 专属 payload 已随该裁定移除。
         code, out, _ = self._run(["fix", str(self.root), "--parser", "stdlib", "--json"])
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 2)
         payload = json.loads(out)
-        self.assertEqual(payload["command"], "fix")
-        self.assertFalse(payload["applied"])
-        self.assertEqual(payload["removed"], 1)
-        self.assertEqual(len(payload["files"]), 1)
-        self.assertIn("-", payload["files"][0]["diff"])
+        self.assertEqual(payload["gate"], "comment-lint")
+        self.assertEqual(payload["stage"], "unclassified")
+        self.assertEqual(payload["outcome"], "failed")
+        self.assertEqual(payload["facts"], {})
+        self.assertIn("deferred", payload["diagnostics"])
 
-    def test_report_only_caps_exit_at_warn(self):
+    def test_fix_without_json_keeps_legacy_behavior(self):
+        # 非 JSON 模式不是另一套 Result Contract：保持既有 CLI 行为
+        code, out, _ = self._run(["fix", str(self.root), "--parser", "stdlib"])
+        self.assertEqual(code, 0)
+        self.assertIn("确定可删 1 条", out)
+
+    def test_report_only_no_longer_caps_exit(self):
+        # 裁定（附四 §11.3 ③）：--report-only 不再封顶退出码、不改变 outcome。
+        # 否则会出现 facts.DELETE>0 却 outcome=warned 的自相矛盾
+        # —— 那等于把 Execution Policy 偷藏进 Gate。
+        # 是否阻断由 execution_policy.on_failed 决定，不属 Gate Result 语义。
         code, _ = self._check_code()
         self.assertEqual(code, 2)
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(io.StringIO()):
             code = cl.main([str(self.root), "--json", "--parser", "stdlib", "--report-only"])
-        self.assertEqual(code, 1)
-        self.assertEqual(json.loads(out.getvalue())["summary"]["DELETE"], 1)
+        payload = json.loads(out.getvalue())
+        self.assertEqual(code, 2, "--report-only 不得再把 2 封顶为 1")
+        self.assertEqual(payload["facts"]["DELETE"], 1)
+        self.assertEqual(payload["outcome"], "failed", "outcome 必须与 facts 一致")
 
     def test_usage_error_exits_3(self):
         with self.assertRaises(SystemExit) as ctx:
             self._run(["--nosuchflag", str(self.root)])
         self.assertEqual(ctx.exception.code, 3)
+
+
+# ======================================================================
+# Gate Result Contract V1（frozen 2026-09-30）— Failure-Proof
+#
+# 目的：证明 Result Contract 是真实出口，而非装饰。
+# 若有人改动判定规则、exit 语义、stage/outcome 绑定，或删掉任一路径的
+# Result 产出，以下测试必挂。
+#
+# 硬约束（见 reports/P79-CONTRACT-EVALUATOR-V1.md 附一/附四）：
+#   exit code 是进程通信机制，不是 Result Contract -> 不得用 exit 反推 outcome
+#   stage 与 outcome 正交
+#   facts 是判定依据（Runner 可依赖），diagnostics 仅审计
+#   outcome 必须与 facts 自洽（--report-only 封顶即违反此条）
+# ======================================================================
+
+
+class TestGateResultContract(unittest.TestCase):
+    """V1 只覆盖 judge 子命令。"""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.root = Path(self.td) / "src"
+        self.root.mkdir()
+        # 样本取自既有 TestExitCodes 已验证的写法：确产生 DELETE
+        (self.root / "A.java").write_text(
+            "class A {\n"
+            "    // 获取用户\n"
+            "    User user = userService.getUser(id);\n"
+            "}\n",
+            encoding="utf-8",
+        )
+
+    def _json(self, *extra):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = cl.main([str(self.root), "--json", "--parser", "stdlib", *extra])
+        return code, json.loads(out.getvalue())
+
+    # ---- Schema 形状 ----
+
+    def test_schema_shape_is_exact(self):
+        _, r = self._json()
+        self.assertEqual(set(r), {"gate", "stage", "outcome", "facts", "diagnostics"})
+        self.assertEqual(r["gate"], "comment-lint")
+        self.assertIn(r["stage"], {"input", "check", "env", "unclassified"})
+        self.assertIn(r["outcome"], {"passed", "warned", "failed", "not-applicable"})
+
+    def test_json_output_is_single_line(self):
+        # stdout 只能有一行 JSON —— 多行会让 Runner 不得不做文本拼接解析
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            cl.main([str(self.root), "--json", "--parser", "stdlib"])
+        lines = [ln for ln in out.getvalue().splitlines() if ln.strip()]
+        self.assertEqual(len(lines), 1)
+        json.loads(lines[0])
+
+    # ---- input / env 路径 ----
+
+    def test_input_path_is_stage_input(self):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = cl.main(["/no/such/dir-xyz", "--json"])
+        r = json.loads(out.getvalue())
+        self.assertEqual(code, 3)
+        self.assertEqual((r["stage"], r["outcome"]), ("input", "failed"))
+
+    def test_parser_channel_unavailable_is_env(self):
+        # 裁定：通道不可用 = 执行依赖的解析能力/环境不可用，非用户输入非法
+        from unittest import mock
+        with mock.patch.object(cl, "make_parser", side_effect=RuntimeError("boom")):
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                code = cl.main([str(self.root), "--json", "--parser", "auto"])
+        r = json.loads(out.getvalue())
+        self.assertEqual(code, 3)
+        self.assertEqual((r["stage"], r["outcome"]), ("env", "failed"))
+
+    # ---- check 路径：facts 决定 outcome ----
+
+    def test_delete_yields_failed(self):
+        code, r = self._json()
+        self.assertGreaterEqual(r["facts"]["DELETE"], 1)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "failed"))
+        self.assertEqual(code, 2)
+
+    def test_outcome_matches_facts_delete(self):
+        # 核心不变量：outcome 必须由 facts 确定性推出，二者恒一致
+        _, r = self._json()
+        expected = ("failed" if r["facts"]["DELETE"] else
+                    "warned" if r["facts"]["REVIEW"] else "passed")
+        self.assertEqual(r["outcome"], expected)
+
+    def test_passed_when_no_findings(self):
+        (self.root / "A.java").write_text("class A {\n}\n", encoding="utf-8")
+        code, r = self._json()
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "passed"))
+        self.assertEqual(r["facts"]["DELETE"], 0)
+        self.assertEqual(r["facts"]["REVIEW"], 0)
+        self.assertEqual(code, 0)
+
+    def test_exit3_is_not_ambiguous_between_input_and_env(self):
+        # input 与 env 同为 exit 3，由 stage 区分 —— exit 无法反推
+        from unittest import mock
+        with mock.patch.object(cl, "make_parser", side_effect=RuntimeError("boom")):
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                code_env = cl.main([str(self.root), "--json", "--parser", "auto"])
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code_in = cl.main(["/no/such/dir-xyz", "--json"])
+        self.assertEqual(code_env, code_in)
+        self.assertNotEqual(json.loads(out.getvalue())["stage"], "env")
+
+    # ---- facts / diagnostics 职责分离 ----
+
+    def test_facts_stays_minimal_diagnostics_carries_detail(self):
+        _, r = self._json()
+        self.assertEqual(set(r["facts"]),
+                         {"DELETE", "REVIEW", "KEEP", "actionable", "comments"})
+        self.assertIn("candidates", r["diagnostics"])
+        self.assertIn("verdicts", r["diagnostics"])
+        self.assertNotIn("candidates", r["facts"])
+
+    # ---- unclassified：fix 子命令延后 ----
+
+    def test_fix_with_json_is_deferred(self):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = cl.main(["fix", str(self.root), "--json", "--parser", "stdlib"])
+        r = json.loads(out.getvalue())
+        self.assertEqual(r["stage"], "unclassified")
+        self.assertEqual(r["outcome"], "failed")
+        self.assertEqual(r["facts"], {})
+        self.assertIn("deferred", r["diagnostics"])
+        self.assertEqual(code, 2)
+
+    # ---- 回归防护：非 JSON 模式行为不变 ----
+
+    def test_non_json_mode_keeps_human_output(self):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = cl.main([str(self.root), "--parser", "stdlib"])
+        text = out.getvalue()
+        self.assertEqual(code, 2)
+        self.assertIn("判定：", text)
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(text)
 
 
 if __name__ == "__main__":

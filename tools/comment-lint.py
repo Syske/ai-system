@@ -24,7 +24,11 @@ r"""注释质量检查（P69 MVP）。
                                    [--dump-candidates] [--json] [--report-only]
     python3 tools/comment-lint.py fix <path> [--diff|--changed] [--dry-run|--apply] [--json]
 exit code: 0=PASS（无 DELETE、无 REVIEW）  1=WARN（有需裁定的 REVIEW）  2=FAIL（存在确定可删的 DELETE）
-           3=用法/IO/环境错误（--report-only 时封顶为 1）
+           3=用法/IO/环境错误
+
+--json 时 stdout 仅输出单行 Gate Result Contract（gate/stage/outcome/facts/diagnostics），
+exit code 与上表一致、不参与语义判定。
+
 """
 
 import argparse
@@ -898,27 +902,6 @@ def _run_fix(args, judged):
     changes = apply_plan(plan, apply=args.apply)
     mode = "已写回" if args.apply else "预演（未写盘）"
 
-    if args.json:
-        payload = {
-            "command": "fix",
-            "applied": bool(args.apply),
-            "removed": deleted,
-            "files": [
-                {
-                    "path": path,
-                    "diff": "".join(
-                        difflib.unified_diff(
-                            old.splitlines(keepends=True), new.splitlines(keepends=True),
-                            fromfile=path, tofile=path,
-                        )
-                    ),
-                }
-                for path, old, new in changes
-            ],
-        }
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
-        return 0
-
     print(f"fix {mode}：确定可删 {deleted} 条，涉及文件 {len(changes)} 个")
     for path, old, new in changes:
         print(f"--- {path}")
@@ -1003,6 +986,19 @@ def collect_changed(repo_root, target, parser):
     return filter_added(candidates, added_map)
 
 
+def _emit_result(stage, outcome, facts, diagnostics, code):
+    """输出 Gate Result Contract（单行 JSON）并**原样返回既有 exit code**。
+
+    stage 与 outcome 正交；facts 为判定依据（Runner 可依赖），
+    diagnostics 仅审计（Runner 不得依赖）。
+    stage=unclassified 是 Contract Gap 的显式机器状态，不得被猜测映射。
+    V1 只覆盖 judge 子命令。
+    """
+    print(json.dumps({"gate": "comment-lint", "stage": stage, "outcome": outcome,
+                      "facts": facts, "diagnostics": diagnostics}, ensure_ascii=False))
+    return code
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     command = "check"
@@ -1031,7 +1027,9 @@ def main(argv=None):
     parser.add_argument(
         "--report-only",
         action="store_true",
-        help="只报不拦：退出码封顶为 1（供 MVP 阶段门禁使用）",
+        help="保留兼容标志（V1 起不再封顶退出码、不改变 outcome）。"
+             "是否阻断由 Execution Policy 的 execution_policy.on_failed 决定，"
+             "不属于 Gate Result 语义。",
     )
     parser.add_argument(
         "--apply",
@@ -1047,7 +1045,7 @@ def main(argv=None):
 
     if not Path(args.path).exists():
         print(f"[ERROR] 路径不存在: {args.path}", file=sys.stderr)
-        return 3
+        return _emit_result("input", "failed", {}, {"error": f"路径不存在: {args.path}"}, 3)
 
     cfg = load_config()
     choice = args.parser or cfg.get("parser", "auto")
@@ -1055,7 +1053,8 @@ def main(argv=None):
         engine = make_parser(choice)
     except Exception as exc:                 # 请求了不可用的通道，不静默降级
         print(f"[ERROR] 无法启用解析通道 {choice}: {exc}", file=sys.stderr)
-        return 3
+        # 通道不可用 = 执行所依赖的解析能力/环境不可用，非用户输入非法
+        return _emit_result("env", "failed", {}, {"error": f"无法启用解析通道 {choice}: {exc}"}, 3)
 
     mode = "full"
     dropped = 0
@@ -1083,35 +1082,33 @@ def main(argv=None):
         by_rule[verdict.rule_id] = by_rule.get(verdict.rule_id, 0) + 1
     failures = by_action.get(ACTION_DELETE, 0)
     reviews = by_action.get(ACTION_REVIEW, 0)
+    # outcome 与 exit 均由 facts 确定性推导，二者恒一致。
+    # --report-only 不再封顶 exit：否则会出现 facts.DELETE>0 却 outcome=warned
+    # 的自相矛盾（把 Execution Policy 偷藏进 Gate）。是否阻断由
+    # execution_policy.on_failed 决定。
+    outcome = "failed" if failures else ("warned" if reviews else "passed")
     exit_code = 2 if failures else (1 if reviews else 0)
-    if args.report_only and exit_code == 2:
-        exit_code = 1                      # MVP 阶段门禁：只报不拦
 
     if command == "fix":
+        # V1 Result Contract 只覆盖 judge；fix 的 Result Contract 已延后。
+        # 与 format-jdt-c2 --apply 同层处理：不编造 stage/outcome，
+        # 以 unclassified + diagnostics.deferred 显式标记 Contract Gap。
+        if args.json:
+            return _emit_result("unclassified", "failed", {},
+                                {"deferred": "fix 子命令 Result Contract 延后（V1 只覆盖 judge）"}, 2)
         return _run_fix(args, judged)
 
     if args.json:
-        payload = {
-            "parser": engine.name,
-            "mode": mode,
-            "dropped": dropped,
-            "java_doc": cfg.get("java_doc", "skip"),
-            "comments": len(candidates),
-            "actionable": len(actionable),
-            "summary": {
-                "KEEP": by_action.get(ACTION_KEEP, 0),
-                "DELETE": failures,
-                "REVIEW": reviews,
-                "by_rule": by_rule,
-            },
-            "candidates": [c.to_dict() for c in candidates],
-            "verdicts": [
-                dict(c.to_dict(), verdict=v.to_dict())
-                for c, v in judged
-            ],
-        }
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
-        return exit_code
+        return _emit_result(
+            "check", outcome,
+            {"DELETE": failures, "REVIEW": reviews, "KEEP": by_action.get(ACTION_KEEP, 0),
+             "actionable": len(actionable), "comments": len(candidates)},
+            {"parser": engine.name, "mode": mode, "dropped": dropped,
+             "java_doc": cfg.get("java_doc", "skip"), "by_rule": by_rule,
+             "candidates": [c.to_dict() for c in candidates],
+             "verdicts": [dict(c.to_dict(), verdict=v.to_dict()) for c, v in judged]},
+            exit_code,
+        )
 
     by_kind = {}
     for candidate in candidates:

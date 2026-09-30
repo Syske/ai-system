@@ -1303,7 +1303,69 @@ optional=true → failed 自动继续        ✗ 后门：绕过 failed 阻断
 
 > **V1 实际只有 2 个契约一致 Gate。** #1 因此不能一次做完 —— `comment-lint` 需先**适配 Schema**（新增 5 键），属实现工作，不在 Registry Alignment 范围内。
 
-### 11.3 #3 的先决问题（未裁定）
+### 11.3 #3 裁定：`comment-lint` 是 develop V1 的正式 Gate（已定案）
+
+> **参与 Gate Decision ≠ Gate 自己负责决定是否阻断。**
+
+**裁定内容**：
+
+| 项 | 裁定 |
+|---|---|
+| Gate 身份 | **`comment-lint` 是 develop V1 的正式 Gate，参与 Gate Decision** |
+| `optional` | **`false` 保留**（正式参与）；`optional` 不改变 outcome（规则 10） |
+| `--report-only` | **不再承担「是否阻断」语义**；阻断由 `execution_policy.on_failed` 决定 |
+| Schema | **必须适配**统一 Result Contract；`--json` 须产出**单行** Schema 一致 JSON |
+| exit 2→1 封顶 | 属 **comment-lint 的实现债 / 适配项**，**不是 Runner 的兼容逻辑** |
+| `:27` 文档不一致 | 适配时一并**核实**，但**不得为文档一致性自行假设 exit 3 语义** |
+
+**为何选「是」**：`comment-lint` 的 JSON 载荷**已包含 Gate 判断所需的真实事实**（`summary.DELETE/REVIEW/KEEP`），缺的只是**按冻结 Schema 输出**。不因适配未完成而将其降级为非 Gate。
+
+**为何必须移除 gate 内的封顶**：
+
+```text
+Gate --report-only → exit 2 封顶为 1 → Runner 误认为只是 warned
+```
+
+这等于把 **Execution Policy 偷偷塞回 Gate**。正确分层：
+
+```text
+comment-lint 检测事实 → Result Contract(outcome=failed)
+                                  ↓
+                    execution_policy.on_failed: block | continue
+```
+
+**`--report-only` 的去留（刻意不冻结）**：已知 `--json` + `--report-only` 可共存且 JSON 载荷不变。故**先不冻结删除** —— 待统一 Result Contract 输出真实 `outcome` 后，再判定它是否仍有其他业务用途：有则重定义为纯输出/展示选项，无则可移除。
+
+### 11.4 修正后的推进顺序
+
+```text
+① Result Contract Schema          ✅ 附一（+ 勘误）
+② format-check                   ✅ 附二 (8607da7)
+③ format-jdt-c2                  ✅ 附三 (a3e2d9c)
+   ③b --setup checksum bugfix    ✅ (0ef9477)
+④ Gate Execution Contract        ✅ 附四（已冻结）
+⑤ #2 checkstyle-gate 移出 develop ✅ §11.1（裁定已定，Registry 未改）
+⑥ #3 comment-lint 裁定            ✅ §11.3（本节）
+⑦ comment-lint Result Contract 适配 + Failure-Proof   ⬜ **下一步**
+⑧ Registry Alignment（#1）                            ⬜
+⑨ Template Interpreter（{src} / [--flag]）            ⬜
+⑩ 「未参与」记录形态                                  ⬜
+⑪ Runner 设计                                          ⬜
+```
+
+> **现在不做 Registry Alignment** —— `comment-lint` 未适配前，#1 的范围尚未确定。
+
+### 11.5 过程规则：Schema Freeze 触发 Capability Revalidation
+
+> **每次冻结任何 Contract，都必须触发一次能力重估（Capability Revalidation）—— 不得沿用冻结前的 READY / GAP 判定。**
+
+**来源**：`comment-lint` 的 READY 判定发生在 Schema 冻结**之前**，依据均为冻结前标准；Schema 冻结后未回检，直到本轮实测才发现其 `--json` 与 Schema 完全不兼容。附二 / 附三 因在冻结后实现，天然一致，故未暴露此问题。
+
+**规则化**：冻结动作的完成条件包含「**所有基于更早标准做出的能力判定已逐个回检**」。
+
+> 本规则**仅约束后续冻结流程**，不扩大当前实现范围。
+
+## 11.0 附：#3 的原始问题与事实（保留备查）
 
 `comment-lint` 当前 `optional: false` + `cmd: --report-only` 看似是「`optional` 与 `--report-only` 冲突」，实则**两者维度不同**：
 
@@ -1343,4 +1405,115 @@ optional      → 是否参与执行（参与资格）
 ⑥ Gate Runner 设计               ⬜ 未开始
 ⑦ Runner Failure-Proof           ⬜ 未开始
 ⑧ 整体 Gate Execution            ⬜ 未开始
+```
+
+---
+
+# 附五：comment-lint Gate Result Contract 落地（Implemented，2026-09-30）
+
+冻结序列第 ⑦ 步完成。**三个 Gate 的 Result Contract 全部落地且 Schema 一致。**
+Registry 仍未修改。
+
+## 改动范围（3 个文件）
+
+| 文件 | 性质 |
+|---|---|
+| `tools/comment-lint.py` | `--json` 产出统一 Schema 单行 Result；移除 `--report-only` 封顶 |
+| `cli/tests/test_comment_lint.py` | 既有 45 例迁移至新 Schema + 新增 12 例（→ 57） |
+| `reports/P79-CONTRACT-EVALUATOR-V1.md` | 附一勘误 · 附四 §11 · 本节 |
+
+**未改**：`config/main-chain-capabilities.yaml`（Registry）· `tools/format-check.py` · `tools/format-jdt-gate.py` · `tools/check.py` · `tools/pre_commit_gate.py`。
+
+## 三项裁定的落地
+
+| 裁定 | 实现 |
+|---|---|
+| ① 解析通道不可用 → `env/failed` | `_emit_result("env","failed",…)`，`facts={}`，`diagnostics.error` |
+| ② `fix` + `--json` → `unclassified/failed` + `deferred` | main 中拦截；原 `fix` 专属 JSON payload 分支随之移除（已不可达） |
+| ③ **移除 `--report-only` 的 exit 2→1 封顶，保留 flag** | `outcome` 与 `exit_code` 均由 `facts` 确定性推导，二者恒一致 |
+
+### ③ 的核心：消除 facts 与 outcome 的自相矛盾
+
+```text
+移除前：facts.DELETE>0 → exit 2 → --report-only → exit 1 → outcome=warned
+                                  ↑ facts 说有 DELETE，outcome 却说 warned
+```
+
+> 那不是「策略差异」，而是 **Gate Result 自身语义不一致**，且等于把 Execution Policy 偷藏进 Gate。
+> 移除后：`facts.DELETE>0 → outcome=failed / exit=2`；是否阻断由 `execution_policy.on_failed` 决定。
+>
+> `--report-only` flag **保留**（Registry 仍在用），help 已如实改为「V1 起不再封顶退出码、不改变 outcome」。**是否删除该 flag 属独立决策，未在本次处理。**
+
+## 枚举绑定（V1 只覆盖 judge）
+
+| 路径 | exit | stage | outcome | facts |
+|---|---|---|---|---|
+| 路径不存在 | 3 | `input` | `failed` | `{}` |
+| 解析通道不可用 | 3 | `env` | `failed` | `{}` |
+| judge · `DELETE>0` | 2 | `check` | `failed` | `DELETE/REVIEW/KEEP/actionable/comments` |
+| judge · `REVIEW>0` | 1 | `check` | `warned` | 同上 |
+| judge · 无发现 | 0 | `check` | `passed` | 同上 |
+| `fix` + `--json` | 2 | **`unclassified`** | `failed` | `{}` + `diagnostics.deferred` |
+
+`input` 与 `env` **同为 exit 3**，由 `stage` 区分 —— exit 无法反推，已由测试钉住。
+
+**非 JSON 模式不是另一套 Result Contract**：保持既有 CLI 行为（人类输出、`fix` 预演文本），仅 `--json` 路径承担 Result Contract。
+
+## Failure-Proof：7/7 变异全部被捕获
+
+| # | 故意破坏 | 结果 |
+|---|---|---|
+| 1 | `input` 路径无 Result | FAILED (2) |
+| 2 | `env` 路径无 Result | FAILED (1) |
+| 3 | `input` 谎报 `stage=check` | FAILED (1) |
+| 4 | **`DELETE` 谎报为 `warned`** | FAILED (3) |
+| 5 | `fix --json` 退回旧 payload | FAILED (2) |
+| 6 | `facts` 键集被删减 | FAILED (5) |
+| 7 | **单行 JSON 变多行** | FAILED (1) |
+
+破坏7 值得单列：Result Contract **必须单行**，否则 Runner 不得不做文本拼接解析 —— 那是规则 R2 明令禁止的。
+
+## 既有测试的契约变更（非回归）
+
+15 项既有测试因 Schema 变更需迁移，已逐项更新并**在测试内注明裁定出处**：
+
+| 变更 | 原因 |
+|---|---|
+| `payload["summary"]["DELETE"]` → `payload["facts"]["DELETE"]` | `facts`/`diagnostics` 分层（附一） |
+| `payload["candidates"]`/`["mode"]`/`["parser"]` → `payload["diagnostics"][…]` | 同上：明细属审计层 |
+| `test_fix_json_payload` → `test_fix_json_is_deferred_not_a_result_contract` | 裁定 ② |
+| 新增 `test_fix_without_json_keeps_legacy_behavior` | 守住「非 JSON 保持既有行为」 |
+| `test_report_only_caps_exit_at_warn` → `test_report_only_no_longer_caps_exit` | 裁定 ③ |
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **830 OK**（818 → 830，+12） |
+| `comment-lint` 套件 | 57 OK（45 → 57） |
+| `check.py` | PASS（2 既有 WARN） |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `language-gate`（comment-lint.py） | 提示**改动前后一致**（既有，非本次引入） |
+
+## 现状：三个 Gate 全部 Schema 一致
+
+| Gate | Schema | Result 出口 | Failure-Proof |
+|---|---|---|---|
+| `format-check` | ✅ | `--json` | 7/7 |
+| `format-jdt-c2` | ✅ | `--json` | 8/8 |
+| `comment-lint` | ✅ | `--json`（单行） | 7/7 |
+| `checkstyle-gate` | ❌ | 无 | V1 excluded（§11.1） |
+
+**推进顺序更新**：
+
+```text
+①–④ Contract 与 Schema      ✅
+⑤ checkstyle-gate 移出       ✅ 裁定
+⑥ comment-lint 身份裁定      ✅
+⑦ comment-lint 适配 + FP     ✅ 本节
+⑧ Registry Alignment         ⬜ **下一步**（4 条 cmd 全部仍无 --json）
+⑨ Template Interpreter       ⬜
+⑩ 「未参与」记录形态          ⬜
+⑪ Runner 设计                ⬜
 ```
