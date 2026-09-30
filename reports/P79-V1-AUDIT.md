@@ -468,3 +468,89 @@ Known Debt
 ```
 
 **下一步**：D2 develop 接入**设计**（新变更阶段，不修改已稳定的 V1 Runtime）。
+
+---
+
+# 全仓同类扫描（2026-09-30，只读）
+
+**目的**：N1 修复时改了 2 个 gate，N4 才发现第 3 个 —— 说明同类缺陷是
+**逐个发现**而非系统性排查。本次扫描回答：「还有没有第 4 处」。
+
+**判断标准是调用点的语义，不是字符串匹配。**
+
+## 全部 `git status --porcelain` 活代码调用点及分类
+
+| 站点 | 语义 | 类别 | 判定 |
+|---|---|---|---|
+| `tools/format-check.py:509` | 逐文件发现改动 `.java` | **A** | ✅ 已 `-uall`（N1） |
+| `tools/format-jdt-gate.py:147` | 逐文件发现改动 `.java` | **A** | ✅ 已 `-uall`（N1） |
+| **`tools/comment-lint.py:472`** | 逐文件发现改动 `.java` | **A** | ❌ **N4，未修** |
+| **`tools/checkstyle/checkstyle-gate.py:61`** | 逐文件发现改动 `.java` | **A** | ❌ **第四处，未修（本次新发现）** |
+| `tools/format-jdt-gate.py:197` | `git status --porcelain -- <rel>` | 不受影响 | 显式 pathspec 时 git **不折叠**未跟踪目录（已实测） |
+| `tools/checks/protected_paths.py:51` | 只取 `D`/`R` 状态码的路径 | **B** | **记录，不改** —— 与 untracked 无关；且 `D`/`R` 本就逐文件呈现 |
+| `tools/format-baseline.py:90` | 只问「worktree 是否非干净」 | **C** | **不改** —— 布尔判断，无枚举、无后缀过滤；折叠不影响「是否有改动」 |
+| `tools/extensions-init.py:244` | 只问「是否有未提交内容」 | **C** | **不改** —— 同上；折叠条目仍是非空输出 |
+| `interactive-worktree.py:75` | `git worktree list --porcelain` | N/A | 不同 git 子命令 |
+| `workspaces/archived/ai-cli/{src,dist}` | 已归档 | N/A | 非活代码 |
+
+## 结论：**存在第四处**
+
+`checkstyle-gate.py:61` 的 `changed_java_files` 与已修的两处**是同一个 contract**
+（逐文件发现改动/新增 `.java`，按后缀过滤）。**实测确认缺陷**：
+
+```text
+仓库含未跟踪目录 sub/，内含 sub/A.java
+git status --porcelain -> ?? sub/
+checkstyle-gate.changed_java_files(...) -> []        ← A.java 逃过
+```
+
+**该站点此前已被外部盲检标记过（B2-03）** —— 但那是**另一个**解析缺陷
+（`startswith('"')` 跳过含引号路径），**`-uall` 缺失未被识别**。
+
+## 重要修正：N4 的根因与 N1 **相同**
+
+先前在 D2-6 报告中把 N4 表述为「`git diff HEAD` 天然不含未跟踪文件」——
+**该表述错误**，实测已推翻：
+
+| 场景 | `git status` | `comment-lint --diff` |
+|---|---|---|
+| 未跟踪 `.java` 在**仓根** | `?? Root.java` | **failed DELETE=1**（检出） |
+| 未跟踪 `.java` 在**未跟踪目录**内 | `?? sub/` | passed DELETE=0（漏检） |
+| 已 staged 新文件 | `A  Staged.java` | **failed DELETE=1**（检出） |
+
+**未跟踪文件本身是被检出的**（`git_added_lines` 对空 diff 返回 `None`，
+`filter_added` 见 `None` 即整文件保留）。**只有嵌在未跟踪目录内的才漏** ——
+即 N1 的目录折叠缺陷。
+
+### 语义问题已被代码自身回答
+
+`comment-lint` 有**四处独立**声明「未跟踪应视为新增」：
+
+| 位置 | 声明 |
+|---|---|
+| `:446` | 改动文件 = `git status --porcelain`（**含未跟踪**） |
+| `:469` | docstring「**含未跟踪**」 |
+| `:498` | 未跟踪 → `None`（**整文件视为新增**） |
+| `:536` | `added is None` → **保留** |
+
+> 四处一致 → 目录折叠是 **bug**，不是语义选择。**不需要语义裁定。**
+> 也意味着「三个 Gate 对同一 worktree 的 changed-file 语义不一致」**并不存在**
+> —— 意图相同，只是两个已修、两个未修。
+
+## 处置：四个站点合并为**一个** Gate-level fix
+
+按裁定「若是同一个 contract，就一次性处理，避免再次逐个发现」：
+
+| 动作 | 站点 |
+|---|---|
+| 已修（N1） | `format-check.py:509` · `format-jdt-gate.py:147` |
+| **本次一起修** | **`comment-lint.py:472`（N4）** · **`checkstyle-gate.py:61`（第四处）** |
+
+**四类场景测试**（A tracked+modified / B untracked+Java / C staged new /
+D deleted·renamed 仅确认现状）**对两个 gate 各做一套**。
+
+**不顺手修 N3a/N3b** —— 它们属 deleted/renamed 语义，与目录折叠虽同在采集层
+但不是同一缺陷。本次只确认 **untracked file enumeration 全仓一致**。
+
+**Mutation**：移除 untracked 采集 / 恢复无 `-uall` / 恢复只处理 staged /
+恢复只处理 tracked —— 每个错误实现都必须被捕获。
