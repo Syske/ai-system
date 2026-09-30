@@ -960,5 +960,130 @@ class TestGateResultContract(unittest.TestCase):
 
 
 
+# ======================================================================
+# 审计 N1：--changed 采集必须看见未跟踪目录内的 .java（独立 Gate fix）
+#
+# 缺陷：`git status --porcelain` 默认把**未跟踪目录**折叠成单条目录条目
+# （`?? newmod/`），按 .java 后缀过滤时整条丢弃 —— 全新目录中的 .java
+# 完全逃过门禁。修复：采集时加 `-uall` 展开为逐文件条目。
+#
+# 本类只测 Gate 自身的采集语义，**不涉及** Runtime 契约
+# （Runner cwd / Registry / Interpreter 均未改动）。
+# ======================================================================
+
+
+class TestChangedFileCollection(unittest.TestCase):
+    """直接测 _changed_java_files 的采集口径（四类场景）。"""
+
+    def setUp(self):
+        import subprocess as sp
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name)
+        for cmd in (["git", "init", "-q", str(self.root)],
+                    ["git", "-C", str(self.root), "config", "user.email", "t@example.com"],
+                    ["git", "-C", str(self.root), "config", "user.name", "t"],
+                    ["git", "-C", str(self.root), "config", "commit.gpgsign", "false"]):
+            sp.run(cmd, check=True, capture_output=True)
+        (self.root / "README.md").write_text("x\n", encoding="utf-8")
+        sp.run(["git", "-C", str(self.root), "add", "-A"], check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "commit", "-qm", "init"],
+               check=True, capture_output=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _commit_all(self, msg="wip"):
+        import subprocess as sp
+        sp.run(["git", "-C", str(self.root), "add", "-A"], check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "commit", "-qm", msg],
+               check=True, capture_output=True)
+
+    def _names(self):
+        got = fc._changed_java_files(self.root)
+        return sorted(p.name for p in got) if got is not None else None
+
+    def test_1_untracked_single_java(self):
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self.assertEqual(self._names(), ["A.java"])
+
+    def test_2_java_inside_untracked_directory_is_collected(self):
+        # 回归 N1：修复前返回 []（目录条目被 .java 过滤丢弃）
+        d = self.root / "newmod"
+        d.mkdir()
+        (d / "C.java").write_text("class C {}\n", encoding="utf-8")
+        (d / "note.txt").write_text("x\n", encoding="utf-8")
+        self.assertEqual(self._names(), ["C.java"], "未跟踪目录中的 .java 必须被采集")
+
+    def test_3_tracked_modified_java(self):
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._commit_all("add A")
+        (self.root / "A.java").write_text("class A { int x; }\n", encoding="utf-8")
+        self.assertEqual(self._names(), ["A.java"])
+
+    def test_4_deleted_java_kept_existing_semantics(self):
+        # 删除的文件在磁盘上已不存在 -> 现有实现按 p.exists() 过滤掉
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._commit_all("add A")
+        (self.root / "A.java").unlink()
+        self.assertEqual(self._names(), [], "已删除文件不应作为待检查对象")
+
+    def test_5_unstaged_rename_collects_new_path_only(self):
+        # develop 真实状态：重命名尚未暂存 -> porcelain 呈现为 ` D old` + `?? new`
+        import subprocess as sp
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._commit_all("add A")
+        (self.root / "A.java").rename(self.root / "B.java")
+        self.assertEqual(self._names(), ["B.java"],
+                         "未暂存重命名：新路径应被采集，旧路径已不存在故过滤")
+
+    def test_5b_staged_rename_is_not_collected_existing_semantics(self):
+        """已暂存重命名（`git mv`）的**现有**采集语义：不被采集。
+
+        porcelain 输出为 `R  A.java -> B.java`，`ln[3:]` 得到
+        `A.java -> B.java`，其 suffix 不是 `.java` -> 被过滤。
+
+        这是**既有行为**，不在 N1（未跟踪目录折叠）范围内，本次不修 ——
+        仅按现有语义记录。已单列为 N3b。
+        """
+        import subprocess as sp
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._commit_all("add A")
+        sp.run(["git", "-C", str(self.root), "mv", "A.java", "B.java"],
+               check=True, capture_output=True)
+        self.assertEqual(self._names(), [],
+                         "已暂存重命名的现有语义是不采集（N3b，未修）")
+
+    def test_6_non_git_dir_returns_none(self):
+        import subprocess as sp
+        with tempfile.TemporaryDirectory() as td:
+            sp.run(["git", "init", "-q", td], check=True, capture_output=True)
+            sp.run(["git", "-C", td, "config", "user.email", "t@example.com"],
+                   check=True, capture_output=True)
+            sp.run(["git", "-C", td, "config", "user.name", "t"],
+                   check=True, capture_output=True)
+            outside = pathlib.Path(td).parent / "not-a-repo-xyz"
+            outside.mkdir(exist_ok=True)
+            try:
+                self.assertIsNone(fc._changed_java_files(outside))
+            finally:
+                outside.rmdir()
+
+    def test_7_end_to_end_gate_detects_violation_in_untracked_dir(self):
+        # 端到端：未跟踪目录中的违规文件必须被 --changed 检出
+        d = self.root / "newmod"
+        d.mkdir()
+        (d / "Bad.java").write_text(
+            "class Bad {\n    /** \u5355\u884c */\n    void go() {}\n}\n", encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = fc.main([str(self.root), "--changed", "--json"])
+        payload = json.loads([ln for ln in buf.getvalue().splitlines() if ln.strip()][-1])
+        self.assertEqual(payload["stage"], "check")
+        self.assertEqual(payload["outcome"], "failed",
+                         "未跟踪目录中的违规 .java 不得逃过门禁")
+        self.assertGreaterEqual(payload["facts"]["FAIL"], 1)
+        self.assertEqual(code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

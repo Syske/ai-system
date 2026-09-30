@@ -328,7 +328,45 @@ b3 已改用「已跟踪且已修改」的文件以避开该无关缺陷，保�
 
 **待裁定**：修（`git status --porcelain -uall`）或记录为 Gate 实现债。
 
-### N2 —— Runner 的 `cwd` 与 gate 自身的 git 语境
+### N1 裁定与实施（已修，独立 Gate fix）
+
+**裁定**：修，独立 Gate bugfix，**不重新打开 Runtime 契约**。
+
+**实测复现**（全新未跟踪目录，develop 新建模块的典型形态）：
+
+```text
+git status --porcelain        -> ?? newmod/            目录条目
+git status --porcelain -uall  -> ?? newmod/C.java      逐文件条目
+format-check --changed        -> changed:0 / not-applicable   ← 含违规的 C.java 完全逃过
+format-jdt-c2 采集            -> []                             ← 同样逃过
+```
+
+**修复**：两个 gate 的 `_changed_java_files` 采集均加 `-uall`。
+**未改**：Result Contract / Registry / Interpreter / Runner / Gate API / exit 语义。
+具体 Git 命令属 Gate 自身实现，**未写入 Runtime 契约**。
+
+**测试**：13 例（`format-check` 7 + `format-jdt-c2` 6），覆盖你要求的四类场景
+（未跟踪单个 `.java` · 未跟踪目录中的 `.java` · 已跟踪修改的 `.java` ·
+删除/重命名按现有语义验证）+ 非 git 返回 `None` + 端到端检出。
+
+**区分力已验证**：两个 gate 各自撤回 `-uall` → 各 FAILED (2)；还原 → OK。
+
+### N3 —— 采集层的另外两处缺陷（**本次未修**，超出 N1 范围）
+
+排查 N1 时顺带确认，**与 N1 是不同缺陷**，按「不顺手扩范围」原则记录：
+
+| # | 缺陷 | 实测 | 影响 |
+|---|---|---|---|
+| **N3a** | `format-jdt-c2` **不检查 `p.exists()`** | 未暂存重命名时采集到已删除的 `A.java` | 已删除路径写入 `--files-list`，wrapper 可能失败并报 `env/failed` → **假阻断** |
+| **N3b** | **已暂存重命名**产出非路径字符串 | porcelain 为 `R  A.java -> C.java`；`format-check` 因 suffix 非 `.java` 丢弃，`format-jdt-c2` 原样返回 `"A.java -> C.java"` | 同样会污染 `--files-list` |
+
+> `format-check.py:519` **有** `p.exists()` 过滤，`format-jdt-gate.py` 没有 —— 两者不一致。
+>
+> **N1 的验证纪律在本次直接产生价值**：正是「按你要求的四类场景写测试」这一条，
+> 才使 N3a / N3b 浮出水面。二者均以**现有语义**写入测试并注明「未修」，
+> 而非被顺手改掉 —— 否则会再一次在 Gate 实现里做无裁定的语义变更。
+
+### N2 —— Runner 的 `cwd` 与 gate 自身的 git 语境（V2 Debt，非 Bug）
 
 审计过程中确认：Runner 固定 `cwd = 工作区根`（为解析 Registry 的
 `ai-system/tools/...` 路径），而 `format-check._changed_java_files` 用
@@ -338,5 +376,75 @@ b3 已改用「已跟踪且已修改」的文件以避开该无关缺陷，保�
 V1 恰好因 gate 使用 `-C` 而未冲突；若将来某个 gate 依赖 cwd 定位仓库，
 就会静默查到**错误的仓库**。
 
-**处置**：**记录为已知边界**，V1 不改。潜在修法是让 Interpreter 把脚本路径
-解析为绝对路径、cwd 交由调用方指定 —— 属 V2 契约变更。
+**裁定：V2 Debt，记录即可**（措辞刻意精确，避免后续 AI 误判为 Bug）：
+
+> **Runner cwd 与 Gate target-repository context 尚未统一建模。**
+> V1 规定 Runner cwd 为 workspace root，用于解析 Registry command；
+> **Gate 是否操作目标仓库由 Gate 自身负责**。当前 Gate 使用显式 repo context
+> （`git -C <target>`），**无实际冲突**。
+> V2 如出现依赖工作目录的 Gate，再定义显式 `repo_cwd` / execution context contract。
+
+**处置**：**不改**。现在改 Runner cwd / Registry cmd 路径规则 / Interpreter / Gate API
+都会扩大 V1 变更面且无当前收益。
+
+---
+
+## N1 Implementation Record（独立 Gate fix，2026-09-30）
+
+**Implemented** —— 审计 N1 的修复。**独立提交，不重新打开 Runtime 契约。**
+
+| 改动 | 文件 |
+|---|---|
+| 采集加 `-uall`（含缺陷成因注释，防止日后被「清理」掉） | `tools/format-check.py:501-508` |
+| 采集加 `-uall`（同上） | `tools/format-jdt-gate.py:145-148` |
+| 采集语义测试 7 例 | `cli/tests/test_format_check.py::TestChangedFileCollection` |
+| 采集语义测试 6 例 | `cli/tests/test_format_jdt_gate.py::TestJdtChangedFileCollection` |
+
+**覆盖场景**（按裁定要求）：未跟踪单个 `.java` · 未跟踪目录中的 `.java` ·
+已跟踪修改的 `.java` · 删除与重命名**按现有 `--changed` 语义**验证 ·
+非 git 返回 `None` · 端到端检出未跟踪目录中的违规文件。
+
+**区分力**：两个 gate 各自撤回 `-uall` → 各 FAILED (2)；还原 → OK。
+
+**顺带确认但未修**（N3a / N3b，见上）—— 以现有语义写入测试并注明「未修」，
+不做无裁定的语义变更。
+
+**门禁**：953 OK（938 → 953，+15）· check.py PASS
+
+---
+
+## V1 状态定性（裁定后）
+
+```text
+Gate Runtime V1
+────────────────────────────────
+
+Contract
+  Result Contract       STABLE
+  Registry Contract     STABLE
+  Interpreter Contract  STABLE
+  Runner Contract       STABLE
+
+Execution
+  Registry -> Interpreter -> Runner -> Gate     STABLE
+  E1-E6                                       STABLE
+  execution_status                            STABLE
+  exit 0/1/2                                  STABLE
+  process-level CLI                           STABLE
+  real OS failures                            VERIFIED
+
+Tests
+  Failure-Proof                               VERIFIED
+  cross-gate enum check                       VERIFIED
+  process-level checks                        VERIFIED
+
+Known Debt
+  A2  --skip semantics                        P1
+  D1  enum SSOT                               V2
+  D2  develop integration                     V1 integration debt
+  N2  cwd / repo context                      V2 (context boundary debt)
+  N3a jdt 采集含已删除文件                     未修
+  N3b 已暂存重命名产出非路径字符串              未修
+```
+
+**下一步**：D2 develop 接入**设计**（新变更阶段，不修改已稳定的 V1 Runtime）。

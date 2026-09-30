@@ -502,8 +502,11 @@ def _changed_java_files(src_dir):
             ["git", "-C", str(src_dir), "rev-parse", "--show-toplevel"],
             text=True,
         ).strip()
+        # -uall：--porcelain 默认把**未跟踪目录**折叠成单条目录条目
+        # （`?? newmod/`），随后按 .java 后缀过滤会把它整条丢弃 ——
+        # 导致全新目录中的 .java 完全逃过 --changed 门禁。展开为逐文件条目。
         out = subprocess.check_output(
-            ["git", "-C", top, "status", "--porcelain"], text=True
+            ["git", "-C", top, "status", "--porcelain", "-uall"], text=True
         )
         base = Path(src_dir).resolve()
         top = Path(top).resolve()

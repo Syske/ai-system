@@ -142,7 +142,9 @@ def _changed_java_files(src_dir):
     import subprocess as _sp
     src_dir = str(src_dir)
     try:
-        r = _sp.run(["git", "status", "--porcelain"], cwd=src_dir,
+        # -uall：--porcelain 默认把未跟踪目录折叠成 `?? dir/`，
+        # 按 .java 过滤会整条丢弃，使全新目录中的 .java 逃过 --changed。
+        r = _sp.run(["git", "status", "--porcelain", "-uall"], cwd=src_dir,
                     capture_output=True, text=True, timeout=30)
     except Exception:
         return None

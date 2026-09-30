@@ -498,5 +498,97 @@ class TestGateResultContract(unittest.TestCase):
 
 
 
+# ======================================================================
+# 审计 N1（独立 Gate fix）：--changed 采集必须展开未跟踪目录
+# 与 format-check 同一缺陷、同一修法（`-uall`）。同时按**现有**语义
+# 记录两处不同缺陷（N3a / N3b），本次不修。
+# ======================================================================
+
+
+class TestJdtChangedFileCollection(unittest.TestCase):
+
+    def setUp(self):
+        import subprocess as sp
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name)
+        for cmd in (["git", "init", "-q", str(self.root)],
+                    ["git", "-C", str(self.root), "config", "user.email", "t@example.com"],
+                    ["git", "-C", str(self.root), "config", "user.name", "t"],
+                    ["git", "-C", str(self.root), "config", "commit.gpgsign", "false"]):
+            sp.run(cmd, check=True, capture_output=True)
+        (self.root / "README.md").write_text("x\n", encoding="utf-8")
+        sp.run(["git", "-C", str(self.root), "add", "-A"], check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "commit", "-qm", "init"],
+               check=True, capture_output=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _rels(self):
+        return fjg._changed_java_files(str(self.root))
+
+    def test_1_java_inside_untracked_directory_is_collected(self):
+        # 回归 N1：修复前返回 []（`?? newmod/` 整条被 .java 过滤丢弃）
+        # 注意本 gate 的契约：返回**相对 src_dir** 的路径（见其 docstring）。
+        # 此处 src_dir == 仓根，故 newmod/C.java 的相对路径即 newmod/C.java。
+        d = self.root / "newmod"
+        d.mkdir()
+        (d / "C.java").write_text("class C {}\n", encoding="utf-8")
+        self.assertEqual(self._rels(), ["newmod/C.java"])
+
+    def test_1b_relative_to_subdirectory_src_dir(self):
+        # src_dir 为子目录时，路径应相对该子目录
+        d = self.root / "newmod"
+        d.mkdir()
+        (d / "C.java").write_text("class C {}\n", encoding="utf-8")
+        self.assertEqual(fjg._changed_java_files(str(d)), ["C.java"])
+
+    def test_2_untracked_single_java(self):
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self.assertEqual(sorted(self._rels()), ["A.java"])
+
+    def test_3_tracked_modified_java(self):
+        import subprocess as sp
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        sp.run(["git", "-C", str(self.root), "add", "-A"], check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "commit", "-qm", "add A"],
+               check=True, capture_output=True)
+        (self.root / "A.java").write_text("class A { int x; }\n", encoding="utf-8")
+        self.assertEqual(sorted(self._rels()), ["A.java"])
+
+    def test_4_deleted_java_is_collected_n3a_not_fixed(self):
+        """**现有**语义：`format-jdt-c2` 不检查 p.exists()，会采集已删除文件。
+
+        与 `format-check.py:519`（含 `p.exists()`）不同。已删除的路径会被写入
+        `--files-list`，wrapper 可能因此失败并报 env/failed（假阻断）。
+        不在 N1 范围内，本次不修 —— 单列为 N3a。
+        """
+        import subprocess as sp
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        sp.run(["git", "-C", str(self.root), "add", "-A"], check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "commit", "-qm", "add A"],
+               check=True, capture_output=True)
+        (self.root / "A.java").unlink()
+        self.assertIn("A.java", self._rels(), "N3a 现有语义：已删除文件仍被采集（未修）")
+
+    def test_5_staged_rename_yields_garbage_rel_n3b_not_fixed(self):
+        """**现有**语义：已暂存重命名返回 `A.java -> C.java` 这一非路径字符串。
+
+        会被写入 `--files-list`。不在 N1 范围内，本次不修 —— 单列为 N3b。
+        """
+        import subprocess as sp
+        (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
+        sp.run(["git", "-C", str(self.root), "add", "-A"], check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "commit", "-qm", "add A"],
+               check=True, capture_output=True)
+        sp.run(["git", "-C", str(self.root), "mv", "A.java", "C.java"],
+               check=True, capture_output=True)
+        self.assertIn("A.java -> C.java", self._rels(), "N3b 现有语义（原样记录）")
+
+    def test_6_non_git_returns_none(self):
+        with tempfile.TemporaryDirectory() as td:
+            self.assertIsNone(fjg._changed_java_files(td))
+
+
 if __name__ == "__main__":
     unittest.main()
