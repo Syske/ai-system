@@ -737,7 +737,7 @@ stage=unclassified     → Contract Error → 不得正常完成 workflow
 
 | Gate | Result Contract | 说明 |
 |---|---|---|
-| `comment-lint` | ✅ **READY** | 唯一 JSON 出口（`:1093`，judge 命令）；`summary.DELETE/REVIEW` 为判定事实；**Failure-Proof 已存在**（`test_comment_lint.py:209` 断言 `exit==2` 且 `DELETE>=1`） |
+| `comment-lint` | ❌ **NOT CONFORMANT**（原判 READY，**已更正**） | 有唯一 JSON 出口（`:1093`）与 `summary.DELETE/REVIEW` 判定事实，Failure-Proof 亦存在；**但其 `--json` 顶层键与本 Schema 完全不重叠** —— 实测顶层键为 `actionable/candidates/comments/dropped/java_doc/mode/parser/summary/verdicts`，**5 个必需键 `gate/stage/outcome/facts/diagnostics` 一个都没有**。按附四 R3（键集不符 = Runner Execution Failure）**不可进入 V1 Runner** |
 | `format-check` | 🟡 **可实现** | 内部事实完备（`findings`，severity 仅 `FAIL`/`WARN` 两值域）；4/4 路径可归类；缺出口 |
 | `format-jdt-c2` | 🟡 **可实现** | 15 路径中 12 可归类；缺出口 |
 | `checkstyle-gate` | ⏸ **V1 排除** | 形态不同（`java -jar`）且环境依赖独立 |
@@ -756,6 +756,16 @@ stage=unclassified     → Contract Error → 不得正常完成 workflow
 **`format-jdt-c2`（15 个返回点）**
 
 12 条可确定归类；`DIFF_WARN_MAX_FILES = 5`（`:42`）→ `differ==0` passed / `1..5` warned / `>5` failed。
+
+### 附一勘误（2026-09-30，Schema 冻结后回检）
+
+`comment-lint` 曾被判为 **READY**。该判定发生在**本 Schema 冻结之前**，依据是「有唯一 JSON 出口 + 判定事实 + Failure-Proof 存在」—— 这些是**冻结前**标准。
+
+Schema 冻结后**未回检**此判定。回检结论：**其 `--json` 输出与本 Schema 完全不兼容**（5 个必需键全缺），故由 READY 更正为 **NOT CONFORMANT**。
+
+> **过程教训**：Schema 冻结是**破坏性事件** —— 它使所有先前的「READY / GAP」判定失效，必须**逐个回检**。附二/附三 是在冻结后实现的，天然一致；只有附一之前评估的 `comment-lint` 未被回检。
+>
+> **规则**：**冻结任何 Contract 后，必须回检所有基于更早标准做出的能力判定。**
 
 ## 3. 已知死代码（显式留档）
 
@@ -1250,11 +1260,74 @@ optional=true → failed 自动继续        ✗ 后门：绕过 failed 阻断
 
 | # | 前置条件 | 状态 |
 |---|---|---|
-| 1 | Registry 为 3 个 gate 声明 `supports_json: true` 且 `cmd` 含 `--json` | ❌ **未做**（事实 #1） |
-| 2 | `checkstyle-gate` 处置（`enabled: true` 但无契约 → 规则 7 会直接阻断） | ❌ **未裁定** |
-| 3 | `comment-lint` 的 `optional: false` 与 `--report-only` 冲突（事实 #2） | ❌ **未裁定** |
+| 1 | Registry 声明 `supports_json: true` 且 `cmd` 含 `--json` | ❌ **未做**（事实 #1）；**但现仅 2 个 gate 符合**（见下） |
+| 2 | `checkstyle-gate` 处置 | ✅ **已裁定**：移出 develop 执行集合（详见 §11.1） |
+| 3 | `comment-lint` 处置 | ⏸ **裁定受阻** —— 先决问题是它是否为真 Gate（详见 §11.2） |
 | 4 | `{src}` / `[--flag]` 模板语法解释器 | ❌ **不存在** |
 | 5 | 「未参与」事实的记录方式（`not-executed`?） | ❌ **留待 Runner 设计** |
+
+### 11.1 #2 裁定：`checkstyle-gate` 移出 develop（已定案）
+
+**现状**：`enabled: true` + 无 Result Contract → 按规则 7 直接 Contract Error。
+
+**三个候选方案并不等价**：
+
+| 方案 | 与 V1 Contract 的关系 |
+|---|---|
+| **移出 develop / `enabled: false`** | ✅ **一致** |
+| `supports_json: false` | ❌ **不能解决问题** |
+| 补 Result Contract | ⏸ 可行，但等于重新纳入 V1 Gate 范围 |
+
+> **`supports_json: false` 为何无效**：它回答的是「Runner 能否以 Result Contract 方式调用」，而规则 7 回答的是「一个 `enabled` Gate 是否必须具备 Result Contract」。`enabled: true` + `supports_json: false` + 无契约 → **仍然 Contract Error**。它并未绕过规则 7，只是换了个字段描述同一事实。
+
+**裁定**：`checkstyle-gate` **V1 移出 develop 执行集合**（`enabled: false`）。
+
+**保留**：其 Registry 元数据与实现**均不删除**，标记为 **V1 excluded / dormant**。重新启用路径：
+
+```text
+补 Result Contract → 声明 supports_json: true → Failure-Proof → 重新 enabled
+```
+
+> 不为让 Runner 跑通而临时制造半成品 Contract。
+
+### 11.2 #1 的现状更正：仅 2 个 gate 契约一致
+
+原以为「3 个 gate 补 `--json` 即可」，回检后**不成立**：
+
+| Gate | Schema 一致 | 说明 |
+|---|---|---|
+| `format-check` | ✅ | 附二实现 |
+| `format-jdt-c2` | ✅ | 附三实现 |
+| `comment-lint` | ❌ | **5 个必需键全缺**（附一勘误）；`--json` 与 `--report-only` 不互斥，可组合 |
+| `checkstyle-gate` | ❌ | 无出口（§11.1 移出） |
+
+> **V1 实际只有 2 个契约一致 Gate。** #1 因此不能一次做完 —— `comment-lint` 需先**适配 Schema**（新增 5 键），属实现工作，不在 Registry Alignment 范围内。
+
+### 11.3 #3 的先决问题（未裁定）
+
+`comment-lint` 当前 `optional: false` + `cmd: --report-only` 看似是「`optional` 与 `--report-only` 冲突」，实则**两者维度不同**：
+
+```text
+optional      → 是否参与执行（参与资格）
+--report-only → Gate 自身的运行模式
+```
+
+**不能用 `optional: true` 解决** —— 规则 10 已冻结：`optional` 不得改变 outcome、不得成为绕过 `failed` 的后门。
+
+**先决问题（需裁定）**：
+
+> **`comment-lint` 在 develop V1 中，是不是一个真正参与 Gate Decision 的 Gate？**
+>
+> - **是** → `--report-only` 本身需重新审查（它把「只报不拦」烤进了 gate，与 Q6 的 `execution_policy` 分层冲突）
+> - **否** → 不应以当前 `enabled: true` + `optional: false` 进入 Runner 阻断链
+
+**相关事实**（本轮回检所得）：
+
+| # | 事实 |
+|---|---|
+| 1 | `--report-only` **只把 exit 2 封顶为 1**（`:1087`），**JSON 载荷完全不变** → 即 **exit code 低报真实结果** |
+| 2 | 若 gate 改为如实输出 `outcome=failed`，则「只报不拦」应由 `execution_policy.on_failed: continue` 表达，而非 gate 内部封顶 |
+| 3 | 文档不一致：`:27` 称 `--report-only` 时 exit 3 也封顶为 1，但代码只封顶 `exit_code == 2` —— **exit 3 实际不被封顶** |
 
 > **第 5 项刻意不在本 Contract 中预设** —— 规则 10 只要求「必须记录原因、不得静默」，具体记录形态属 Runner 设计范畴，不在此处编造。
 
