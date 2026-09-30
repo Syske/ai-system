@@ -159,9 +159,13 @@ def _changed_java_files(src_dir):
     rels = []
     for line in r.stdout.splitlines():
         p = line[3:].strip()
+        if " -> " in p:                        # rename：取新路径（Contract）
+            p = p.split(" -> ", 1)[1].strip()
         if not p.endswith(".java"):
             continue
         ap = os.path.abspath(os.path.join(top, p)) if top else os.path.abspath(p)
+        if not os.path.exists(ap):
+            continue                             # deleted：文件不存在，排除（Contract）
         try:
             rel = os.path.relpath(ap, base)
         except Exception:

@@ -220,12 +220,13 @@ class TestChangedFileEnumeration(unittest.TestCase):
         self.assertEqual(self._rels(), ["S.java"])
 
     # D：deleted / renamed —— 只验证现状（N3a/N3b 语义不因本次修复改变）
-    def test_d_deleted_java_still_enumerated(self):
+    def test_d_deleted_java_is_excluded(self):
+        # N3a 已裁定：deleted 不进入检查对象（文件已不存在）。
+        # 原为「只验证现状」，现断言新 Contract。
         (self.src / "A.java").write_text("class A {}\n", encoding="utf-8")
         self._git("add", "-A"); self._git("commit", "-qm", "add A")
         (self.src / "A.java").unlink()
-        self.assertEqual(self._rels(), ["A.java"],
-                         "现状语义：已删除文件仍被枚举（本次不改）")
+        self.assertEqual(self._rels(), [], "deleted 必须被排除（N3a Contract）")
 
     def test_d2_renamed_java_uses_new_path(self):
         (self.src / "A.java").write_text("class A {}\n", encoding="utf-8")

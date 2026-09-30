@@ -24,6 +24,7 @@ git status 驱动只查本 change 的 .java，避免 develop 每会话全量扫�
 """
 import argparse
 import shutil
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -82,6 +83,9 @@ def changed_java_files(repo_root, src_dir):
         if " -> " in p:
             p = p.split(" -> ", 1)[1].strip()
         if p.endswith(".java"):
+            ap = os.path.abspath(os.path.join(str(repo_root), p))
+            if not os.path.exists(ap):
+                continue                         # deleted：文件不存在，排除（Contract）
             rels.append(p)
     return sorted(set(rels))
 

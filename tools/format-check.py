@@ -514,8 +514,11 @@ def _changed_java_files(src_dir):
         for ln in out.splitlines():
             if not ln.strip():
                 continue
-            path = ln[3:].strip().strip('"')
-            p = (top / path).resolve()
+            entry = ln[3:].strip().strip('"')
+            if " -> " in entry:                  # rename：取新路径（Contract）
+                entry = entry.split(" -> ", 1)[1].strip().strip('"')
+            p = (top / entry).resolve()
+            # p.exists() 同时排除 deleted —— 文件已不存在，不进入检查对象
             if p.suffix == ".java" and p.exists() and base in p.parents:
                 res.append(p)
         return res

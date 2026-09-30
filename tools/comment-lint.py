@@ -492,6 +492,8 @@ def git_changed_java_files(repo_root, target):
         path = (repo_root / entry).resolve()
         if path.suffix != ".java":
             continue
+        if not path.exists():
+            continue                             # deleted：文件不存在，排除（Contract）
         if target.is_file() and path != target.resolve():
             continue
         if target.is_dir() and not str(path).startswith(str(target.resolve())):

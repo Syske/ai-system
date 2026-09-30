@@ -955,3 +955,154 @@ N5   隐藏的双 Result emit
 | B2-03 引号路径解析 | 隔离 |
 | N2 cwd / repo context | V2 |
 | D1 枚举 SSOT | V2 |
+
+---
+
+# N3a / N3b 裁定与四 Gate 统一实现（Implemented，2026-09-30）
+
+## 冻结的 Contract
+
+> **`--changed` 检查当前工作区中发生变更且当前存在的源码文件；
+> modified、untracked、staged-new 和 renamed 的新路径纳入检查，
+> deleted 及 renamed 的旧路径不纳入检查。**
+
+| Git 状态 | `--changed` 文件集合 |
+|---|---|
+| modified | 当前路径 |
+| untracked | 当前路径 |
+| staged new | 当前路径 |
+| **deleted** | **排除** |
+| **renamed** | **新路径** |
+
+**关键性质**：输入集合是「**当前存在的文件路径集合**」，而不是 Git diff
+**操作集合** —— 不把 `M/A/D/R` 状态暴露给 Gate。
+
+**不采用 rename = delete + add**：那会让 Gate 拿到不存在的旧路径、同一份
+当前代码可能被检查两次，且要求 Gate 理解 rename 的历史语义。
+
+## 实施前后的矩阵
+
+| 场景 | 实施前（1 vs 3，两个方向相反） | 实施后 |
+|---|---|---|
+| modified / untracked / staged-new | 四 Gate 一致 | 一致 |
+| **deleted** | `[]` / `[Keep]` / `[Keep]` / `[Keep]` | **四者全 `[]`** |
+| **renamed** | `[]` / `[Renamed]` / `[Renamed]` / `[Renamed]` | **四者全 `[Renamed]`** |
+
+## 改动（4 个文件，逐 Gate 最小改动）
+
+| Gate | 改动 |
+|---|---|
+| `format-check.py` | **补 rename 取新路径**（deleted 已由 `p.exists()` 排除） |
+| `format-jdt-gate.py` | **补 rename 取新路径** + **补 deleted 排除**（`os.path.exists`） |
+| `comment-lint.py` | **补 deleted 排除**（rename 已有） |
+| `checkstyle/checkstyle-gate.py` | **补 deleted 排除**（rename 已有）；**补 `import os`** |
+
+> `checkstyle-gate` 此前**没有 `import os`** —— 加入 `os.path.exists` 后必须补，
+> 否则 `NameError`。这是实施中暴露的既有事实。
+
+## 消除的危险链条
+
+```text
+deleted → --files-list 写入已删除路径 → wrapper → env/failed → block（假阻断）
+```
+
+现由 deleted 排除从源头消除。
+
+## 验证
+
+**契约测试**（新增 `cli/tests/test_changed_file_contract.py`，11 例）：
+六类状态 × 四 Gate **逐一断言四者一致**，外加
+`test_renamed_never_emits_arrow_string`（防御 porcelain arrow 串）
+与 `test_deleted_never_reaches_files_list`（下游安全）。
+
+**Failure-Proof：6/6 变异全部被捕获**（逐 Gate 撤回改动）
+
+| 变异 | 结果 |
+|---|---|
+| 撤回 `format-check` 的 rename 处理 | FAILED |
+| 撤回 `format-check` 的 deleted 排除（还原 N3a 前） | FAILED |
+| 撤回 `format-jdt` 的 rename 处理 | FAILED |
+| 撤回 `format-jdt` 的 deleted 排除 | FAILED |
+| 撤回 `comment-lint` 的 deleted 排除 | FAILED |
+| 撤回 `checkstyle` 的 deleted 排除 | FAILED |
+
+**真实 Runner 全链路复验**（三 gate 全部 `--changed`，混合 worktree：
+deleted + renamed + staged-new + untracked + modified）：
+
+```text
+exit 0  decision pass
+  format-check    executed  check/passed   {'FAIL': 0, 'WARN': 0}
+  comment-lint    executed  check/passed   {'DELETE': 0, ...}
+  format-jdt-c2   executed  check/warned   {'new_diff_files': 4, 'baseline_files': 0, 'changed': 4}
+```
+
+> `changed: 4` = M + Renamed + Staged + Untracked ——
+> **已删除的 `Keep.java` 被正确排除**，Contract 端到端生效。
+
+## 实施边界（严格遵守）
+
+| 允许 | 实际 |
+|---|---|
+| 四个 Gate 统一 collector 语义 | ✅ |
+| deleted 排除 / renamed 取新路径 | ✅ |
+| 四 Gate 对同一 worktree 得到一致集合 | ✅ |
+| Contract tests / Failure-Proof / 真实 Runner 验证 | ✅ |
+
+| 禁止 | 实际 |
+|---|---|
+| 修改 Result Contract | ✅ 未改 |
+| 修改 Registry | ✅ 未改 |
+| **把 `--changed` 加入 Registry** | ✅ 未加（仍待 Capability Revalidation 后的独立决定） |
+| 修改 `--skip` | ✅ 未改 |
+| 修改 cwd / repo context | ✅ 未改 |
+| 修 B2-03 | ✅ 未碰 |
+| 重构 Git 采集框架 | ✅ 仅逐 Gate 最小改动（未抽共享模块） |
+
+## 同步更新的既有测试（5 项）
+
+N1/N4 阶段有 5 项测试标注「**只验证现状**」以避免提前裁定 N3a/N3b。
+Contract 裁定后它们**必须改为断言新语义**，否则会持续断言已被废止的行为：
+
+| 测试 | 变更 |
+|---|---|
+| `test_checkstyle_gate::test_d_deleted_java_still_enumerated` | → `..._is_excluded` |
+| `test_comment_lint::test_d_deleted_java_present_in_enumeration` | → `..._is_excluded` |
+| `test_format_check::test_5b_staged_rename_is_not_collected_existing_semantics` | → `..._takes_new_path` |
+| `test_format_jdt_gate::test_4_deleted_java_is_collected_n3a_not_fixed` | → `..._is_excluded_n3a` |
+| `test_format_jdt_gate::test_5_staged_rename_yields_garbage_rel_n3b_not_fixed` | → `..._takes_new_path_n3b` |
+
+> 这些测试**曾经是有价值的** —— 它们把「未裁定的语义」显式记录为待裁定，
+> 避免了当时的 AI 顺手改语义。但一旦裁定完成，继续保留就会变成
+> **持续断言废止行为**的负资产。**「只验证现状」是有保质期的。**
+
+## 一处测试自身缺陷
+
+新契约测试的「混合状态」用例首版用 `git add -A` 建立 Mod 基线，
+把随后的 rename / staged / untracked **一并提交**，使它们不再是 changed。
+已改为**只提交 Mod 本身**（`git add src/Mod.java`）。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1024 OK**（1013 → 1024，+11） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `path-audit` | 0 broken |
+
+## 下一步
+
+N3 已从「Gate debt」变为**明确的 changed-file Contract**。剩余顺序：
+
+```text
+N3a/N3b Contract 裁定 + 四 Gate 统一实现   ✅ 本节
+        ↓
+--changed 全链路真实 Runner 复验          ✅ 本节
+        ↓
+Capability Revalidation                    ⬜ 矩阵更新
+        ↓
+决定是否把 --changed 接入 Registry         ⬜ 独立决定
+```
+
+**继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2

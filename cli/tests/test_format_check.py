@@ -1036,22 +1036,18 @@ class TestChangedFileCollection(unittest.TestCase):
         self.assertEqual(self._names(), ["B.java"],
                          "未暂存重命名：新路径应被采集，旧路径已不存在故过滤")
 
-    def test_5b_staged_rename_is_not_collected_existing_semantics(self):
-        """已暂存重命名（`git mv`）的**现有**采集语义：不被采集。
+    def test_5b_staged_rename_takes_new_path(self):
+        """N3b 已裁定：renamed 取**新路径**，旧路径排除。
 
-        porcelain 输出为 `R  A.java -> B.java`，`ln[3:]` 得到
-        `A.java -> B.java`，其 suffix 不是 `.java` -> 被过滤。
-
-        这是**既有行为**，不在 N1（未跟踪目录折叠）范围内，本次不修 ——
-        仅按现有语义记录。已单列为 N3b。
+        原为「只验证现状」（整条丢弃），现断言新 Contract。
         """
         import subprocess as sp
         (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
         self._commit_all("add A")
         sp.run(["git", "-C", str(self.root), "mv", "A.java", "B.java"],
                check=True, capture_output=True)
-        self.assertEqual(self._names(), [],
-                         "已暂存重命名的现有语义是不采集（N3b，未修）")
+        self.assertEqual(self._names(), ["B.java"],
+                         "renamed 必须取新路径（N3b Contract）")
 
     def test_6_non_git_dir_returns_none(self):
         import subprocess as sp

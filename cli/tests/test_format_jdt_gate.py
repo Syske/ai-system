@@ -556,12 +556,11 @@ class TestJdtChangedFileCollection(unittest.TestCase):
         (self.root / "A.java").write_text("class A { int x; }\n", encoding="utf-8")
         self.assertEqual(sorted(self._rels()), ["A.java"])
 
-    def test_4_deleted_java_is_collected_n3a_not_fixed(self):
-        """**现有**语义：`format-jdt-c2` 不检查 p.exists()，会采集已删除文件。
+    def test_4_deleted_java_is_excluded_n3a(self):
+        """N3a 已裁定：deleted 排除。
 
-        与 `format-check.py:519`（含 `p.exists()`）不同。已删除的路径会被写入
-        `--files-list`，wrapper 可能因此失败并报 env/failed（假阻断）。
-        不在 N1 范围内，本次不修 —— 单列为 N3a。
+        原为「只验证现状」（会采集已删除文件、导致 wrapper env/failed 假阻断），
+        现断言新 Contract。
         """
         import subprocess as sp
         (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
@@ -569,12 +568,13 @@ class TestJdtChangedFileCollection(unittest.TestCase):
         sp.run(["git", "-C", str(self.root), "commit", "-qm", "add A"],
                check=True, capture_output=True)
         (self.root / "A.java").unlink()
-        self.assertIn("A.java", self._rels(), "N3a 现有语义：已删除文件仍被采集（未修）")
+        self.assertNotIn("A.java", self._rels(), "deleted 必须被排除（N3a Contract）")
 
-    def test_5_staged_rename_yields_garbage_rel_n3b_not_fixed(self):
-        """**现有**语义：已暂存重命名返回 `A.java -> C.java` 这一非路径字符串。
+    def test_5_staged_rename_takes_new_path_n3b(self):
+        """N3b 已裁定：renamed 取新路径。
 
-        会被写入 `--files-list`。不在 N1 范围内，本次不修 —— 单列为 N3b。
+        原为「只验证现状」（返回 `A.java -> C.java` 这一非路径字符串，
+        会被写入 `--files-list`），现断言新 Contract。
         """
         import subprocess as sp
         (self.root / "A.java").write_text("class A {}\n", encoding="utf-8")
@@ -583,7 +583,7 @@ class TestJdtChangedFileCollection(unittest.TestCase):
                check=True, capture_output=True)
         sp.run(["git", "-C", str(self.root), "mv", "A.java", "C.java"],
                check=True, capture_output=True)
-        self.assertIn("A.java -> C.java", self._rels(), "N3b 现有语义（原样记录）")
+        self.assertEqual(self._rels(), ["C.java"], "renamed 必须取新路径（N3b Contract）")
 
     def test_6_non_git_returns_none(self):
         with tempfile.TemporaryDirectory() as td:
