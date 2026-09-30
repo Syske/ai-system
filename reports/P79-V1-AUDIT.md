@@ -1294,3 +1294,164 @@ Registry Adoption Decision   ⬜ 单独裁定
 ```
 
 **继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
+
+---
+
+# Capability Cell 建模纠正：组合才是能力单元（2026-09-30）
+
+**本轮仍未修改 Registry。** 目标是把矩阵建模成能准确描述
+**「系统现在实际上运行什么」**。
+
+## ① Registry 当前每个 enabled Gate 的最终 argv（派生，非手写）
+
+| Gate | cmd | 能力 flag | on_failed |
+|---|---|---|---|
+| `format-check` | `format-check.py {src} --changed --json --check-commit` | `--changed` `--check-commit` | block |
+| `comment-lint` | `comment-lint.py {src} --diff --json` | `--diff` | block |
+| `format-jdt-c2` | `format-jdt-gate.py {src} --batch --json [--skip]` | `--batch` | block |
+| `checkstyle-gate` | `checkstyle_java -jar … {src}` | — | *disabled* |
+
+**立即纠正一个此前的错误**：`format-check --changed` 一直被列为
+「已验证但未采用的候选」—— **它是错的**。`--changed` 早已在生产中，
+只是作为 `--changed --check-commit` 组合的一半。
+把已采用的 flag 列为「未采用候选」，正是本轮要消除的那类混淆。
+
+## ② Cell 的基本单位改为「实际 command 组合」
+
+```text
+--changed ✓   +   --check-commit ✓      并不证明   --changed --check-commit ✓
+```
+
+Registry 实际执行什么，那个组合就是一个 cell。单个 flag 只能作为
+`auxiliary` 辅助单元存在，**不能替代组合级验证**。
+
+矩阵 `kind` 列取代原 `adopted` 布尔列 —— 从结构上消除
+「已验证」与「已采用」被同一列表达的可能（N5 与上一轮两次踩过这个坑）。
+
+| Gate | 组合 | kind | verified |
+|---|---|---|---|
+| `format-check` | `--changed --check-commit` | **adopted** | ✅ |
+| `comment-lint` | `--diff` | **adopted** | ✅ |
+| `format-jdt-c2` | `--batch` | **adopted** | ✅ |
+| `format-check` | default / `--changed` / `--check-commit` | auxiliary | ✅ |
+| `comment-lint` | default | auxiliary | ✅ |
+| `format-jdt-c2` | default / `--changed` | auxiliary | ✅ |
+| `format-jdt-c2` | `--apply` | deferred | — |
+| `checkstyle-gate` | default / `--changed` | disabled | — |
+
+`--skip` 未被拆成独立 cell —— 它是 **Runner 运行时 option**，不是
+capability flag。`[--skip]` 属于 cmd 模板的运行时分支。
+
+## ③ 四类归类结果
+
+| 类别 | 数量 | 单元 |
+|---|---|---|
+| **adopted + verified** | 3 | 三个 adopted 组合（全部已实测） |
+| **adopted + unverified** | **0** | — |
+| **verified + not adopted** | 6 | auxiliary 单元（候选，非缺陷） |
+| **deferred / disabled** | 3 | `--apply` · checkstyle ×2 |
+
+> **adopted + unverified = 0**，因此本轮**无需补验证**。
+> 上一轮发现的两个「已采用但未建模」缺口，在本轮建模中已被补齐并实测。
+
+## ④ 维度④的答案：三个门禁的检查范围**当前并不一致**
+
+对同一 worktree（`A=modified` `B/C=unchanged` `D=deleted` `E=staged-new`）
+用 Gate 自身 Result 取证：
+
+| adopted 组合 | 实测 facts | 实际范围 |
+|---|---|---|
+| `format-check --changed --check-commit` | `{'FAIL': 0, 'WARN': 0}` | **changed**（仅 A） |
+| `comment-lint --diff` | 全 0 | **hunks**（diff 新增行） |
+| `format-jdt-c2 --batch` | `{'differ': 4}` | **★ full**（A+B+C+E，含未改动的 B/C） |
+
+`--changed` 对 JDT 走的是 **P51 增量差分**（hunk × 改动行交集），
+比文件级 `changed` 更细（`ADOPTED_SCOPE` 中记为 `hunks`）。
+
+> **结论：两个门禁是变更范围，最权威的格式化器（JDT）是全量 worktree。**
+> 换言之，develop 当前的**有效**门禁强度由 JDT 的全量扫描决定 ——
+> `--changed` 加在 `format-check` 上并没有把门禁缩到变更范围。
+
+**这直接回答了「是否改变 develop 门禁范围」**：
+
+```text
+format-check:  当前源码全集  →  changed
+comment-lint:  当前源码全集  →  hunks
+format-jdt-c2: 当前源码全集  →  全量（不变）
+```
+
+即：给 `format-jdt-c2` 加 `--changed` **才是**真正改变门禁语义的那一步，
+而给另外两个加 `--changed` 只是**收紧到与 JDT 一致的范围**。
+
+## ⑤ 采纳前必须先回答的问题（不接 `--changed` 的理由）
+
+> **develop 的目标究竟是「本次变更代码门禁」，还是「当前整个 worktree 门禁」？**
+
+这不是性能问题，是**门禁语义决策**。当前状态是**混合**的
+（两个变更范围 + 一个全量），而这个混合态从未被显式决策过 ——
+它是 `--changed` 逐个加入过程中自然形成的**残留**。
+
+因此采纳顺序应为：
+
+```text
+先决定 develop 门禁语义（全量 vs 变更）
+    ↓
+再决定各 Gate 是否加 --changed（使其一致）
+    ↓
+最后才是 Registry Adoption
+```
+
+而不是反过来。**先接 `--changed` 会把一个未经决策的混合态固化。**
+
+## Failure-Proof：7/7 探针被预期测试捕获
+
+| 探针 | 变异 | 捕获者 |
+|---|---|---|
+| ① | 删除 adopted 组合格（只留单 flag 格） | `registry_only_declares_verified_cells` + `adopted_cells_match_registry_exactly` + `combination_cannot_be_substituted_by_components`（修正后） |
+| ② | 组合格降级为 `auxiliary`（仍 verified） | `auxiliary_cells_are_never_adopted` |
+| ③ | 删除 `format-jdt-c2 --batch` 格 | `adopted_cells_match_registry_exactly` |
+| ④ | 抹掉 JDT 全量范围记录 | `adopted_scope_is_recorded` |
+| ⑤ | 把 JDT 范围**谎报**为 `changed` | `adopted_scope_is_recorded` |
+| ⑥ | 反查候选名单被删项 | `reverse_lookup_candidates` |
+
+### 探针 ① 暴露的第三个真实缺陷：核心规则测试 **vacuous**
+
+删除 adopted 组合格后，`test_combination_cannot_be_substituted_by_components`
+**返回 OK** —— 因为它遍历的是**矩阵里的 adopted 格**，格被删除后循环体
+不执行，**空循环通过**。
+
+> 也就是说：**核心规则在最需要它的场景下失效了。**
+> 同族缺陷：`Under-scoped assertion`（已登记的测试纪律）。
+
+修正：遍历源从「矩阵的 adopted 格」改为「**Registry 实际命令**」——
+Registry 是「系统实际运行什么」的唯一真相来源。修正后探针 ① 被正确捕获：
+
+```text
+AssertionError: ('format-check', frozenset({'--check-commit', '--changed'}))
+  not found in {('format-check', frozenset({'--changed'})), ...}
+```
+
+> **教训**：断言的有效性不能只看「基线通过、变异失败」。
+> 必须确认**断言的作用域与被保护语义的作用域一致** ——
+> 循环体可能因输入为空而从不执行，而那恰恰是缺陷最可能的形态。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1032 OK**（1029 → 1032，+3） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| **Registry** | **未修改**（diff 0 行） |
+
+## 状态
+
+```text
+Capability Matrix  ←  能准确描述「系统现在实际运行什么」  ✅
+adopted + unverified = 0                                        ✅
+develop 门禁语义    ←  混合态，从未显式决策                    ⬜ 需裁定
+Registry Adoption   ←  等待门禁语义裁定                      ⬜
+```
+
+**继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
