@@ -2171,3 +2171,117 @@ Runner            编排 + 聚合 + Failure-Proof 8/8（34 例）
 **下一步 ⑬ Runner Failure-Proof 的更深层验证**：真实工作区故障注入（如 gate 被删、jar 缺失、stdout 污染）下的分类正确性。
 
 **V1 明确未做**（按冻结边界）：持久化 · metrics · 并行 · Gate dependency · 重试 · 动态 policy · 新增 Result 字段。
+
+---
+
+# 附十一：Runner 真实故障注入 Failure-Proof（⑬，2026-09-30）
+
+**V1 Gate Runtime Failure-Proof 闭环完成。** 全部使用**真实进程与真实文件系统故障**，
+不使用替身 spawn。**未改任何实现代码**（仅新增测试）。
+
+## 核心原则：本阶段唯一要证明的事
+
+> **故障发生在哪一层，就由哪一层负责报告。**
+
+| 组 | 故障层 | 报告者 | 期望 |
+|---|---|---|---|
+| **A**（12 例） | **Runner 层**（起不了进程 / 拿不到合法 Result） | Runner | `execution-failed` + E1–E6 + exit 2 |
+| **B**（7 例） | **Gate 层**（gate 自查发现环境/输入/质量问题） | **Gate** | `executed` + `stage`/`outcome` + 由 `on_failed` 决定 exit |
+| **C**（2 例） | 输出与 exit 契约 | Runner | 单行 JSON 仍成立；exit 优先级正确 |
+
+**B 组是本阶段的关键** —— 若 Runner 把 B 组误判为 E4/E5，就等于**越界替 gate 解释故障**。
+
+## 一个反直觉但必须钉死的边界
+
+```text
+python3 /不存在的脚本.py   ->  解释器成功启动，stdout 为空  ->  E5（不是 E4）
+/不存在的可执行文件        ->  连进程都没起                ->  E4
+```
+
+> **「脚本不存在」不等于 E4。** E4 的定义是**进程无法启动**，不是「gate 没跑成功」。
+> 若混淆，Runner 就会变成一个「聪明的故障解释器」。
+
+（由该边界直接产出了一条防回归测试 `a3_missing_script_via_python_is_e5_not_e4`。）
+
+## A 组实测结果（12 例全通过）
+
+| 故障 | 分类 | 关键验证 |
+|---|---|---|
+| 可执行文件不存在 | **E4** | `execution-failed`，不伪造 Result |
+| 权限拒绝（无执行位） | **E4** | spawn/exec 层失败 |
+| 脚本不存在（经 python3） | **E5** | 反直觉边界，见上 |
+| stdout 混入日志 | **E5** | Result 无法合法解析 |
+| JSON 后有尾随内容 | **E5** | 单行契约仍有效 |
+| 非法 JSON / 空 stdout | **E5** | 不产生 fabricated Result |
+| gate 名不匹配 | **E5** | `gate` 自报名受校验 |
+| `stage=unclassified` | **E6** | 不自行推导 stage/outcome |
+| enabled 无 `supports_json` | **E1** | — |
+| 模板含未知占位符 | **E2** | — |
+| 必填 input 缺失 | **E3** | — |
+
+## B 组实测结果（7 例全通过，**真实 gate**）
+
+| 用例 | 真实故障 | 期望 | 实测 |
+|---|---|---|---|
+| b1 | `format-check` 源目录不存在 | `executed` + `input`/`failed` + **exit 1** | ✅ |
+| b2 | `format-check` 真实违规（单行 Javadoc） | `executed` + `check`/`failed` + exit 1 | ✅ |
+| b3 | `format-check` 干净代码 | `executed` + `check`/`passed` + exit 0 | ✅ |
+| **b4** | **`format-jdt-c2` 的 JDT 不可用** | **`executed` + `env`/`failed` + exit 1（不是 E4/exit 2）** | ✅ |
+| b5 | `comment-lint` 检出可删注释 | `executed` + `check`/`failed` + exit 1 | ✅ |
+| b6 | `format-jdt-c2 --skip` | `executed` + `not-applicable` + exit 0 | ✅ |
+| b7 | 三个真 gate 同时跑 | 全部 `executed`，无任何伪造 Result | ✅ |
+
+> **b4 是整组的核心**：JDT 不可用时 **gate 成功启动并自报 `env`/`failed`**。
+> 若 Runner 记为 E4，等于把「环境不可用」误判为「进程起不来」—— 正是
+> **Gate Failure ≠ Runner Execution Failure** 的核心分界。
+
+## C 组：输出与 exit 契约（2 例）
+
+| 用例 | 验证 |
+|---|---|
+| 两个 gate 同时故障 | Runner Result **仍为单行**；`decision=error`；两个 `execution-failed` |
+| 一个 gate 正常 failed(block) + 一个契约失败 | **exit 2 而非 1** —— Runner 自身失败**优先于**聚合阻断 |
+
+## 区分力验证：6/7 越界被捕获
+
+首次运行 21/21 **全过** —— 对故障注入套件这是**可疑信号**，故必须验证其有区分力：
+
+| # | 故意越界 | 结果 |
+|---|---|---|
+| 1 | stdout 空被误判为 E4 | FAILED (1) |
+| 2 | 无输出被误判为 E4 | FAILED (2) |
+| 3 | E6 判定写法变更 | **等价变异**（见下） |
+| 3b | **E6 分支被完全移除** | FAILED (1) |
+| 4 | `execution-failed` 伪造 Gate Result | FAILED (5) |
+| 5 | exit 2 被降为 exit 1 | FAILED (8) |
+| 6 | gate 名不匹配被放过 | FAILED (1) |
+
+> **越界3 是等价变异**：改为 `if stage not in ("check","input","env")` 后，`unclassified` 仍落入 E6
+> （非法 stage 已被更早的枚举校验拦下），对全部输入同解。移除分支后（3b）立即被捕获。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **927 OK**（906 → 927，+21） |
+| 故障套件 | 21 OK（A 12 + B 7 + C 2） |
+| `check.py` | PASS（2 既有 WARN） |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| **工作区完整性** | **仅新增 1 个测试文件，无任何残留改动** |
+
+## V1 闭环总览
+
+```text
+Result Contract    3 gate Schema 一致 + Failure-Proof
+Registry           能力声明双成立 + on_failed + 15 例校验
+Interpreter        纯函数 + Failure-Proof 8/8（25 例）
+Runner             编排 + 聚合 + Failure-Proof 8/8（34 例）
+Runner 故障注入     真实进程 + 真实 OS 故障，21 例 + 越界 6/7
+```
+
+**⑬ 未引入**（按冻结边界）：自动重试 · fallback command · 自动修复环境 ·
+Runner 自行判断 gate 可用性 · 由 stderr 猜 `stage` · 由退出码猜 `outcome` ·
+把 spawn failure 转成 Gate Result · 并行 · metrics / persistence。
+
+> **下一步不是继续堆功能，而是基于真实运行结果做一次整体审查。**
