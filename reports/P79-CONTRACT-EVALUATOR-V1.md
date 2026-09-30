@@ -1695,7 +1695,7 @@ Execution Policy
 >
 > **T8 的理由**：`{src}` 指向不存在的目录时，**正确行为是让 Gate 自己报 `stage=input` / `failed`** —— 若解释器抢先校验，就等于把 Gate 的 `stage` 语义搬到了 Runner，重新破坏职责边界。
 
-## 3. 可选片段的取值来源（**未冻结 —— 需裁定**）
+## 3. 可选片段的取值来源（已冻结）
 
 `[--skip]` 与 `[--check-commit]` 的出现条件**当前 Registry 未定义**。「不出现时干净移除」只规定了**移除行为**，未规定**谁决定出现**。
 
@@ -1705,9 +1705,23 @@ Execution Policy
 | (b) Registry 声明条件 | 如 `optional_flags: {--skip: env.jdt.available}` | 声明式，但需引入条件语言 |
 | (c) 恒定出现 | 总是传 | `--skip` 会使 gate 永远跳过 —— **不可接受** |
 
-> **倾向 (a)**，但这是**实质设计决定**，不自行拍定。
+**裁定：采用 (a) `request.options` 显式控制。**
 
-## 4. 模板校验范围（**未冻结 —— 需裁定**）
+```text
+options.skip = true         -> 展开 [--skip]
+options.check_commit = true -> 展开 [--check-commit]
+未提供 / false              -> 删除对应可选片段
+```
+
+**否决 (c) 恒定出现**：`--skip` 是**真实行为控制参数**，默认展开等于把可选参数变成默认行为 —— 属于**隐式改变 Gate 执行语义**。
+
+**配套硬规则**：
+
+> **Registry 不负责声明这两个 option 的默认值；Template Interpreter 只消费已解析好的 `request.options`。**
+
+否则解释器会开始承担 Request Schema 的职责（又一次职责上移）。
+
+## 4. 模板校验范围（已冻结）
 
 `checkstyle-gate` 为 `enabled: false`，但其模板含 3 个占位符与 `{repo}/` 紧邻形态。
 
@@ -1717,7 +1731,22 @@ Execution Policy
 | (b) 只校验 **enabled** 模板 | 只保证会被执行的模板正确 | `{repo}/` 这类紧邻形态在 V1 **完全不被验证** |
 | (c) 全部**语法**校验 + enabled 额外**求值**校验 | 语法 universally 检查；求值只对 enabled | 折中 |
 
-> **倾向 (c)**：语法是 Registry 自身的一致性要求（应全查）；而「`inputs` 是否齐备」只对会执行的模板有意义。
+**裁定：采用 (c) 全查语法 + 仅 enabled 查求值。**
+
+```text
+所有 Registry Gate  ->  Template Syntax Validation
+                       ├─ {xxx} 是否属于已知占位符
+                       ├─ [...] 是否属于已知可选片段
+                       └─ token / 子串规则是否合法
+
+enabled Gate         ->  Template Evaluation
+                       ├─ 所需 inputs 是否齐备
+                       └─ request.options 是否足以完成求值
+```
+
+因此 `checkstyle-gate`（disabled）：**必须检查模板语法**，**不验证本次执行所需 inputs**，**不真正展开执行**。
+
+> **两个层次不得混在一起** —— 语法是 Registry 自身的静态一致性；求值是本次执行的动态条件。
 
 ## 5. 冻结后的推进顺序
 
@@ -1725,8 +1754,127 @@ Execution Policy
 ①–⑧ Result Contract + Registry Alignment   ✅
    ⑧b runtime-develop.md 契约对齐           ✅（受保护路径，已授权）
 ⑨ Template Interpreter Contract            ✅ 本节（语法已冻结）
-   ⑨b §3 / §4 两项待裁定                    ⬜
-⑩ Runner 设计                               ⬜ 未开始
+⑨b §3 / §4 裁定                           ✅（本节已冻结）
+⑩ Runner 设计                               ⬜ 附八（设计，不实现）
 ```
 
 > **本节不含任何实现。** 解释器代码、Runner 代码均未开始。
+
+---
+
+# 附八：Gate Runner 设计（DRAFT，2026-09-30）
+
+**只设计，不实现。** ⑨ 已冻结（附七）。本节收敛 Runner 的职责边界与失败分类。
+
+## 0. 三项真实事实
+
+| # | 事实 | 影响 |
+|---|---|---|
+| 1 | Registry **无任何 policy 字段**（字段仅 `name/cmd/enabled/env/optional/supports_json`） | `execution_policy.on_failed` **无声明来源** —— 须裁定 |
+| 2 | Registry 顶层仅 `version` / `capabilities` / `gates`，`version: 1` | 加 policy 字段属**结构变更**，需明确 |
+| 3 | 本仓**无 `metrics/` 目录**；`metrics/by-machine/<id>/*.jsonl` 是 P79/P71 已用约定但尚未在此仓建立 | Runner 审计落库需先定路径策略 |
+
+## 1. Runner 流水线（职责极窄）
+
+```text
+Request
+  ↓
+Registry（读 gate 定义，不推断）
+  ↓
+Template Interpreter（模板 → argv，见附七）
+  ↓
+执行 Gate（不经 shell）
+  ↓
+读取单行 Result JSON
+  ↓
+Result Contract 校验（附一 Schema）
+  ↓
+Execution Policy（on_failed）
+  ↓
+Aggregate
+```
+
+**Runner 自己不做的事**（防止大杂烩）：
+
+| 不做 | 归属 |
+|---|---|
+| 猜测 gate 能力 / 补 `--json` | Registry 声明（附四 规则 1） |
+| 模板语法判定 | Template Interpreter（附七） |
+| 由 exit code 推断 `stage`/`outcome` | Gate 自己（附四 R1） |
+| 解析 stdout 文本 | 只读那一行 JSON（R2） |
+| 校验 `{src}` 是否存在 | Gate 自己报 `stage=input`（附七 T8） |
+| 重新推导 `outcome` | Gate 已给出，Runner 只消费 |
+
+## 2. Runner Execution Failure 分类（**设计核心**）
+
+必须与 Gate Failure **彻底分离**（附四 规则 9）。V1 建议的六类：
+
+| # | 类别 | 触发条件 | 后果 |
+|---|---|---|---|
+| E1 | `contract-missing` | `enabled: true` 但无 `supports_json` | 拒绝执行（规则 7） |
+| E2 | `template-invalid` | 语法非法 / 未知占位符 | 拒绝执行（T2/T7） |
+| E3 | `input-missing` | 必填占位符在 `inputs` 中缺失 | 拒绝执行（T3） |
+| E4 | `spawn-failed` | 进程无法启动（可执行文件不存在等） | 该 gate 记 Execution Failure |
+| E5 | `result-invalid` | 无 JSON / 不可解析 / 键集不符 / `gate` 不匹配 / 枚举越界 | 该 gate 记 Execution Failure（R3） |
+| E6 | `stage-unclassified` | `stage=unclassified` | Contract Error（R4） |
+
+> **E1–E3 是「执行前」拒绝**（gate 根本没跑）；**E4–E6 是「执行后」违约**。二者与 Gate Failure 合起来构成**三类互斥事实**：
+>
+> ```text
+> Gate Failure           gate 跑完，Result 合法，outcome=failed
+> Runner Execution Failure  Runner 无法合法执行或 Result 违约
+> （未执行）              E1–E3，gate 根本没跑
+> ```
+>
+> 「gate 没跑」与「gate 跑了但失败」**必须可区分** —— 否则无法回答「是代码有问题，还是门禁没跑起来」。
+
+## 3. Execution Policy 的声明来源（**未冻结 —— 需裁定**）
+
+`execution_policy.on_failed: block | continue` 是附四 规则 4/10 的落点，但**Registry 中无此字段**（事实 #1）。
+
+| 方案 | 说明 | 评价 |
+|---|---|---|
+| (a) Registry 新增 `on_failed` 字段 | 每 gate 显式声明 | 声明式、可审计；但属结构变更（事实 #2） |
+| (b) workflow 级统一策略 | `gates.develop` 同层声明一个默认值 | 简单；但无法表达 per-gate 差异（如 `comment-lint` 初期只观察） |
+| (c) 调用方传入 | request 携带 policy | 灵活；但**调用方即可改变阻断语义**，审计上「谁决定阻断」变模糊 |
+
+> **倾向 (a)**，但不自行拍定 —— 它同时牵涉 `optional` 的语义落点与 Registry 结构变更。
+
+## 4. `optional` 与「未参与」（**未冻结 —— 需裁定**）
+
+附四 规则 10 要求「未参与必须记录原因、不得静默」，但**未定义记录形态**。
+
+已冻结的部分：`optional` 是**参与资格**、**不改变 outcome**、**不得成为绕过 `failed` 的后门`。
+
+未定部分：
+
+| # | 问题 |
+|---|---|
+| Q-a | 「未参与」是否需要**第三类执行状态**（区别于「已执行且 failed」与「执行失败」）？ |
+| Q-b | 若需要，它属 **Result Contract**（gate 自报）还是 **Execution Contract**（Runner 记录）？ |
+| Q-c | `optional` gate 未参与时，`on_failed` 是否适用？（我倾向**不适用** —— 没有 outcome） |
+
+> **Q-b 有职责判据**：未参与是 **Runner 是否调用 gate** 的决定，**gate 自己并不知道自己没被调用** → 故属 **Execution Contract**，不是 Result Contract。这与 `format-jdt-c2` 的 `not-applicable`（gate 跑了但无对象可判）**不是同一件事**，不可混用。
+
+## 5. 聚合输出（草案，未冻结）
+
+| # | 待定项 |
+|---|---|
+| Q-d | 聚合结果的数据形状（建议沿用 P79 的 `facts`/`diagnostics` 分层思路） |
+| Q-e | 审计落库路径 —— 事实 #3：本仓无 `metrics/`；是复用 P79 的 `metrics/by-machine/<id>/`，还是另立？ |
+| Q-f | Runner 自身的 exit code 语义（区别于 gate 的 0/1/2/3） |
+| Q-g | 是否需要 `--json` 输出（对齐三个 gate 的形态） |
+
+## 6. 冻结后的推进顺序
+
+```text
+①–⑧ Result Contract + Registry      ✅
+   ⑧b runtime-develop.md 对齐         ✅
+⑨  Template Interpreter Contract    ✅ 附七（§3/§4 已裁定）
+⑩  Runner 设计                       ⬜ 本节（设计，未实现）
+   ⑩b §3 / §4 / §5 待裁定            ⬜
+⑪  Runner 实现                       ⬜ 未开始
+⑫  Runner Failure-Proof              ⬜ 未开始
+```
+
+> **本节无任何实现。**
