@@ -288,3 +288,174 @@ D2-7 Failure-Proof                         ⬜
 | 角色 | 结论 | 日期 |
 |---|---|---|
 | User (AI Maintainer operator) | **proposed** —— D2-1 只读审查完成，Q1–Q6 待裁定；裁定前不修改 `runtime-develop.md` | 2026-09-30 |
+
+---
+
+# D2-2：develop ↔ Runner Contract（**Frozen**）
+
+**只冻结三件事**：Request · Result · Completion。
+**不重新讨论** Result Schema / Registry 能力 / Interpreter / E1–E6 / `optional` /
+`stage`·`outcome` / `on_failed` —— 这些已属 **V1 Stable Contract**。
+
+D2-1 的 Q1–Q6 **全部采纳**。Q5（删除模板手工命令）归为 **D2 实施项**，不在本节设计。
+
+## 0. 一个措辞更正（Q6）
+
+D2-1 曾把 `exit 1` 表述为「代码/内容问题」、`exit 2` 为「工具链问题」。**该表述不严谨**：
+
+```text
+exit 1 = Gate Execution 完成 = 聚合 decision=block
+       = 至少存在 failed + on_failed:block
+exit 2 = Runner Execution Failure = E1–E6
+       = 至少有 Gate 未获得合法 Result
+```
+
+`env/failed + on_failed:block` 同样是 **exit 1**，而它是 **Gate Failure** 而非 Runner Failure。
+故 Completion Report 采用**面向 Agent 的三分措辞**：
+
+| exit | develop 措辞 | 严格含义 |
+|---|---|---|
+| `0` | **Gate Decision: PASSED / NOT BLOCKED** | 执行完成且聚合未阻断 |
+| `1` | **Gate Decision: BLOCKED** | 执行完成，但聚合被 policy 阻断 |
+| `2` | **Gate Execution: FAILED** | Runner 自身或契约失败（E1–E6） |
+
+## 1. Request（Agent → Runner）
+
+```json
+{
+  "gate_set": "develop",
+  "inputs":  { "src": "<worktree>/src" },
+  "options": { "skip": false },
+  "not_participating": {}
+}
+```
+
+| 字段 | 谁决定 | 说明 |
+|---|---|---|
+| `gate_set` | 常量 | 恒为 `develop` |
+| `inputs.src` | **调用方** | 唯一真正的新输入 —— Registry 无法推导 |
+| `options.skip` | **调用方** | Registry 以 `[--skip]` 声明「由 options 决定」，但不提供默认值 |
+| `not_participating` | **调用方** | Q3 裁定：**接入时不使用**，恒为 `{}` |
+
+### 明确**不**包含的字段
+
+| 不含 | 理由 |
+|---|---|
+| `repo` | **三个 enabled gate 的模板均不使用 `{repo}`**（只有 `checkstyle-gate` 用，而它 `enabled: false`）。加入它等于为「看起来完整」而重建第二套 repo 语义 —— 与 N2 的边界划分冲突 |
+| `--check-commit` 相关的 `options` | B1 已定为**无条件**，Registry 是唯一事实源。workflow 再传一次即重建双重语义 |
+| 每个 gate 的 `cmd` / `enabled` / `supports_json` / `on_failed` | 全部由 Registry 提供，workflow **不得复制** |
+| 任何「哪些 gate 必查」的表达 | 那是 Registry 的 `enabled` + `optional`，不是 workflow 的职责 |
+
+> **若将来 `checkstyle-gate` 被重新启用**，届时才需要评估 `inputs` 是否要加
+> `repo` / `checkstyle_java` / `checkstyle_jar`。**不为那一天提前重构。**
+
+## 2. Result（Runner → Agent）
+
+**Agent 直接消费 Runner 的单行 JSON，不做任何再加工。**
+
+```text
+Runner stdout（单行 JSON）
+    ↓
+Agent 读取
+    ↓
+必要时追加 human-readable 摘要（不复制事实）
+```
+
+**Agent 被禁止做的事**（全部已属 Runtime）：
+
+- 解析某个 gate 的 exit code
+- 判断 `DELETE` / `REVIEW` 数量
+- 判断 JDT 是否可用
+- 判断某个 gate 是否 `optional`
+- 判断 `stage` / `outcome`
+- 重新组织成表格、自己的 PASS-FAIL 词表，或任何「摘要视图」
+
+> **Q4 裁定的理由再述**：引入摘要视图等于新增一份「哪些事实重要」的判断，
+> 而那属于 **Gate 领域**。`facts` / `diagnostics` 可能很大（`comment-lint` 的
+> `diagnostics.candidates` 尤其大），Agent 按需读取 JSON 字段即可。
+
+## 3. Completion（exit 0/1/2 → develop 生命周期）
+
+| Runner exit | develop 动作 | 措辞 |
+|---|---|---|
+| `0` | **继续** Stage 7（Acceptance Verification） | Gate Decision: PASSED / NOT BLOCKED |
+| `1` | **停止**，不进入 Stage 7 | Gate Decision: BLOCKED |
+| `2` | **停止**，不进入 Stage 7 | Gate Execution: FAILED |
+
+**Q1 裁定**：Runner 在 **Stage 6 Validation 单点执行**，**不双跑**。
+
+**不引入第四种语义。**
+
+### 关于「停止」时的记录
+
+诊断日志（`runtime-diagnostic-log.md`）当前的「each gate name + exit/pass state」
+是 **Agent 手写**、**无机器消费者**（E3）。接入后应改为记录 **Runner Result 摘要**：
+
+```text
+decision: pass | block | error
+exit: 0 | 1 | 2
+per-gate: <gate> = <execution_status>       ← 不是 Agent 判定的 pass/fail
+```
+
+> `execution_status` 是**机器事实**；Agent 判定的「pass/fail」不是。
+> 记录后者就是重新解释 —— E3 的本质问题。
+
+## 4. 旧语义消除清单（**D2 实施项，不在本节设计**）
+
+删除模板手工命令时，必须**同时消除**下列全部内容，否则会留下新的文档漂移
+（E1 已是现成证据：Registry 早已 `enabled: false`，模板却仍在描述其可执行）：
+
+| # | 待消除项 | 模板位置 | 备注 |
+|---|---|---|---|
+| L1 | `format-check` 手工命令 + exit 解释 + 检查项清单 | `:196-203` | 删除命令与 exit 解释；**检查项清单可保留为参考** |
+| L2 | `comment-lint` 手工命令 + exit 解释 | `:204-212` | 同上 |
+| L3 | `comment-lint fix` 修复命令 | `:217-219` | **保留** —— 见下方边界 |
+| L4 | `format-jdt-c2` 手工命令 + 环境描述 + exit 解释 | `:220-229` | 删除 |
+| L5 | `checkstyle-gate` 整段执行说明 | `:236-243` | **整段删除或标注 dormant**（E1） |
+| L6 | 诊断日志「gate name + exit/pass state」 | `:244-246` | 改为记录 Runner Result 摘要（§3） |
+| L7 | **计数/枚举式叙述**「gate results summary (… / checkstyle / unit tests)」 | `:274` | 删除或改为引用 Runner Result（E5） |
+| L8 | 「Gate 自身是 read-only」之类的 gate 内部语义描述 | `:216-219` | 属 Gate 领域，模板不应复述 |
+
+### 边界：修复 ≠ 门禁执行
+
+`comment-lint fix`（L3）**保留**，因为：
+
+- Registry 中**没有** `fix` 条目（Registry 只有 `check` 模式）
+- `fix` 是**补救工具**，不是门禁执行
+- 附三已裁定 `fix --json` → `unclassified`（V1 只覆盖 judge），但**不带 `--json` 的
+  `fix` 预演**是合法的补救路径
+
+> Q5「Runner 是唯一 Gate 入口」约束的是**门禁执行**，不约束**补救动作**。
+> 这条边界必须写清，否则实施时容易把 `fix` 也删掉。
+
+## 5. 审查新增发现
+
+### E5 —— B1 的改名遗漏了模板的枚举叙述
+
+`templates/runtime/runtime-develop.md:274` 仍写 **`format-check-a`**：
+
+```text
+- gate results summary (format-check-a / comment-lint / format-jdt-c2 / checkstyle / unit tests)
+```
+
+B1 当时只改了 `:197`，**遗漏了此处**。这正是 L7 要消除的「计数/枚举式叙述」——
+它在 Registry 改名后成为新的事实源冲突。
+
+> **同类记录的处置**（已核实，**不改**）：
+> `config/maintenance.yaml:388` · `reports/P51-*.md` · `reports/P67-*.md` 中的
+> `format-check-a` 均为**当时正确的历史记录**，与 P69 同类 —— 改写历史是错的。
+> 唯一需修的是**活模板** `:274`。
+
+## 6. D2-2 冻结后的推进
+
+```text
+D2-1 审 runtime-develop Gate 执行逻辑      ✅
+D2-2 定义 develop ↔ Runner Contract        ✅ 本节（Request / Result / Completion）
+D2-3 冻结接入方案                          ⬜
+D2-4 Contract tests                        ⬜
+D2-5 最小实现（含 L1–L8 旧语义消除）        ⬜
+D2-6 真实 develop 验证                      ⬜
+D2-7 Failure-Proof                         ⬜
+```
+
+**本节未修改任何实现文件。**
