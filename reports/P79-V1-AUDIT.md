@@ -649,3 +649,95 @@ N4（同日）        comment-lint                    1 处
 导致 N4 与第四处各需一轮额外往返。**同类缺陷应先扫描再修** ——
 这与本项目「Schema Freeze 触发 Capability Revalidation」是同一条原则的
 另一种应用：冻结/修复一个契约时，必须回检**所有**同类调用点。
+
+---
+
+# N3a/N3b 只读语义审查（2026-09-30）
+
+**未改代码、未写测试。** 目标：核对四个 Gate 对六类状态的**实际**行为，
+给出统一矩阵，判断能否收敛到单一 Contract。
+
+## 统一矩阵（每场景独立全新仓库，实测）
+
+| 场景 | `git status -uall` | `format-check` | `format-jdt-c2` | `comment-lint` | `checkstyle-gate` |
+|---|---|---|---|---|---|
+| clean | — | `[]` | `[]` | `[]` | `[]` |
+| modified | `M src/Mod.java` | `['Mod.java']` | `['Mod.java']` | `['Mod.java']` | `['Mod.java']` |
+| untracked | `?? src/New.java` | `['New.java']` | `['New.java']` | `['New.java']` | `['New.java']` |
+| staged-new | `A  src/New.java` | `['New.java']` | `['New.java']` | `['New.java']` | `['New.java']` |
+| **deleted** | `D  src/Keep.java` | **`[]`** | **`['Keep.java']`** | **`['Keep.java']`** | **`['Keep.java']`** |
+| **renamed** | `R  src/Base.java -> src/Renamed.java` | **`[]`** | `['Renamed.java']` | `['Renamed.java']` | `['Renamed.java']` |
+
+> `-uall` 修复已确认生效：untracked / staged-new / modified **四 Gate 完全一致**。
+
+## 关键结论：**没有任何一个 Gate 符合提议的 Contract**
+
+提议的 Contract：
+
+> `--changed` 的 Gate 输入集合 = **当前工作树中发生变更且当前存在的**、符合目标扩展名的文件
+
+| Gate | deleted | renamed | 是否符合 |
+|---|---|---|---|
+| `format-check` | ✅ 排除 | ❌ **整条丢弃** | **不符合** |
+| `format-jdt-c2` | ❌ 包含 | ✅ 新路径 | **不符合** |
+| `comment-lint` | ❌ 包含 | ✅ 新路径 | **不符合** |
+| `checkstyle-gate` | ❌ 包含 | ✅ 新路径 | **不符合** |
+
+**分歧是 1 vs 3，且两个方向相反**：
+
+- `format-check` 独有 `p.exists()`（`format-check.py:519`）→ 排除 deleted
+- 但 `format-check` **完全没有 rename 处理** → `ln[3:]` 得到
+  `"src/Base.java -> src/Renamed.java"`，后缀非 `.java` → **整条丢弃**
+- 其余三个**没有** `exists()` 检查 → 把已删除路径送进下游
+
+## 下游对「已删除路径」的实际处理（实测，非推测）
+
+用户提出的三个问题，实测答案：
+
+| Gate | 已删除路径的下游 fate | 后果 |
+|---|---|---|
+| `comment-lint` | `_read_source` 返回 `None` → `continue` | **静默跳过**，无害 |
+| `format-check` | 根本不进入集合（`exists()`） | 无 |
+| `format-jdt-c2` | 已删除路径写入 `--files-list` → 交给 Java wrapper | **未验证**（见下） |
+
+## 审查中发现的**新缺陷**（比 N3a/N3b 更严重）
+
+### N5 —— `format-jdt-c2 --changed` **违反单行 Result Contract**（潜伏）
+
+```text
+$ python3 tools/format-jdt-gate.py <src> --changed --batch --json --skip
+{"gate":"format-jdt-c2","stage":"check","outcome":"warned","facts":{"differ":1},...}
+{"gate":"format-jdt-c2","stage":"check","outcome":"warned","facts":{"new_diff_files":1,...}}
+                                    ↑ 第二行
+```
+
+**根因**：`dry_run_incremental` 调用 `dry_run(...)`（其内部 `differ` 分支
+**已 `emit_result`**），返回后 `dry_run_incremental` **又 `emit_result` 一次**
+（`:225` 与 `:332`）→ **同一进程输出两行 Result**。
+
+**违反的冻结契约**：附一要求 Result 为**单行**；附四 R3 规定
+「多行 → E5」。经真实 Runner 验证：`--changed` 一旦启用，该 gate 会被判
+**`result-invalid`（E5）**，`decision=error`，**exit 2**。
+
+**为何至今未暴露**：Registry 的 `format-jdt-c2` cmd **不含 `--changed`**
+（`--batch --json [--skip]`）→ 走单发路径。但：
+
+- `format-jdt-gate.py --help` **宣传** `--changed`
+- `runtime-develop.md` 的 reference-only 段**描述** `--changed` 增量语义
+- `--changed` 正是 develop 想要的增量口径
+
+> **这是一颗位于 D2 目标路径上的地雷**：一旦有人「优化」Registry 加上
+> `--changed`（合理动机），develop 立刻变成 exit 2 / Gate Execution: FAILED。
+
+**D2-6 为何没抓到**：D2-6 全部场景使用 `options.skip=true`（走 `not-applicable`
+早退）或 Registry 默认 cmd（无 `--changed`），**两条都没触及增量路径**。
+
+## 处置建议（待裁定）
+
+| 项 | 建议 |
+|---|---|
+| **N3a/N3b** | 先裁定 Contract 本身。**四个 Gate 全部需要改动**（`format-check` 补 rename 处理；其余三个补 `exists()`）—— 不能像 N1/N4 那样边修边发现 |
+| **N5** | **独立修复，优先级高于 N3a/N3b** —— 它是 Result Contract 违反，且位于 D2 目标路径上。修法方向：`dry_run` 在被 `dry_run_incremental` 调用时**不应自行 emit**（emit 责任归最外层） |
+| **A2** | 暂缓（Gate 产品语义，不影响 Runtime Contract） |
+| **B2-03** | 独立处理（引号路径解析，与本轮无关） |
+| **N2 / D1** | V2 |
