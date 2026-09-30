@@ -622,3 +622,142 @@ D2-7 Failure-Proof                        ⬜
 ```
 
 **本节未修改任何实现文件。**
+
+---
+
+# D2-4 / D2-5：契约测试与接入实施（**Implemented**）
+
+**Contract 测试先于实现**，保留完整红→绿证据链。
+
+## 1. D2-4 红态证据（实施前）
+
+`cli/tests/test_develop_gate_integration.py` —— **21 例，18 例失败**，
+每项失败原因均直指「D2-5 尚未实施」：
+
+| 失败项 | 归因 |
+|---|---|
+| `test_request_block_exists` + 5 个 T1 系列 | 模板中尚无 request 代码块 |
+| `test_runner_referenced` / `test_runner_invoked_exactly_once` | 模板从未引用 Runner |
+| `test_gate_tools_not_invoked_directly` | L1/L2/L4 未消除 |
+| `test_no_manual_diagnostic_format` | L6 未消除 |
+| `test_no_stale_gate_name` | E5（`format-check-a` 残留） |
+| `test_no_checkstyle_execution_prose` / `..._only_mentioned_as_excluded_if_at_all` | L5 / E1 |
+| `test_no_gate_enumeration_narrative` | L7 未消除 |
+| `test_three_completion_phrases_present` / `test_records_machine_facts_not_agent_judgement` | Completion 段尚未建立 |
+
+### 一次测试自身缺陷的修正（红态阶段发现）
+
+首轮红态有 **5 个 `TypeError: 'NoneType' object is not subscriptable`** —— 这是
+`setUp` 未守卫导致的**级联错误**，而非清晰失败原因。
+
+**修正**：改为 `_req()` 辅助方法，缺失时以
+「模板中缺少 develop 的 gate request 代码块 —— D2-5 尚未实施」清晰失败。
+
+> 依据本项目已确立的纪律：**失败证据必须证明「因为未实现」，
+> 而不是「测试自身写错了」**。级联 TypeError 两者都证明不了。
+
+## 2. D2-5 实施（L1–L8 全消除）
+
+| 项 | 处置 |
+|---|---|
+| L1/L2/L4 | 删除 4 条 gate 的手工命令与 exit 解释 |
+| L3 | **`comment-lint fix` 保留**，并显式标注为 **post-execution remediation**，不属 Gate Execution Contract |
+| L5 | `checkstyle-gate` 整段删除，改为「V1 排除（`enabled: false`），不得调用」 |
+| L6 | 诊断格式改为 `decision` / `exit` / per-gate `execution_status` |
+| L7 | 删除 `gate results summary (… / checkstyle / unit tests)` 枚举式叙述 |
+| L8 | gate 内部语义（`CQ-*` 判定细则、JDT profile 语义）保留为 **reference only**，明确标注「非执行指令」 |
+
+新增的 Stage 6 执行说明含：单次调用、request 代码块、Runner 命令、
+exit 三态表、「1 与 2 不可互换」说明、`execution_status` 为机器事实、
+**不得构建 summary 结构**。
+
+## 3. 契约测试自身暴露的两个缺口（Failure-Proof 价值）
+
+绿态后做越界验证，发现 **2 项真实缺口**（测试能通过但契约可被破坏）：
+
+| 越界 | 首轮 | 补断言后 |
+|---|---|---|
+| `options` 偷加 `check_commit` | FAILED (2) | — |
+| `inputs` 偷加 `repo` | FAILED (2) | — |
+| exit 1 措辞改成 `Execution: FAILED`（1/2 混淆） | FAILED (1) | — |
+| **删除「1 与 2 不可互换」** | **OK（漏过）** | FAILED (1) |
+| **退回 Agent 判定 pass/fail** | **OK（漏过）** | FAILED (1) |
+| 双跑 Runner | FAILED (1) | — |
+
+**补的 3 条断言**：
+
+1. `test_t5_exit1_and_exit2_stated_as_not_interchangeable` —— 断言该句**存在**
+2. `test_t5_exit1_row_is_decision_not_execution_failure` —— exit 1 行不得含 `Execution: FAILED`
+3. `test_t5b_diagnostic_block_records_machine_facts_exactly` —— **断言字面行**
+   `- per-gate: <gate> = <execution_status>`，而非仅 `assertRegex` 该词
+   （因该词在别处也出现，`assertRegex` 会漏过）
+
+## 4. 三处测试断言过严/过宽的修正（实施阶段发现）
+
+| 断言 | 问题 | 修正 |
+|---|---|---|
+| `inputs == {"src"}` | 取值是调用方提供的真实路径，本就该存在 | 改为校验**键集** `set(inputs) == {"src"}` |
+| `options == {"skip"}` | 同上 | 改为校验**键集** |
+| `gate-runner.py` 出现 1 次 | 散文提及（``through `tools/gate-runner.py` ``）被误计为调用 | 只计**命令行调用** `python3 … gate-runner.py` |
+
+> 三处都是**修测试而非削弱实现** —— 契约未变。
+
+## 5. 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 契约测试 | **24 OK**（21 → 24，+3） |
+| 全量单测 | **977 OK**（953 → 977，+24） |
+| `check.py` | PASS |
+| `path-audit` | 0 broken |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+## 5b. 实施中被既有门禁抓到的两处自身错误
+
+| # | 错误 | 被谁抓到 | 修正 |
+|---|---|---|---|
+| 1 | 重写时把 `commit-content.md` 指针一并删除 | `test_p62_commit_traceability::test_运行时不复制条款`（`'commit-content.md' not found`） | 指针移入 **reference-only** 段的 `format-check` 条目 —— 恰是它应在的位置 |
+| 2 | 写成 `reports/P65-C2-PROFILE-SEMINALS.md`（正确为 `SEMANTICS`） | `path-audit`（1 broken path reference） | 修正拼写 |
+
+> 两处都是**我的实施错误**，且都**不是被 D2-4 契约测试抓到**的 ——
+> 分别由既有 P62 指针纪律与路径门禁抓到。
+> **这说明 D2-4 的断言范围（接入契约）之外的既有门禁仍在正常发挥作用**，
+> 二者互补而非重叠。
+
+## 6. 提交策略的取舍（记录）
+
+原计划「tests / implementation 两个独立提交」与「不提交中间红状态」**存在张力**：
+tests 单独提交必然是红的。
+
+**处置**：D2-4 与 D2-5 **同一提交**，把红→绿证据链完整写入本节与提交信息。
+这样既保留 Contract-first 的证据，又不留下红的提交历史。
+
+> 这是对两条指示的诚实折中，而非忽略其中一条。
+
+## 7. 推进
+
+```text
+D2-1 ✅   D2-2 ✅   D2-3 ✅
+D2-4 ✅ 契约测试（红 18 -> 绿 24，含 2 处自身缺口修补）
+D2-5 ✅ 接入实施（L1-L8 全消除）
+D2-6 真实 develop 验证      ⬜
+D2-7 Failure-Proof         ⬜
+```
+
+---
+
+## Implementation Record
+
+**Implemented（2026-09-30）** —— D2-4 契约测试 + D2-5 接入实施。
+
+| 改动 | 文件 |
+|---|---|
+| 契约测试 T1–T7（24 例） | `cli/tests/test_develop_gate_integration.py`（新增） |
+| Stage 6 接入 + L1–L8 旧语义消除 | `templates/runtime/runtime-develop.md` |
+| 红→绿证据链 + 越界验证记录 | 本文档 |
+
+**D2-4/D2-5 同一提交**（原计划两个提交与「不提交中间红状态」存在张力），
+红→绿证据链完整写入本节与提交信息。
+
+**未改**：任何 Gate 实现 · Interpreter · Runner · Registry 契约 · 任何 V1 冻结内容。

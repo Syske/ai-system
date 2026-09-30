@@ -192,58 +192,87 @@ Formatting gate (Stage 6 Validation):
   `Language: Java → Formatting (manual self-check)`: 4-space indentation, multi-line
   Javadoc, no unused imports, consistent with existing code style; the review stage
   verifies this.
-- Run the configured development gates from `config/main-chain-capabilities.yaml`
-  (`gates.develop`, ordered):
-  - `format-check` (mandatory): `python3 ai-system/tools/format-check.py <worktree>/src
-    --changed --json --check-commit` — PASS → proceed; FAIL/WARN → fix or justify before
-    completing (one-line Javadoc, non-ASCII method names, task-id leaks, Map-assembled
-    payloads, 4-space indent ratio, method visibility §Visibility, commit subject
-    → commit-content.md). `--check-commit` is REQUIRED (last-commit subject check).
-    `--json` emits the Gate Result Contract (single-line JSON: `stage` / `outcome` /
-    `facts` / `diagnostics`).
-  - `comment-lint` (mandatory): `python3 ai-system/tools/comment-lint.py <worktree>/src
-    --diff --json`
-    — comment-quality gate over **this change's added lines only** (no historical debt):
-    judges each new comment as `KEEP` / `DELETE` / `REVIEW` per
+- Run the development gates **exactly once**, through the Gate Runner. The Runner is the
+  **only** gate entry point for this stage: gate selection, command construction, per-gate
+  execution and blocking policy all live in `config/main-chain-capabilities.yaml` +
+  `tools/gate-runner.py`. Do **not** invoke individual gate tools, and do **not** interpret
+  any gate's exit code, finding count or text output — that is the Runtime's responsibility.
+
+  1. Build the request (the **only** dynamic input is the worktree source path; the gate set,
+     commands, enabled flags and blocking policy are **not** restated here — the Registry is
+     the single source of truth):
+
+     ```json
+     {
+       "gate_set": "develop",
+       "inputs": { "src": "<worktree>/src" },
+       "options": { "skip": false },
+       "not_participating": {}
+     }
+     ```
+
+     Write it to a temporary file and invoke the Runner **once**:
+
+     ```
+     python3 ai-system/tools/gate-runner.py <request.json>
+     ```
+
+     The Runner writes **one line of JSON** to stdout (the Runner Result) and exits `0` / `1` / `2`.
+     `--help` goes to stderr; there is deliberately no `--json` switch.
+
+  2. Consume the Completion by the Runner's **exit code** — nothing else:
+
+     | exit | meaning | develop action |
+     |---|---|---|
+     | `0` | Gate Decision: PASSED / NOT BLOCKED | continue to Stage 7 |
+     | `1` | Gate Decision: BLOCKED | stop; do not enter Stage 7 |
+     | `2` | Gate Execution: FAILED | stop; do not enter Stage 7 |
+
+     `1` and `2` are **not** interchangeable: `1` means at least one gate reported a failing
+     outcome and policy blocked the task; `2` means the gate machinery itself did not complete
+     (missing capability contract, invalid template, process start failure, malformed Result,
+     or a `stage` with no contract classification). Report which one occurred.
+
+  3. Read the per-gate `execution_status` values from the Runner Result as **machine facts**.
+     Do not derive a second verdict from them, and do not build a summary structure
+     (`passed_gates` / `failed_gates` / `gate_summary`) — that would re-interpret the Runtime's
+     decision and create a competing source of truth.
+
+  4. Record in the per-run diagnostic log (per `runtime-diagnostic-log.md`; like the runtime-base
+     language gate) the Runner's own facts, so the chain audit can verify gates actually ran:
+
+     ```text
+     Gate Completion:
+     - decision: pass | block | error
+     - exit: 0 | 1 | 2
+     - per-gate: <gate> = <execution_status>
+     ```
+
+- Gate scope notes (**reference only — not execution instructions**):
+  - `format-check` covers one-line Javadoc, non-ASCII method names, task-id leaks,
+    Map-assembled payloads, 4-space indent ratio, method visibility §Visibility, and the
+    **last-commit subject check** — that last one follows `governance/standards/common/
+    commit-content.md` (referenced, never restated here).
+  - `comment-lint` judges each new comment in this change as `KEEP` / `DELETE` / `REVIEW` per
     `governance/standards/common/documentation.md` → Comment Content / Comment Quality
     (whitelist-first: business rule / external contract / compatibility / concurrency /
-    performance / security signals are never deleted). Exit: 0 PASS / 1 WARN (REVIEW items
-    need your judgment) / 2 FAIL (deletable comments remain)
-    / 3 usage or ENV error. `--json` emits the Gate Result Contract; `outcome` is derived
-    strictly from `facts` (any `DELETE` → `failed`), and whether a `failed` outcome blocks
-    the task is decided by the execution policy's `on_failed` — **not** by the gate itself
-    (the former `--report-only` flag has been removed; it had become a no-op).
-    **The gate itself is read-only** — to clean up, run
-    `python3 ai-system/tools/comment-lint.py fix <worktree>/src --diff` (dry-run, prints a
-    unified diff) and only then `--apply`; commit the cleanup separately. JavaDoc is never
-    touched. Item-level guidance: skill `comment-cleaner`.
-  - `format-jdt-c2` (optional, environment-aware; runs when the local JDT toolchain
-    is ready — this machine is ready; on others use explicit `--skip`, exit 3 means
-    ENV unavailable) — eclipse JDT formatter dry run against
-    `tools/jdt-format-gate/eclipse-format.xml` (IDEA-style-family-derived profile,
-    375 settings, calibrated). **Argument-table semantics differ from IDEA**:
-    `alignment_for_arguments_in_method_invocation=0` means *no wrap*, so manually
-    wrapped arguments are joined into single lines and may **exceed**
-    `lineSplit=120`; `join_wrapped_lines=false` only covers binary/conditional
-    expressions. This gate guarantees consistency *with this JDT profile*, NOT
-    line length <= 120 — see `reports/P65-C2-PROFILE-SEMANTICS.md`.
-    Exit: 0 PASS / 1 WARN (≤5 files) / 2 FAIL / 3 ENV.
-    `--changed` incremental (P51): git status driven, scans only this
-    change's touched files; JDT hunk × changed-line intersection — baseline
-    hunks exempt (BASELINE recorded in the diagnostic log), new-line hits
-    blocked (NEW-DIFF); exit maps on the new-diff file count (no more whole-file
-    diff on baseline-debt files).
-  - `checkstyle-gate` (optional, environment-aware; runs when the repo carries
-    `checkstyle.xml`/`suppressions.xml` and the checkstyle jar/JRE are present):
-    `{checkstyle_java} -jar {checkstyle_jar} -c <repo>/checkstyle.xml <worktree>/src`
-    — `error` = 0 passes; `warning` are collection-only (baseline inventory).
-    Missing assets/environment → skip with a note. Incremental mode:
-    `python3 ai-system/tools/checkstyle/checkstyle-gate.py <worktree>/src [--config <xml>]`
-    — `git status`-driven: checks only `.java` files of this change (relative to the
-    repo root, matching `suppressions.xml`); no changes / non-git → fast PASS or full scan.
-- Gate results MUST be recorded in the per-run diagnostic log (per
-  `runtime-diagnostic-log.md`; like the runtime-base language gate): each gate name +
-  exit/pass state, so the chain audit can verify gates actually ran.
+    performance / security signals are never deleted). JavaDoc is never touched.
+    Item-level guidance: skill `comment-cleaner`.
+  - `format-jdt-c2` checks against `tools/jdt-format-gate/eclipse-format.xml`
+    (IDEA-style-family-derived profile, 375 settings, calibrated) and guarantees consistency
+    *with that JDT profile* — see `reports/P65-C2-PROFILE-SEMANTICS.md`. `--changed` incremental
+    (P51) is git-status driven: JDT hunks intersecting new lines are blocked, baseline hunks are
+    exempt. Argument-table semantics differ from IDEA (see that report).
+  - `checkstyle-gate` is **V1 excluded** (`enabled: false` in the Registry): it has no Gate
+    Result Contract and therefore never runs. Do not invoke it; re-enabling it requires adding a
+    Result Contract first.
+
+- **Remediation is separate from gate execution.** The Runner executes gates; it does not
+  remediate. If the Runner Result shows a `comment-lint` finding to clean up, you may run
+  `python3 ai-system/tools/comment-lint.py fix <worktree>/src --diff` (dry-run, prints a unified
+  diff) and only then `--apply`, committing the cleanup separately. This is a **post-execution
+  remediation action**, not part of the Gate Execution Contract, and its outcome must not be
+  recorded as a gate result.
 - Gate enable/disable only edits `main-chain-capabilities.yaml → gates.develop`
   (enabled field); templates are not touched.
 - Existing files not touched by this change MUST NOT be re-formatted wholesale
@@ -271,7 +300,7 @@ Post-Implementation Confirmation (P50, conditional — before the final commit):
   - resource/error semantics (refactor class)
   - reuse-decision execution (per plan reuse scan; any bypass flagged)
   - deviations vs the confirmed plan (plan-level deviations surface as L2 stop-confirm)
-  - gate results summary (format-check-a / comment-lint / format-jdt-c2 / checkstyle / unit tests)
+  - gate completion (Runner `decision` / `exit` / per-gate `execution_status`) + unit test results
 - Confirmation requested in the system language (config/menu.yaml → locale).
   Outcome recorded in the per-run diagnostic log. <!-- @keep -->
 
