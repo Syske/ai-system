@@ -1106,3 +1106,191 @@ Capability Revalidation                    ⬜ 矩阵更新
 ```
 
 **继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
+
+---
+
+# Capability Revalidation（2026-09-30）
+
+**本轮不修改 Registry。** 只做矩阵治理：把矩阵从「验证状态声明」升级为
+**可执行的能力事实**，并把 Capability Revalidation 规则化。
+
+## 1. 矩阵升级为能力事实
+
+新增 `cli/tests/test_capability_matrix.py`。矩阵以**数据**声明，并从三个
+方向交叉校验 —— 文档里的矩阵会静默腐烂，代码里的矩阵不会：
+
+| 测试 | 保证 |
+|---|---|
+| `test_registry_only_declares_verified_cells` | Registry 不能声明未验证的格子（**规则化**） |
+| `test_verified_cells_really_execute` | 声称 `Real` 的格子必须真跑通过（**事实化**） |
+| `test_adopted_flag_matches_registry` | `adopted` 必须与 Registry 实际一致（**防漂移**） |
+| `test_reverse_lookup_candidates` | 反查候选并钉住名单（**反向检查**） |
+| `test_no_adopted_deferred_or_disabled` | deferred/disabled 不得被 Registry 声明 |
+
+### 最终矩阵（N3 之后全部重新实测）
+
+| Gate | Mode | Contract | Runner | Real | Registry |
+|---|---|---|---|---|---|
+| `format-check` | default | ✅ | ✅ | ✅ | ❌ |
+| `format-check` | `--check-commit` | ✅ | ✅ | ✅ | ❌ |
+| `format-check` | `--changed` | ✅ | ✅ | ✅ | ❌ |
+| `format-check` | **`--changed --check-commit`** | ✅ | ✅ | ✅ | ✅ **实际门禁** |
+| `comment-lint` | default | ✅ | ✅ | ✅ | ❌ |
+| `comment-lint` | `--diff` | ✅ | ✅ | ✅ | ✅ **实际门禁** |
+| `format-jdt-c2` | `--batch` | ✅ | ✅ | ✅ | ✅ **实际门禁** |
+| `format-jdt-c2` | default | ✅ | ✅ | ✅ | ❌ |
+| `format-jdt-c2` | `--changed` | ✅ | ✅ | ✅ | ❌ |
+| `format-jdt-c2` | `--apply` | deferred | — | — | ❌ |
+| `checkstyle-gate` | default | disabled | — | — | ❌ |
+| `checkstyle-gate` | `--changed` | disabled | — | — | ❌ |
+
+**七格「Contract+Runner+Real 全 ✅」的能力全部经 Runner 实测通过**
+（`executed`、合法 `stage`/`outcome`、exit ∈ {0,1}）。
+
+## 2. 两个被测试抓到的真实枚举缺口
+
+矩阵一旦可执行，立刻暴露出**此前从未被枚举过的格子**：
+
+### 缺口一：`format-check` 的**组合模式**从未被枚举
+
+Registry 实际声明的是 `--changed --json --check-commit` —— **两个 flag 同时**。
+此前矩阵把 `--changed` 与 `--check-commit` 记为两个独立格，**没有任何一格
+对应真正生效的 develop 门禁**。
+
+> 即：**真正在跑的 develop 门禁，其确切调用形态此前没有对应的矩阵行。**
+> 这与 N5 同族 —— 能力早已在用，却从未作为一个单元被验证过。
+
+### 缺口二：`format-jdt-c2 --batch` 从未被枚举
+
+Registry 实际声明 `--batch --json`。而 `--batch` 是**真实模式差异**：
+
+```text
+无 TTY / --batch：无法交互 → 跳过仅凭 --skip 显式声明，否则 exit 3
+```
+
+Runner 以 `subprocess` spawn（**无 TTY**），故 develop 门禁**必须**带 `--batch`。
+此前矩阵的 `format-jdt-c2 default` 之所以能跑通，是因为测试传了
+`options={"skip": True}` —— 掩盖了这个依赖。
+
+## 3. 候选名单从 3 项修正为 6 项
+
+**矩阵反查**（`Matrix → Registry`）列出的候选（能力已验证但未被声明）：
+
+| # | 候选能力 | 状态 |
+|---|---|---|
+| 1 | `format-check --changed` | 能力已验证 |
+| 2 | `format-check default`（全量） | 能力已验证 |
+| 3 | `format-check --check-commit` | 能力已验证 |
+| 4 | `comment-lint default`（全量） | 能力已验证 |
+| 5 | `format-jdt-c2 --changed` | 能力已验证 |
+| 6 | `format-jdt-c2 default`（全量） | 能力已验证 |
+
+> **修正说明**：N5 时记录的候选是 3 项（`format-check --changed` ·
+> `comment-lint default` · `format-jdt-c2 --changed`）。之所以少 3 项，是因为
+> 那张矩阵把**「已验证」误当作「已采用」**—— 由于 Registry 实际用的是
+> 组合模式（`--changed --check-commit`）与 `--batch`，**任何单 flag 格都从未
+> 被采用**。补入组合模式后，真实候选才暴露出来。
+>
+> 教训：**当「已验证」与「已采用」由同一列表达时，其中一列一定是假的。**
+
+**这些是候选，不是缺陷。** 是否让 develop 使用它们是产品/流程决策，本轮
+只列出、不接入。
+
+## 4. 规则化（Capability Revalidation）
+
+> **任何 Registry command 的新增、删除或参数变化，都必须使 Capability Matrix
+> 中至少一个能力单元发生对应变化，并完成该单元的
+> Contract / Runner / Real / Failure-Proof 验证。**
+
+```text
+Gate Mode
+   ↓
+Result Contract
+   ↓
+Runner
+   ↓
+真实执行
+   ↓
+Failure-Proof
+   ↓
+Capability Matrix
+   ↓
+Registry          ← 最后一步，不是能力发现机制
+```
+
+**「能力可执行」≠「develop 应该使用这个能力」。** 这样就不会再次出现
+「Gate 有这个参数，所以 Registry 应该加上」。
+
+## 5. Failure-Proof：5/5 探针全部被预期测试捕获
+
+| 探针 | 变异 | 捕获者 |
+|---|---|---|
+| A1 | Registry 引入**未验证的新参数** `--newmode` | `test_registry_only_declares_verified_cells` |
+| B1 | Registry **静默移除** `--changed` | `test_adopted_flag_matches_registry` |
+| C1 | 矩阵**谎报**（组合格退化为单 flag） | `test_adopted_flag_matches_registry` |
+| D1 | 真跑断言的期望 stage 改为非法值 | `test_verified_cells_really_execute` |
+| E1 | 反查候选名单**被静默删项** | `test_reverse_lookup_candidates` |
+
+### 一个被 Failure-Proof 查出的规则漏洞
+
+探针 A 首次运行时**未被捕获**。原因：
+
+```python
+_flags_of(cmd) = tuple(f for f in MODE_FLAGS if f in cmd.split())
+```
+
+`--newmode` 不在 `MODE_FLAGS` 里 → 被静默忽略 → 规则**形同虚设**。
+一个全新 flag 只要不在已知列表里，就对矩阵完全不可见。
+
+已修正为**取 cmd 中出现的全部 `--xxx`**（扣除中性开关 `--json` / `--skip`）：
+
+```python
+frozenset(w for w in cmd.split() if w.startswith("--")) - NEUTRAL_FLAGS
+```
+
+> 修正后探针 A 被正确捕获。**这是本轮最有价值的一次变异** —— 它证明
+> 「规则化」本身也需要被验证，否则规则可能只是一个看起来很严的装饰。
+
+### 一个无效探针（诚实记录）
+
+最初还设计了一个探针：把 `assertEqual(execution_status, "executed")` 弱化为
+`assertIn(..., ("executed", "execution-failed"))`。它**确实让测试失败**了 ——
+但失败来自**其它测试**，被测断言本身从未被触发：因为所有格子实际都返回
+`executed`，该变异不制造错误状态。
+
+已替换为探针 D（把期望 stage 改为非法值），确保断言**真的生效**。
+**不能制造错误状态的探针不是 Failure-Proof，只是运气。**
+
+## 6. 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1029 OK**（1024 → 1029，+5） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+**本轮未修改 Registry**（`git diff` 中 Registry 文件仅作为 Failure-Proof
+探针被临时改动并已还原）。
+
+## 下一阶段：Registry Adoption Decision（独立裁定）
+
+不一次接入全部候选。真正接入前须逐项确认：
+
+- `--changed` 是否就是 develop 想要的源码范围；
+- 与当前 default/full 模式相比是否存在**覆盖变化**；
+- 三个 Gate 的 changed scope 是否足够一致；
+- 是否会改变现有 develop 的实际门禁强度；
+- 接入后 Completion / Failure-Proof 是否需重新验证。
+
+```text
+N3
+  ↓
+Capability Revalidation   ✅ 本节（Matrix Stable）
+  ↓
+Registry Adoption Decision   ⬜ 单独裁定
+  ↓ 若接入
+重新做 develop Contract → 真实 develop → Failure-Proof
+```
+
+**继续隔离**：A2 `--skip` · B2-03 引号路径 · N2 V2 · D1 V2
