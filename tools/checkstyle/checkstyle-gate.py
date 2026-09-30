@@ -57,8 +57,12 @@ def _find_jar(explicit):
 def changed_java_files(repo_root, src_dir):
     """git status 驱动：已改动/新增 .java（相对仓根）。非 git 返回 None。"""
     try:
+        # -uall：--porcelain 默认把**未跟踪目录**折叠成单条目录条目
+        # （`?? newmod/`），本函数按 .java 后缀过滤会整条丢弃，使全新目录中
+        # 的 .java 逃过门禁。与 format-check / format-jdt-gate / comment-lint
+        # 同属 changed-file 枚举缺陷族。
         r = subprocess.run(
-            ["git", "status", "--porcelain"],
+            ["git", "status", "--porcelain", "-uall"],
             cwd=str(repo_root), capture_output=True, text=True, timeout=30,
         )
     except Exception:

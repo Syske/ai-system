@@ -149,5 +149,96 @@ class TestCheckstyleGate(unittest.TestCase):
             td.cleanup()
 
 
+# ======================================================================
+# changed-file 枚举缺陷族 —— checkstyle-gate 侧
+#
+# 缺陷：`git status --porcelain` 默认把**未跟踪目录**折叠成单条目录条目
+# （`?? newmod/`），`changed_java_files` 按 .java 后缀过滤会整条丢弃 ——
+# 全新目录中的 .java 逃过门禁（实测修复前返回 []）。
+#
+# 与 format-check / format-jdt-gate / comment-lint 同属一个缺陷族。
+# 场景 D（deleted / renamed）**只验证现状**，不改变 N3a/N3b 语义。
+# 另：本文件**不处理** B2-03（引号路径解析），那是独立缺陷。
+# ======================================================================
+
+
+def _init_repo(root):
+    root = pathlib.Path(root)
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    for k, v in (("user.email", "t@example.com"), ("user.name", "t"),
+                 ("commit.gpgsign", "false")):
+        subprocess.run(["git", "-C", str(root), "config", k, v], check=True, capture_output=True)
+    (root / "README.md").write_text("x\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "init"], check=True, capture_output=True)
+    return root
+
+
+class TestChangedFileEnumeration(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = _init_repo(self.tmp.name)
+        self.src = self.repo / "src"
+        self.src.mkdir(exist_ok=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _git(self, *a):
+        return subprocess.run(["git", "-C", str(self.repo), *a], check=True,
+                              capture_output=True, text=True)
+
+    def _rels(self):
+        got = cg.changed_java_files(self.repo, self.src)
+        return sorted(pathlib.Path(r).name for r in got) if got is not None else None
+
+    # A：tracked + modified
+    def test_a_tracked_modified(self):
+        (self.src / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._git("add", "-A"); self._git("commit", "-qm", "add A")
+        (self.src / "A.java").write_text("class A { int x; }\n", encoding="utf-8")
+        self.assertEqual(self._rels(), ["A.java"])
+
+    # B：untracked + Java（**回归：修复前未跟踪目录内返回 []**）
+    def test_b_untracked_java_in_untracked_dir(self):
+        d = self.src / "newmod"
+        d.mkdir()
+        (d / "C.java").write_text("class C {}\n", encoding="utf-8")
+        (d / "note.txt").write_text("x\n", encoding="utf-8")
+        self.assertEqual(self._rels(), ["C.java"],
+                         "未跟踪目录中的 .java 必须被枚举")
+
+    def test_b2_untracked_java_at_root_of_target(self):
+        (self.src / "B.java").write_text("class B {}\n", encoding="utf-8")
+        self.assertEqual(self._rels(), ["B.java"])
+
+    # C：staged new
+    def test_c_staged_new(self):
+        (self.src / "S.java").write_text("class S {}\n", encoding="utf-8")
+        self._git("add", "-A")
+        self.assertEqual(self._rels(), ["S.java"])
+
+    # D：deleted / renamed —— 只验证现状（N3a/N3b 语义不因本次修复改变）
+    def test_d_deleted_java_still_enumerated(self):
+        (self.src / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._git("add", "-A"); self._git("commit", "-qm", "add A")
+        (self.src / "A.java").unlink()
+        self.assertEqual(self._rels(), ["A.java"],
+                         "现状语义：已删除文件仍被枚举（本次不改）")
+
+    def test_d2_renamed_java_uses_new_path(self):
+        (self.src / "A.java").write_text("class A {}\n", encoding="utf-8")
+        self._git("add", "-A"); self._git("commit", "-qm", "add A")
+        self._git("mv", "src/A.java", "src/B.java")
+        self.assertEqual(self._rels(), ["B.java"],
+                         "rename 取新路径（现状语义）")
+
+    def test_non_git_returns_none(self):
+        with tempfile.TemporaryDirectory() as td:
+            (pathlib.Path(td) / "X.java").write_text("class X {}\n", encoding="utf-8")
+            self.assertIsNone(cg.changed_java_files(pathlib.Path(td), pathlib.Path(td)))
+
+
 if __name__ == "__main__":
     unittest.main()

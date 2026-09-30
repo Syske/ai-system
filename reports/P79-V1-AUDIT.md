@@ -554,3 +554,98 @@ D deleted·renamed 仅确认现状）**对两个 gate 各做一套**。
 
 **Mutation**：移除 untracked 采集 / 恢复无 `-uall` / 恢复只处理 staged /
 恢复只处理 tracked —— 每个错误实现都必须被捕获。
+
+---
+
+# changed-file 枚举缺陷族 —— 一次性闭合（Implemented，2026-09-30）
+
+全仓扫描确认 **4 个**按文件枚举 changed Java 的 Gate 属**同一个 contract**。
+N1 修了 2 个，扫描发现另外 2 个未修 —— 本次**合并闭合**，避免再次逐个发现。
+
+## 修复
+
+| 站点 | 动作 |
+|---|---|
+| `tools/format-check.py:509` | 已由 N1 修（**本次未改**） |
+| `tools/format-jdt-gate.py:147` | 已由 N1 修（**本次未改**） |
+| **`tools/comment-lint.py:472`** | **本次加 `-uall`**（N4） |
+| **`tools/checkstyle/checkstyle-gate.py:61`** | **本次加 `-uall`**（第四处） |
+
+两处均附**缺陷成因注释**（含「与本模块另外两处声明矛盾，故折叠是缺陷而非语义」
+的推理），防止日后被当作冗余参数「清理」掉。
+
+## 四处现已统一
+
+```text
+format-check.py:509            "status", "--porcelain", "-uall"
+format-jdt-gate.py:147         "status", "--porcelain", "-uall"
+comment-lint.py:478            "status", "--porcelain", "-uall"
+checkstyle-gate.py:65          "status", "--porcelain", "-uall"
+```
+
+## 测试：四类场景 × 两个 gate（各 7 例，共 14 例）
+
+| 场景 | 内容 | comment-lint | checkstyle-gate |
+|---|---|---|---|
+| **A** | tracked + modified | ✅ | ✅ |
+| **B** | **untracked + Java（在未跟踪目录内）** | ✅ 回归 | ✅ 回归 |
+| **B2** | untracked + Java（在 target 根） | ✅ | ✅ |
+| **C** | staged new | ✅ | ✅ |
+| **D** | deleted —— **只验证现状** | ✅ 仍被枚举 | ✅ 仍被枚举 |
+| **D2** | renamed —— **只验证现状** | ✅ 取新路径 | ✅ 取新路径 |
+| — | 非 git | ✅ 返回 `[]` | ✅ 返回 `None` |
+
+> **场景 D 明确只验证现状**，不改变 N3a/N3b 语义 —— 二者属 deleted/renamed
+> 的 changed-file 语义，与目录折叠虽同在采集层但不是同一缺陷。
+
+## Failure-Proof：5/5 变异全部被捕获
+
+| # | 变异 | comment-lint | checkstyle-gate |
+|---|---|---|---|
+| 1 | 撤回 `-uall` | **FAILED (2)** | OK |
+| 2 | 撤回 `-uall` | OK | **FAILED (2)** |
+| 3 | 只处理已存在于索引的路径 | **FAILED (1)** | OK |
+| 4 | 只处理非 untracked 条目 | OK | **FAILED (2)** |
+| 5 | 只处理非 staged 条目 | OK | **FAILED (1)** |
+
+> 每个 gate 的测试**只捕获自己的变异**，无交叉污染 —— 说明两套测试各自
+> 真正锚定了本 gate 的采集行为，而非泛泛地跑过。
+>
+> 变异 3 / 5 是「错误实现」而非「移除修复」：它们模拟「只处理 tracked」
+> 「只处理 staged」这两类**看似合理但漏掉未跟踪文件**的实现。
+
+## 实施边界（严格遵守）
+
+| 约束 | 遵守情况 |
+|---|---|
+| 不修 N3a / N3b | ✅ 仅记录现状语义 |
+| 不修改 Result Contract | ✅ |
+| 不修改 Registry / Interpreter / Runner | ✅ |
+| 不修改 `--changed` 整体语义 | ✅ |
+| 不重构 Git 采集逻辑 | ✅ 仅加一个参数 |
+| 不处理 B2-03（引号路径解析） | ✅ 独立缺陷，未碰 |
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1002 OK**（988 → 1002，+14） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `path-audit` | 0 broken |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+## 缺陷族结论
+
+```text
+N1（2026-09-30）  format-check + format-jdt-gate   2 处
+N4（同日）        comment-lint                    1 处
+全仓扫描发现       checkstyle-gate                 1 处
+                  ------------------------------------------
+统一缺陷族        4 处，现已一次性闭合
+```
+
+**教训**：N1 修复时只改了「当时已知」的两处，未做同类扫描，
+导致 N4 与第四处各需一轮额外往返。**同类缺陷应先扫描再修** ——
+这与本项目「Schema Freeze 触发 Capability Revalidation」是同一条原则的
+另一种应用：冻结/修复一个契约时，必须回检**所有**同类调用点。

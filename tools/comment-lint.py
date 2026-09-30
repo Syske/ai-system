@@ -468,8 +468,14 @@ def git_repo_root(start):
 def git_changed_java_files(repo_root, target):
     """`git status --porcelain` 取改动中的 .java（含未跟踪）；target 为文件时只关心它自身。"""
     try:
+        # -uall：--porcelain 默认把**未跟踪目录**折叠成单条目录条目
+        # （`?? newmod/`），本函数按 .java 后缀过滤会把它整条丢弃 ——
+        # 导致全新目录中的 .java 完全逃过 --diff 门禁。这与本模块另外两处
+        # 声明（docstring「含未跟踪」/ git_added_lines「整文件视为新增」/
+        # filter_added「added is None 则保留」）矛盾，故折叠是缺陷而非语义。
+        # 与 format-check / format-jdt-gate 同属 changed-file 枚举缺陷族。
         out = subprocess.run(
-            ["git", "-C", str(repo_root), "status", "--porcelain"],
+            ["git", "-C", str(repo_root), "status", "--porcelain", "-uall"],
             capture_output=True, text=True, timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
