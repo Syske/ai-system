@@ -248,12 +248,36 @@ class TestRemediationOutsideExecution(unittest.TestCase):
                       "补救动作 comment-lint fix 应保留（Runner 不负责 remediation）")
 
     def test_fix_not_described_as_gate_execution(self):
-        fix_line = [ln for ln in self.text.splitlines() if "comment-lint.py fix" in ln]
-        self.assertTrue(fix_line)
-        joined = " ".join(fix_line).lower()
-        for bad in ("gate execution", "gate 命令", "在 gate 执行中"):
-            self.assertNotIn(bad, joined,
-                             f"fix 不得被描述为门禁执行的一部分：{bad!r}")
+        """段落**作用域**断言。
+
+        D2-7 变异证据：首版断言只看含 `comment-lint.py fix` 的**单行**，
+        而该说明跨 5 行 —— 把末行的「not part of the Gate Execution
+        Contract」改成「part of ...」完全不可见，**M9 漏过**。
+        """
+        para = self._fix_paragraph()
+        low = para.lower()
+        for bad in ("gate 命令", "在 gate 执行中"):
+            self.assertNotIn(bad, low, f"fix 不得被描述为门禁执行的一部分：{bad!r}")
+        # 必须**显式**声明不属于 Gate Execution Contract
+        self.assertRegex(
+            para, r"not part of the Gate Execution Contract",
+            "fix 补救必须显式声明不属于 Gate Execution Contract")
+
+    def _fix_paragraph(self):
+        """取包含 `comment-lint.py fix` 的整个段落（以 `- ` 开头的项）。"""
+        blocks, cur = [], []
+        for ln in self.text.splitlines():
+            if ln.startswith("- "):
+                if cur:
+                    blocks.append("\n".join(cur))
+                cur = [ln]
+            elif cur:
+                cur.append(ln)
+        if cur:
+            blocks.append("\n".join(cur))
+        hit = [b for b in blocks if "comment-lint.py fix" in b]
+        self.assertTrue(hit, "模板中找不到 comment-lint fix 补救说明段落")
+        return hit[0]
 
 
 class TestLegacyResidueGone(unittest.TestCase):

@@ -854,3 +854,122 @@ Stage 6 双调用 Runner · Request 偷加 `check_commit` · `exit=1` 当 Gate F
 `exit=2` 当普通 BLOCKED · 恢复手工执行某个 Gate · 恢复 `format-check-a` ·
 恢复 `checkstyle-gate` 执行文案 · 引入 `gate_summary` ·
 把 `comment-lint fix` 错误纳入 Runner execution。
+
+---
+
+# D2-7：接入层 Failure-Proof（**9/9 全部捕获**）
+
+**不重复 ⑬ 的 OS 故障注入** —— ⑬ 测的是「真实进程/文件系统故障下 Runner 的
+分类是否正确」；D2-7 测的是「**接入层被破坏时契约是否仍能被拦住**」。
+二者**互补而非重复**。
+
+## 九项接入层破坏变异
+
+| # | 变异 | 捕获 |
+|---|---|---|
+| M1 | Stage 6 **双调用** Runner | ✅ 1 |
+| M2 | Request 偷加 `check_commit` | ✅ 2 |
+| M3 | `exit=1` 写成 Gate Failure 文案（`Gate Execution: FAILED`） | ✅ 2 |
+| M4 | `exit=2` 写成普通 BLOCKED（`Gate Decision: BLOCKED`） | ✅ 1 |
+| M5 | 恢复手工执行某个 Gate（`format-check.py … --changed`） | ✅ 1 |
+| M6 | 恢复 `format-check-a` + 枚举式叙述 | ✅ 2 |
+| M7 | 恢复 `checkstyle-gate` 执行文案（`{checkstyle_java} -jar …`） | ✅ 2 |
+| M8 | 引入 `gate_summary: {passed, failed, warnings}` | ✅ 1 |
+| M9 | **`comment-lint fix` 纳入 Gate Execution Contract** | ❌ 首轮**漏过** → 修补后 ✅ |
+
+## M9 暴露的真实缺口（Failure-Proof 的价值）
+
+首轮 M9 **未被捕获**。根因：`test_fix_not_described_as_gate_execution`
+是**行作用域** —— 只检查含 `comment-lint.py fix` 的**单行**，而该说明**跨 5 行**：
+
+```text
+- **Remediation is separate from gate execution.** The Runner executes gates; it does not
+  remediate. If the Runner Result shows a `comment-lint` finding to clean up, you may run
+  `python3 ai-system/tools/comment-lint.py fix <worktree>/src --diff` (dry-run, prints a unified
+  diff) and only then `--apply`, committing the cleanup separately. This is a **post-execution
+  remediation action**, not part of the Gate Execution Contract, and its outcome must not be
+  recorded as a gate result.                                    ← 变异只改了这一行
+```
+
+把末行的 `not part of the Gate Execution Contract` 改成 `part of …`，
+**对单行断言完全不可见**。
+
+**修补**：改为**段落作用域**（`_fix_paragraph()` 按 `- ` 起的项聚合），
+并**要求显式的否定声明**存在：
+
+```python
+self.assertRegex(para, r"not part of the Gate Execution Contract", …)
+```
+
+**复测**：M9（纳入 execution）与 M9b（结果记为 gate result）**均被捕获**。
+
+> 这是本项目「测试通过不等于测试有区分力」的**第五次**实例 ——
+> 前四次：`format-check` 的 `passed` 路径 facts 无断言 · `format-jdt-c2` wrapper
+> 路径无测试 · Runner 破坏7 多行 JSON 未隔离行数检查 · D2-4 的 `or "x"` 恒真用例。
+> **共同模式：断言的作用域窄于被保护对象的实际作用域。**
+
+## D2-7 期间修正的两处测试自身缺陷
+
+| # | 问题 | 修正 |
+|---|---|---|
+| 1 | 正则写成 `\*\*Gate Execution Contract\*\*`，但模板实际是**无 `**` 包裹**的纯文本 | 改为匹配实际文本 |
+| 2 | 首版断言只看单行 | 改段落作用域 + 显式否定声明 |
+
+> 第 1 处是**我的测试写错**，不是契约问题 —— 若不修正会得出「M9 无法被拦截」
+> 的错误结论。
+
+## 取证注意（工具层）
+
+本轮 zsh 环境下曾出现一次**命令超时**（变异循环末尾的还原验证）。
+所有变异均在每步后用 `git status` / md5 校验还原，未留下残留
+（`git status --porcelain` 最终仅显示测试文件改动，模板无改动）。
+
+## 推进
+
+```text
+D2-1 ✅  D2-2 ✅  D2-3 ✅  D2-4 ✅  D2-5 ✅  D2-6 ✅ PASS  D2-7 ✅ 9/9
+```
+
+**D2 全部完成。** V1 Runtime Contract 全程未被触碰。
+
+---
+
+## Implementation Record（D2 全部完成）
+
+**Implemented（2026-09-30）** —— D2-1 至 D2-7。
+
+| 阶段 | 产出 |
+|---|---|
+| D2-1 | 只读审查 `runtime-develop` Gate 执行逻辑（6 问 + 4 项新事实 E1–E4） |
+| D2-2 | 冻结 develop ↔ Runner Contract（Request / Result / Completion） |
+| D2-3 | 冻结接入契约七点 + 「Completion 不得再设计 summary」 |
+| D2-4 | 契约测试 24 例（红 18 → 绿 24） |
+| D2-5 | Stage 6 接入 + L1–L8 旧语义消除 |
+| D2-6 | 接入层真实链路验证（四场景 + 七检查）PASS |
+| D2-7 | 接入层 Failure-Proof 9/9 |
+
+**累计测试**：953（D2 前）→ **988**（+35）
+
+**未改**：任何 Gate 实现 · Interpreter · Runner · Registry 契约 · V1 任何冻结内容。
+
+### D2 期间的两次「测试写错被误读为真实问题」
+
+| # | 现象 | 若不修正的错误结论 |
+|---|---|---|
+| 1 | D2-6 场景② 用未跟踪文件构造 → comment-lint 看不到 → 误判为 pass | 「接入层语义漂移」 |
+| 2 | D2-6 场景④ 用 jdt + `--skip` 复现 `not-applicable` | 该场景**不可确定复现**（依赖本机 JDT） |
+
+> 与 D2-4 的 `or "x"` 恒真用例、D2-7 的 M9 行作用域缺口同属一类：
+> **验证方法本身的缺陷若不被识别，就会被当成被验证对象的缺陷。**
+> 本轮共记录 5 次「测试通过不等于测试有区分力」的实例。
+
+## 遗留（不在 D2 范围）
+
+| 项 | 状态 |
+|---|---|
+| **N4** `comment-lint --diff` 看不见未跟踪文件的注释 | **未修** —— 建议独立 Gate fix，与 N1 同流程（先四类场景测试再改） |
+| **N3a** `format-jdt-c2` 采集含已删除文件 | 冻结为 Gate debt |
+| **N3b** 已暂存重命名产出非路径字符串 | 冻结为 Gate debt |
+| **A2** `--skip` → `not-applicable` 语义风险 | P1 Debt（Gate 产品语义） |
+| **D1** 冻结枚举无 SSOT | V2 Debt |
+| **N2** Runner cwd 与 Gate repo context 未统一建模 | V2 context boundary debt |
