@@ -62,26 +62,35 @@ def changed_java_files(repo_root, src_dir):
         # （`?? newmod/`），本函数按 .java 后缀过滤会整条丢弃，使全新目录中
         # 的 .java 逃过门禁。与 format-check / format-jdt-gate / comment-lint
         # 同属 changed-file 枚举缺陷族。
+        # -z（B2-03）：输出**原始字节**，无 C-style 引号/转义。
+        # 原先的 `if p.startswith('"'): continue` 是**显式排除所有加引号路径** ——
+        # 而 git 恰恰会为含空格/双引号/反斜杠/制表符的路径加引号，那条守卫
+        # 等于把一整类 .java 永久排除在门禁之外（且静默）。改用 -z 后路径本身
+        # 就是原始字节，不再需要任何引号处理。不用 text=True：路径是字节。
         r = subprocess.run(
-            ["git", "status", "--porcelain", "-uall"],
-            cwd=str(repo_root), capture_output=True, text=True, timeout=30,
+            ["git", "status", "--porcelain", "-uall", "-z"],
+            cwd=str(repo_root), capture_output=True, timeout=30,
         )
     except Exception:
         return None
     if r.returncode != 0:
         return None
     rels = []
-    for line in r.stdout.splitlines():
-        p = line[3:].strip()  # 跳过 XY 状态
-        if not p or p.startswith('"'):
-            # 含空格/特殊字符的路径会被 git 整体加引号（rename 的 "old -> new" 亦然）
+    fields = r.stdout.split(b"\0")
+    i = 0
+    while i < len(fields):
+        fld = fields[i]
+        i += 1
+        if len(fld) < 4:
             continue
-        # rename 行形如 "old.java -> new.java"：取新路径。
-        # 原写法 `not p.endswith(" -> ")` 恒真（rename 行以新路径结尾），
-        # 会把整串 "old.java -> new.java" 当成路径 → 门禁拿到非法路径。
-        # 2026-09-21 外部盲检 T4 修复。
-        if " -> " in p:
-            p = p.split(" -> ", 1)[1].strip()
+        xy = fld[:2].decode("ascii", "replace")
+        p = os.fsdecode(fld[3:])  # 原始字节路径；跳过 XY 状态位
+        if "R" in xy or "C" in xy:
+            # -z 下 rename/copy 为两个字段：本字段是**新路径**（N3：纳入），
+            # 紧随字段是**旧路径**（丢弃）。必须消费掉，否则旧路径会被当成
+            # 状态行切片成一个伪造条目。
+            # 2026-09-21 外部盲检 T4 的 "old -> new" 分割在此由字段序取代。
+            i += 1
         if p.endswith(".java"):
             ap = os.path.abspath(os.path.join(str(repo_root), p))
             if not os.path.exists(ap):

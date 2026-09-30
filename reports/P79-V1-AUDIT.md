@@ -2024,3 +2024,159 @@ Contract 判定              ✅ 实现缺陷；仅 rename 字段序需先冻结
 
 **本轮未改动**：Result Contract · Registry · Interpreter · Runner · D2 ·
 A2 `--skip` · Full Verification
+
+---
+
+# B2-03 实施：五站点统一改用 `-z` 原始字节（2026-09-30）
+
+**Registry / Runtime / D2 / A2 / Result Contract 均未改动。**
+
+## 修复手法
+
+```text
+git status --porcelain            git status --porcelain -z
+        ↓                                      ↓
+按行 splitlines                          按 NUL split
+ln[3:] 得到 "src/含\\反斜杠.java"        fld[3:] 得到 src/含\反斜杠.java（原始字节）
+        ↓                                      ↓
+.endswith('.java') 为假 → 静默丢弃        真实路径 → 正确纳入
+```
+
+刻意**不**继续在引号剥离上打补丁：`.strip('"')` 只能还原「含空格」一类，
+双引号 / 反斜杠 / 制表符仍带 C-style 转义。
+
+| 站点 | 原处理 | 现处理 |
+|---|---|---|
+| `format-check.py` | `ln[3:].strip().strip('"')` + `" -> "` 分割 | `-z` + NUL 字段；`os.fsdecode` |
+| `format-jdt-gate.py` | `line[3:].strip()`，无剥引号 | 同上 |
+| `comment-lint.py` | `entry.strip('"')` | 同上 |
+| `checkstyle/checkstyle-gate.py` | `startswith('"')` → `continue`（**显式排除整类**） | 同上 |
+| `checks/protected_paths.py` | `entry.strip('"')` | 同上 + **新旧路径都记** |
+
+三处需补 `import os`（`format-check` / `comment-lint` / `protected_paths`
+此前都没有）—— 与 `checkstyle-gate` 在 N3 阶段暴露的同类问题一致。
+
+### `protected_paths.py` 的语义差异
+
+门禁只纳入**新路径**（N3 不变）；但保护路径判定**新旧都要** ——
+旧路径被腾空也算改动。故它在消费 old field 时**取值而非丢弃**。
+
+## 效果（同一 worktree，6 个 .java 全部 modified）
+
+| | format-check | jdt | comment-lint | checkstyle |
+|---|---|---|---|---|
+| 修复前 | 2/6 | 1/6 | 2/6 | 1/6 |
+| **修复后** | **6/6** | **6/6** | **6/6** | **6/6** |
+
+## 核心命题已被证明
+
+> **Git 合法路径的解码不会改变 N3 已冻结的 changed-scope 语义。**
+
+`TestN3ContractUnchangedByDecodingFix` 覆盖：renamed 只纳入新路径（含特殊
+字符）、deleted 排除、clean 为空、untracked/staged 纳入、四门禁在混合特殊
+字符状态下**得到同一集合**。
+
+## Failure-Proof
+
+| 变异 | 捕获者 |
+|---|---|
+| jdt 退回 v1（去 `-z`） | `test_every_porcelain_call_uses_z` |
+| format-check 退回 v1 + `.strip('"')` 补丁 | **10 项** |
+| **假 `-z` 修复**（argv 留 `-z`，但按 `
+` 解析） | **8 项** |
+| 去掉 old-field 消费（**四站点逐一**） | `test_rename_old_path_field_is_not_parsed_as_entry` |
+| protected_paths 丢弃 rename 旧路径 | `test_rename_records_both_old_and_new` |
+
+### 「假 `-z` 修复」确实骗过了 argv 守卫
+
+最危险的变异是：argv 里**保留** `-z`（因此 `test_every_porcelain_call_uses_z`
+通过），但把 NUL 分隔换回换行 —— 表面修复、实际未修。
+
+**8 项行为测试抓住了它。** 这正是「argv 形状检查」与「行为检查」必须并存
+的原因：前者证明配置正确，后者证明行为正确。
+
+## 两次被守卫掩盖的缺陷（本轮最重要的方法论收获）
+
+### ① 作用域守卫掩盖了「漏消费 old field」
+
+`i += 1` 被删除后，**最初什么测试都没失败**。原因：常规 `src/` 子目录布局下，
+rename 旧路径被 `[3:]` 切片后的残片落在**仓库根**，被各门禁的作用域守卫
+（`base in p.parents` / `rel.startswith('..')`）挡掉。
+
+直到改用 **`src_dir == 仓库根`** 的扁平布局，残片才落在扫描范围内、
+**真实存在**并被误纳入：
+
+```text
+R  New.java    -> 正确：纳入 New.java，丢弃紧随的 QOld.java
+QOld.java      -> 漏消费：被当成状态行 [3:] -> 'd.java' -> 误纳入
+```
+
+> **守卫会掩盖缺陷。** 判断「漏消费字段」是否可观测，必须找一个守卫不生效的
+> 布局；否则会得出「反正有 `exists()` 兜着」的错误结论。
+
+### ② 我的诱饵文件名算错了，测试空转
+
+首版用 `Old.java` 作旧路径，诱饵命名为 `d.java`。但 `Old.java`[3:] 是
+**`.java`**（不是 `d.java`），而 `Path('.java').suffix` 为空 → 残片被排除 →
+缺陷隐形 → 测试通过而缺陷仍在。
+
+改为 `QOld.java` 后 `[3:]` 恰为 `d.java`，缺陷立刻显形（实测变异后得到
+`['New.java', 'd.java']`）。
+
+> **一个「通过」的测试可能是空转的。** 必须用变异证明它真的在守护什么 ——
+> 而**变异也必须先证明自己生效**（本轮另有两次探针因锚点未命中被误报成
+> 「测试无区分力」）。
+
+## 我自己写错的守卫（两处）
+
+1. `test_every_porcelain_call_uses_z` 首版在 `"--porcelain"` **字符串内**找
+   `-z` —— 但 `-z` 是**独立列表元素**，永远找不到。改为用 AST 检查
+   **所在的 argv 列表**。
+2. `test_no_strip_quote_remains` 首版对**整个文件文本**做断言 —— 把我自己
+   写的说明性注释（「为什么不用 `strip('"')`」）当成了残留代码。改为用
+   `tokenize` + AST 剔除注释与 docstring，并加 `test_code_only_filter_actually_filters`
+   守护该过滤器本身的有效性。
+
+> **守卫必须先证明自己能看见目标。** 否则它会在正确代码上报错，
+> 或在错误代码上沉默。
+
+## 真实 Runner 回归（特殊字符 worktree）
+
+```text
+develop -> exit 0  decision pass
+  format-check    executed  check/passed  {'FAIL': 0, 'WARN': 0}
+  comment-lint    executed  check/passed  {'DELETE': 0, ...}
+  format-jdt-c2   executed  check/warned  {'new_diff_files': 5, 'baseline_files': 0, 'changed': 6}
+```
+
+四门禁枚举均为 **6/6**（含全部特殊字符文件）。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1072 OK**（1053 → 1072，+19） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `path-audit` | BROKEN (0) |
+| **Registry / Runtime / D2 / A2 / Result Contract** | **未改动** |
+
+## 状态
+
+```text
+B2-03 实施           ✅ 五站点统一 -z，6/6 恢复
+Failure-Proof         ✅ 5 类变异全部捕获（含四站点逐一）
+N3 语义未受影响        ✅ 专项测试证明
+真实 Runner 回归       ✅ exit 0
+N2 cwd/repo          ⬜ V2
+D1 enum SSOT         ⬜ V2
+Full Verification    ⬜ accepted / deferred
+```
+
+**一处遗留判断（不擅自决定）**：五站点现在各自持有一段**形状相同**的 NUL 解析
+代码。按裁定「不抽共享模块」执行，但这段解析规则已成为跨五站点必须保持一致的
+**契约**。当前由 `TestNoLegacyPorcelainV1Remains`（AST 检查 argv 含 `-z`）
+与 `TestNulFieldOrderIsLoadBearing`（行为检查）双重守护。若后续新增第六个
+站点，应重新评估是否抽共享解析器 —— **届时的判据是「一致性风险是否已由测试
+充分覆盖」，而不是「代码是否重复」。**

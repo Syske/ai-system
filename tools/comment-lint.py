@@ -34,6 +34,7 @@ exit code 与上表一致、不参与语义判定。
 import argparse
 import difflib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -474,9 +475,13 @@ def git_changed_java_files(repo_root, target):
         # 声明（docstring「含未跟踪」/ git_added_lines「整文件视为新增」/
         # filter_added「added is None 则保留」）矛盾，故折叠是缺陷而非语义。
         # 与 format-check / format-jdt-gate 同属 changed-file 枚举缺陷族。
+        # -z（B2-03）：输出**原始字节**，无 C-style 引号/转义。不用 -z 时 git 会把
+        # 含空格/双引号/反斜杠/制表符的路径整体加引号并转义，`raw[3:]` 得到的
+        # 不是路径；`.strip('"')` 只能还原「含空格」一类，反斜杠/引号/制表符
+        # 仍带转义 → 那些 .java 被静默丢弃。不用 text=True：路径是字节。
         out = subprocess.run(
-            ["git", "-C", str(repo_root), "status", "--porcelain", "-uall"],
-            capture_output=True, text=True, timeout=60,
+            ["git", "-C", str(repo_root), "status", "--porcelain", "-uall", "-z"],
+            capture_output=True, timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
         return []
@@ -484,11 +489,20 @@ def git_changed_java_files(repo_root, target):
         return []
 
     files = []
-    for raw in out.stdout.splitlines():
-        entry = raw[3:].strip()
-        if " -> " in entry:                     # rename：取新路径
-            entry = entry.split(" -> ", 1)[1]
-        entry = entry.strip('"')
+    fields = out.stdout.split(b"\0")
+    i = 0
+    while i < len(fields):
+        fld = fields[i]
+        i += 1
+        if len(fld) < 4:
+            continue
+        xy = fld[:2].decode("ascii", "replace")
+        entry = os.fsdecode(fld[3:])             # 原始字节路径，无需剥引号
+        if "R" in xy or "C" in xy:
+            # -z 下 rename/copy 为两个字段：本字段是**新路径**（纳入），
+            # 紧随字段是**旧路径**（丢弃）。必须消费掉，否则旧路径会被当成
+            # 状态行切片成一个伪造条目。
+            i += 1
         path = (repo_root / entry).resolve()
         if path.suffix != ".java":
             continue

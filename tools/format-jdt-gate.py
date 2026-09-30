@@ -144,8 +144,12 @@ def _changed_java_files(src_dir):
     try:
         # -uall：--porcelain 默认把未跟踪目录折叠成 `?? dir/`，
         # 按 .java 过滤会整条丢弃，使全新目录中的 .java 逃过 --changed。
-        r = _sp.run(["git", "status", "--porcelain", "-uall"], cwd=src_dir,
-                    capture_output=True, text=True, timeout=30)
+        # -z（B2-03）：输出**原始字节**，无 C-style 引号/转义。不用 -z 时
+        # git 会把含空格/双引号/反斜杠/制表符的路径整体加引号并转义，
+        # `line[3:]` 得到的不是路径（endswith('.java') 为假）→ 静默丢弃。
+        # 刻意不 capture text：路径是字节，须自行 fsdecode。
+        r = _sp.run(["git", "status", "--porcelain", "-uall", "-z"], cwd=src_dir,
+                    capture_output=True, timeout=30)
     except Exception:
         return None
     if r.returncode != 0:
@@ -157,10 +161,20 @@ def _changed_java_files(src_dir):
         top = ""
     base = os.path.abspath(src_dir)
     rels = []
-    for line in r.stdout.splitlines():
-        p = line[3:].strip()
-        if " -> " in p:                        # rename：取新路径（Contract）
-            p = p.split(" -> ", 1)[1].strip()
+    fields = r.stdout.split(b"\0")
+    i = 0
+    while i < len(fields):
+        fld = fields[i]
+        i += 1
+        if len(fld) < 4:
+            continue
+        xy = fld[:2].decode("ascii", "replace")
+        p = os.fsdecode(fld[3:])                 # 原始字节路径
+        if "R" in xy or "C" in xy:
+            # -z 下 rename/copy 为两个字段：本字段是**新路径**（N3：纳入），
+            # 紧随字段是**旧路径**（丢弃）。必须消费掉，否则旧路径会被当成
+            # 状态行切片成一个伪造条目。
+            i += 1
         if not p.endswith(".java"):
             continue
         ap = os.path.abspath(os.path.join(top, p)) if top else os.path.abspath(p)

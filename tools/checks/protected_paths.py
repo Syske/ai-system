@@ -11,6 +11,7 @@
 事故依据：reports/INCIDENT-2026-09-24-ignored-state-wipe.md
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -45,29 +46,42 @@ def load_spec(root):
 
 
 def _git_deleted_paths(root):
-    """git status --porcelain 中处于删除/重命名状态的仓库相对路径集合；非 git → None。"""
+    """git status --porcelain 中处于删除/重命名状态的仓库相对路径集合；非 git → None。
+
+    -z（B2-03）：输出**原始字节**，无 C-style 引号/转义。原先的
+    `entry.strip('"')` 只能还原「含空格」一类，反斜杠/引号/制表符仍带转义，
+    会产出不存在的路径 → 保护路径判定漏判。不用 text=True：路径是字节。
+    """
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), "status", "--porcelain"],
-            capture_output=True, text=True, timeout=60,
+            ["git", "-C", str(root), "status", "--porcelain", "-z"],
+            capture_output=True, timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
         return None
     deleted = set()
-    for line in out.stdout.splitlines():
-        if len(line) < 4:
+    fields = out.stdout.split(b"\0")
+    i = 0
+    while i < len(fields):
+        fld = fields[i]
+        i += 1
+        if len(fld) < 4:
             continue
-        code, entry = line[:2], line[3:].strip()
+        code = fld[:2].decode("ascii", "replace")
+        entry = os.fsdecode(fld[3:])          # 原始字节路径
         if "D" not in code and "R" not in code:
             continue
-        if " -> " in entry:                      # 重命名：记录旧路径与新路径
-            old, new = (part.strip() for part in entry.split(" -> ", 1))
-            deleted.add(old)
-            deleted.add(new)
+        if "R" in code or "C" in code:
+            # -z 下 rename/copy 为两个字段：本字段是**新路径**，紧随的是**旧路径**。
+            # 与门禁不同 —— 保护路径判定**新旧都要**（旧路径被腾空也算改动）。
+            deleted.add(entry)
+            if i < len(fields):
+                deleted.add(os.fsdecode(fields[i]))
+                i += 1
         else:
-            deleted.add(entry.strip('"'))
+            deleted.add(entry)
     return deleted
 
 

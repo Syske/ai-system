@@ -29,6 +29,7 @@ exit code: 0=PASS  1=WARN  2=FAIL
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -505,18 +506,32 @@ def _changed_java_files(src_dir):
         # -uall：--porcelain 默认把**未跟踪目录**折叠成单条目录条目
         # （`?? newmod/`），随后按 .java 后缀过滤会把它整条丢弃 ——
         # 导致全新目录中的 .java 完全逃过 --changed 门禁。展开为逐文件条目。
+        #
+        # -z（B2-03）：`-z` 输出**原始字节**，无 C-style 引号/转义。
+        # 非 `-z` 时 git 会把含空格 / 双引号 / 反斜杠 / 制表符的路径整体加引号
+        # 并转义（`"src/含\\反斜杠.java"`），`line[3:]` 得到的不是路径 ——
+        # 那些 .java 会被**静默丢弃**，完全逃过门禁。`.strip('"')` 只能还原
+        # 「含空格」一类，反斜杠/引号/制表符仍带转义。故不用打补丁，直接用 -z。
         out = subprocess.check_output(
-            ["git", "-C", top, "status", "--porcelain", "-uall"], text=True
+            ["git", "-C", top, "status", "--porcelain", "-uall", "-z"]
         )
         base = Path(src_dir).resolve()
         top = Path(top).resolve()
         res = []
-        for ln in out.splitlines():
-            if not ln.strip():
+        fields = out.split(b"\0")
+        i = 0
+        while i < len(fields):
+            fld = fields[i]
+            i += 1
+            if len(fld) < 4:
                 continue
-            entry = ln[3:].strip().strip('"')
-            if " -> " in entry:                  # rename：取新路径（Contract）
-                entry = entry.split(" -> ", 1)[1].strip().strip('"')
+            xy = fld[:2].decode("ascii", "replace")
+            entry = os.fsdecode(fld[3:])         # 原始字节，fsdecode 兼容任意字节
+            if "R" in xy or "C" in xy:
+                # -z 下 rename/copy 为**两个字段**：本字段是**新路径**，
+                # 紧随其后的字段是**旧路径**。旧路径必须被消费掉，否则会被
+                # 当成状态行切片（[3:]）当成另一个条目。
+                i += 1
             p = (top / entry).resolve()
             # p.exists() 同时排除 deleted —— 文件已不存在，不进入检查对象
             if p.suffix == ".java" and p.exists() and base in p.parents:
