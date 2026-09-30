@@ -10,7 +10,7 @@ r"""注释质量检查（P69 MVP）。
   S2 候选提取（已落地）：注释候选 = file/行列/偏移/文本/kind/缩进/前后代码/所属方法/所属类
   S3 diff 限定（已落地）：只处理 `git diff` 新增行内的注释
   S4 规则引擎（已落地）：六级分类 + 白名单优先命中，输出 KEEP/DELETE/REVIEW
-  S5 CLI 与安全（本阶段已落地）：check / fix（默认 dry-run，--apply 才写回）/ --report-only
+  S5 CLI 与安全（本阶段已落地）：check / fix（默认 dry-run，--apply 才写回）
   S6 门禁注册
 
 解析通道（探测式导入，两条通道的输出必须一致）：
@@ -21,7 +21,7 @@ r"""注释质量检查（P69 MVP）。
 
 用法：
     python3 tools/comment-lint.py [check] <path> [--diff|--changed] [--parser auto|tree-sitter|stdlib]
-                                   [--dump-candidates] [--json] [--report-only]
+                                   [--dump-candidates] [--json]
     python3 tools/comment-lint.py fix <path> [--diff|--changed] [--dry-run|--apply] [--json]
 exit code: 0=PASS（无 DELETE、无 REVIEW）  1=WARN（有需裁定的 REVIEW）  2=FAIL（存在确定可删的 DELETE）
            3=用法/IO/环境错误
@@ -1025,13 +1025,6 @@ def main(argv=None):
     parser.add_argument("--dump-candidates", action="store_true", help="逐条打印候选")
     parser.add_argument("--json", action="store_true", help="以 JSON 输出")
     parser.add_argument(
-        "--report-only",
-        action="store_true",
-        help="保留兼容标志（V1 起不再封顶退出码、不改变 outcome）。"
-             "是否阻断由 Execution Policy 的 execution_policy.on_failed 决定，"
-             "不属于 Gate Result 语义。",
-    )
-    parser.add_argument(
         "--apply",
         action="store_true",
         help="fix 子命令：真正写回文件（默认只做 dry-run 预演）",
@@ -1083,9 +1076,8 @@ def main(argv=None):
     failures = by_action.get(ACTION_DELETE, 0)
     reviews = by_action.get(ACTION_REVIEW, 0)
     # outcome 与 exit 均由 facts 确定性推导，二者恒一致。
-    # --report-only 不再封顶 exit：否则会出现 facts.DELETE>0 却 outcome=warned
-    # 的自相矛盾（把 Execution Policy 偷藏进 Gate）。是否阻断由
-    # execution_policy.on_failed 决定。
+    # outcome 与 exit 均由 facts 确定性推导，二者恒一致。是否阻断由
+    # execution_policy.on_failed 决定 —— 不属 Gate Result 语义。
     outcome = "failed" if failures else ("warned" if reviews else "passed")
     exit_code = 2 if failures else (1 if reviews else 0)
 

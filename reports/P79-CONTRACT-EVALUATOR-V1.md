@@ -1517,3 +1517,109 @@ Registry 仍未修改。
 ⑩ 「未参与」记录形态          ⬜
 ⑪ Runner 设计                ⬜
 ```
+
+---
+
+# 附六：删除 `--report-only` + Registry Alignment（Implemented，2026-09-30）
+
+冻结序列第 ⑧ 步完成。**Registry 已对齐，Runner 仍未开始。**
+
+## 1. 删除 `--report-only`
+
+**裁定**：删除该 flag（含代码 / help / 测试 / README 登记）。它已成 **no-op** —— `outcome` 严格由 `facts` 推导，是否阻断由 `execution_policy.on_failed` 决定，Gate 层无任何职责残留。
+
+**理由**：V1 目标是「最小、稳定、可验证」，而非最大兼容。保留一个不改变行为的参数，会让后续维护者追问「它到底影响什么」，这正是要避免的隐含语义。
+
+**取代的旧裁定**：`P69-AI-COMMENT-SLOP-GATE.md` §"是否去掉 `--report-only` 翻 FAIL"（用户裁定 2026-09-23：**维持现状，先观察一段时间**）—— **本次裁定取代之**。
+
+> **观察入口未丢失**：P69 记录观察入口为「`comment-lint --diff --report-only` 的 DELETE/REVIEW 计数」。该计数现由 Result Contract 的 `facts.DELETE` / `facts.REVIEW` 提供 —— **入口迁移且更精确**（stdout 单行 JSON，不受 exit 封顶影响）。
+
+**测试变更**：`test_report_only_no_longer_caps_exit` → 拆为两例：
+
+| 新测试 | 作用 |
+|---|---|
+| `test_report_only_flag_is_removed` | 删除后不得再被接受（`SystemExit`） |
+| `test_outcome_is_never_downgraded_from_facts` | 防回归：任何「只报不拦」式 outcome 降级都不允许 |
+
+## 2. Registry Alignment
+
+| Gate | `enabled` | `supports_json` | `cmd` 含 `--json` |
+|---|---|---|---|
+| `format-check-a` | `true` | `true` | ✅ |
+| `comment-lint` | `true` | `true` | ✅ |
+| `format-jdt-c2` | `true` | `true` | ✅ |
+| `checkstyle-gate` | **`false`** | 不参与 V1 | ❌（无契约） |
+
+同时在 Registry 顶部写入两条硬约束注释：`supports_json <=> cmd 含 --json`、`enabled 必须具备 Result Contract`。
+
+**`checkstyle-gate` 保留全部元数据**（`cmd` / `env` / `optional`），仅置 `enabled: false` 并注明重新启用路径 —— 移出执行集合 ≠ 删除定义。
+
+## 3. Registry Alignment 校验（新增 9 例，`cli/tests/test_gate_registry_alignment.py`）
+
+把「Registry 只声明能力，不由 Runner 推断」这条边界**钉成可执行断言**：
+
+| # | 断言 | 守护的边界 |
+|---|---|---|
+| 1 | `supports_json` ⟺ `cmd` 含 `--json`（双向） | Runner 不得自行追加 `--json` |
+| 2 | `enabled: true` 必须声明 `supports_json` | 规则 7：enabled 却无契约 = Contract Error |
+| 3 | V1 排除的 gate 必须 `enabled: false` 且不声明 `supports_json` | §11.1 |
+| 4 | V1 排除的 gate **必须保留 `cmd` / `env`** | 防止「移出」被误做成「删除」 |
+| 5 | **声明 `supports_json` 的 gate，其 CLI 必须真的接受 `--json`**（实跑 `--help`） | 契约一致性是**可执行事实**，不是声明 |
+| 6 | 出现「未登记工具的 enabled gate」时失败 | 强制补齐，避免漏检 |
+| 7 | `comment-lint --json` 端到端产出冻结 Schema 键集 | 端到端最小校验 |
+
+> **第 5 项是关键**：它把「能力声明」与「实际可执行」绑定。若某个 gate 声明了 `supports_json: true` 但 CLI 不接受 `--json`，CI 立即失败 —— 而非等到 Runner 运行时。
+
+### Failure-Proof：3/3 变异全部被捕获
+
+| # | 故意破坏 | 结果 |
+|---|---|---|
+| 1 | 删 `supports_json`（`cmd` 仍有 `--json`） | FAILED (3) |
+| 2 | 声明 `supports_json` 但 `cmd` 无 `--json` | FAILED (2) |
+| 3 | `checkstyle-gate` 被重新 `enabled: true` | FAILED (3) |
+
+## 4. 未处理项（受保护路径，需单独确认）
+
+`templates/runtime/runtime-develop.md`（**受保护路径**）的散文仍提及 `--report-only`：
+
+| 行 | 内容 |
+|---|---|
+| `:202-203` | 「P69 MVP runs it **report-only**, i.e. it never blocks the task」+ 命令行含 `--report-only` |
+| `:209` | 「`--report-only` caps FAIL at 1」 |
+
+该文件**不在本次授权范围内**，故**未修改**。删除 flag 后这三行已与实现不符，需单独确认后修正。
+
+> 另：`reports/P69-*.md` 作为**历史提案记录**保持原样不改写 —— 改写历史是错的；取代关系记录于本节。
+
+## 5. 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **840 OK**（830 → 840，+9 ＋ 1 拆分） |
+| `comment-lint` 套件 | 58 OK |
+| `check.py` | PASS（2 既有 WARN） |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+## 6. 现状
+
+```
+Result Contract
+├─ format-check       ✅   FP 7/7
+├─ format-jdt-c2      ✅   FP 8/8
+└─ comment-lint       ✅   FP 7/7
+   checkstyle-gate    ⏸ V1 excluded / dormant（enabled: false，元数据保留）
+
+Registry Alignment   ✅ 3 个 V1 Gate（supports_json + --json 双成立）
+
+Runner               ❌ NOT STARTED
+```
+
+**推进顺序更新**：
+
+```text
+①–⑧ Result Contract + Registry   ✅
+⑨ Template Interpreter（{src} / [--skip] / [--check-commit]）  ⬜ 下一步
+⑩ 「未参与」记录形态                                        ⬜
+⑪ Runner 设计                                              ⬜
+```

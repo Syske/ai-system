@@ -724,20 +724,26 @@ class TestFixSafety(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("确定可删 1 条", out)
 
-    def test_report_only_no_longer_caps_exit(self):
-        # 裁定（附四 §11.3 ③）：--report-only 不再封顶退出码、不改变 outcome。
-        # 否则会出现 facts.DELETE>0 却 outcome=warned 的自相矛盾
-        # —— 那等于把 Execution Policy 偷藏进 Gate。
-        # 是否阻断由 execution_policy.on_failed 决定，不属 Gate Result 语义。
+    def test_report_only_flag_is_removed(self):
+        # 裁定：--report-only 已删除（它已成 no-op：outcome 严格由 facts 推导，
+        # 是否阻断由 execution_policy.on_failed 决定，不属 Gate Result 语义）。
+        # 删除后不得再被接受 —— 保留会让维护者困惑「它到底影响什么」。
         code, _ = self._check_code()
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 2, "前提：样本确产生 DELETE")
+        with self.assertRaises(SystemExit) as ctx:
+            cl.main([str(self.root), "--json", "--parser", "stdlib", "--report-only"])
+        self.assertNotEqual(ctx.exception.code, 0)
+
+    def test_outcome_is_never_downgraded_from_facts(self):
+        # 防回归：任何「只报不拦」式的 outcome 降级都不允许存在。
+        # facts.DELETE>0 必须恒为 failed。
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(io.StringIO()):
-            code = cl.main([str(self.root), "--json", "--parser", "stdlib", "--report-only"])
+            cl.main([str(self.root), "--json", "--parser", "stdlib"])
         payload = json.loads(out.getvalue())
-        self.assertEqual(code, 2, "--report-only 不得再把 2 封顶为 1")
-        self.assertEqual(payload["facts"]["DELETE"], 1)
-        self.assertEqual(payload["outcome"], "failed", "outcome 必须与 facts 一致")
+        self.assertGreaterEqual(payload["facts"]["DELETE"], 1)
+        self.assertEqual(payload["outcome"], "failed")
+        self.assertNotEqual(payload["outcome"], "warned")
 
     def test_usage_error_exits_3(self):
         with self.assertRaises(SystemExit) as ctx:

@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Gate Registry Alignment 校验（Gate Execution Contract V1，附四）。
+
+Registry 只声明能力，不承担 Runner 的推断。本文件把这条边界钉成可执行断言：
+
+  1. supports_json: true  <=>  cmd 实际包含 --json
+     两者必须同时成立。Runner 不得自行追加 --json ——
+     那等于替 Gate 决定它是否支持契约，并使 Failure-Proof 无法定义。
+
+  2. enabled: true 的 Gate 必须具备 Result Contract。
+     无契约却 enabled => 规则 7 判 Contract Error，Runner 拒绝执行。
+
+  3. 契约一致性是**可执行事实**，不是声明：每个 supports_json 的 gate
+     必须真的在其 CLI 中接受 --json。
+
+Purpose: 防止 Registry 与各 Gate 的实际能力再次漂移。
+背景：附一勘误记录了 comment-lint 曾因 Schema 冻结后未回检而被误判 READY；
+本文件让这类漂移在 CI 阶段即暴露，而非等到 Runner 设计时。
+"""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+REGISTRY = REPO / "config" / "main-chain-capabilities.yaml"
+
+# V1 排除的 gate：无 Result Contract，必须 enabled: false（附四 §11.1）
+V1_EXCLUDED = {"checkstyle-gate"}
+
+# supports_json 的 gate 对应的工具脚本（用于校验 --json 是真实可执行事实）
+GATE_TOOL = {
+    "format-check-a": "tools/format-check.py",
+    "comment-lint": "tools/comment-lint.py",
+    "format-jdt-c2": "tools/format-jdt-gate.py",
+}
+
+
+def _gates():
+    data = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+    return {g["name"]: g for g in data["gates"]["develop"]}
+
+
+class TestGateRegistryAlignment(unittest.TestCase):
+
+    def setUp(self):
+        self.gates = _gates()
+
+    # ---- 硬约束 1：supports_json <=> cmd 含 --json ----
+
+    def test_supports_json_iff_cmd_contains_json(self):
+        for name, g in self.gates.items():
+            declared = bool(g.get("supports_json", False))
+            in_cmd = "--json" in g["cmd"]
+            self.assertEqual(
+                declared, in_cmd,
+                f"{name}: supports_json={declared} 但 cmd 含 --json={in_cmd} —— "
+                f"两者必须同时成立（Registry 只声明能力，不由 Runner 补全）")
+
+    def test_no_gate_declares_supports_json_without_json_flag(self):
+        for name, g in self.gates.items():
+            if g.get("supports_json"):
+                self.assertIn("--json", g["cmd"], f"{name} 声明 supports_json 但 cmd 无 --json")
+
+    def test_cmd_with_json_flag_must_declare_supports_json(self):
+        for name, g in self.gates.items():
+            if "--json" in g["cmd"]:
+                self.assertTrue(g.get("supports_json"),
+                                f"{name} 的 cmd 含 --json 但未声明 supports_json")
+
+    # ---- 硬约束 2：enabled 必须有 Result Contract ----
+
+    def test_enabled_gate_must_declare_supports_json(self):
+        for name, g in self.gates.items():
+            if g.get("enabled"):
+                self.assertTrue(
+                    g.get("supports_json"),
+                    f"{name}: enabled=true 但无 Result Contract 声明 —— "
+                    f"按规则 7 属 Contract Error，Runner 将拒绝执行")
+
+    def test_v1_excluded_gates_are_disabled(self):
+        for name in V1_EXCLUDED:
+            self.assertIn(name, self.gates, f"{name} 应保留在 Registry 中（不删除定义/实现）")
+            self.assertFalse(self.gates[name]["enabled"],
+                             f"{name} 属 V1 excluded，必须 enabled: false")
+            self.assertFalse(self.gates[name].get("supports_json", False),
+                             f"{name} 无 Result Contract，不得声明 supports_json")
+
+    def test_v1_excluded_gate_keeps_its_metadata(self):
+        # 移出执行集合 ≠ 删除定义：cmd / env / optional 必须保留，便于将来重新启用
+        for name in V1_EXCLUDED:
+            g = self.gates[name]
+            self.assertTrue(g["cmd"].strip(), f"{name} 的 cmd 不应被清空")
+            self.assertIn("env", g)
+
+    # ---- 硬约束 3：契约一致性是可执行事实 ----
+
+    def test_declared_gates_really_accept_json_flag(self):
+        for name, tool in GATE_TOOL.items():
+            g = self.gates.get(name)
+            self.assertIsNotNone(g, f"{name} 应在 Registry 中")
+            if not g.get("supports_json"):
+                continue
+            with tempfile.TemporaryDirectory() as td:
+                proc = subprocess.run(
+                    [sys.executable, str(REPO / tool), "--help"],
+                    capture_output=True, text=True, timeout=60)
+            self.assertEqual(proc.returncode, 0, f"{tool} --help 失败")
+            self.assertIn("--json", proc.stdout,
+                          f"{name} 声明 supports_json: true，但 {tool} 的 CLI 不接受 --json")
+
+    def test_all_enabled_gates_have_a_result_contract(self):
+        # enabled 集合必须全部落在 GATE_TOOL 覆盖范围内 ——
+        # 出现「未登记工具的 enabled gate」时本测试失败，强制补齐
+        for name, g in self.gates.items():
+            if g.get("enabled"):
+                self.assertIn(name, GATE_TOOL,
+                              f"{name} 为 enabled 但未登记对应工具，无法校验其 Result Contract")
+
+    # ---- 已落地 gate 的 Result 出口确实可用（端到端最小校验）----
+
+    def test_comment_lint_json_produces_frozen_schema(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "src"
+            src.mkdir()
+            (src / "A.java").write_text(
+                "class A {\n    // 获取用户\n    User u = s.get(id);\n}\n",
+                encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(REPO / "tools" / "comment-lint.py"),
+                 str(src), "--json", "--parser", "stdlib"],
+                capture_output=True, text=True, timeout=120)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(set(payload),
+                         {"gate", "stage", "outcome", "facts", "diagnostics"})
+        self.assertEqual(payload["gate"], "comment-lint")
+
+
+if __name__ == "__main__":
+    unittest.main()

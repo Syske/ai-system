@@ -46,25 +46,38 @@ capabilities:
 
 # 开发门禁（流程内执行，非推荐式）：会话按此配置运行；启停只改 enabled，不加不改模板。
 # env = 环境闭包标记（python3/jdt/checkstyle）；optional=true 且环境不就绪 → 显式 skip。
+# Gate Registry —— Gate Execution Contract V1（附四）能力声明
+#
+# 两条硬约束（违反即 Contract Error，Runner 拒绝执行）：
+#   1. supports_json: true  <=>  cmd 实际包含 --json
+#      两者必须同时成立。Registry 只声明能力，不承担 Runner 的推断 ——
+#      Runner 不得自行追加 --json（那等于替 Gate 决定它是否支持契约）。
+#   2. enabled: true 的 Gate 必须具备 Result Contract。
+#      无契约却 enabled => Contract Error（规则 7），禁止静默跳过。
 gates:
   develop:
     - name: format-check-a            # A 层规范泄漏快检（提交前）
-      cmd: "python3 ai-system/tools/format-check.py {src} --changed [--check-commit]"
+      cmd: "python3 ai-system/tools/format-check.py {src} --changed --json [--check-commit]"
       enabled: true
       optional: false
+      supports_json: true
       env: python3
-    - name: comment-lint               # 注释质量（P69 MVP：diff 级，只报不拦；实测后再去掉 --report-only）
-      cmd: "python3 ai-system/tools/comment-lint.py {src} --diff --report-only"
+    - name: comment-lint               # 注释质量（P69：diff 级；是否阻断由 execution_policy.on_failed 决定）
+      cmd: "python3 ai-system/tools/comment-lint.py {src} --diff --json"
       enabled: true
       optional: false
+      supports_json: true
       env: python3
     - name: format-jdt-c2              # C2 精确格式（eclipse JDT 干跑）
-      cmd: "python3 ai-system/tools/format-jdt-gate.py {src} --batch [--skip]"
+      cmd: "python3 ai-system/tools/format-jdt-gate.py {src} --batch --json [--skip]"
       enabled: true
       optional: true
+      supports_json: true
       env: jdt
     - name: checkstyle-gate            # 规范闸门（存量抑制 + 新 error 阻断；仓内资产存在时生效）
+      # V1 excluded / dormant：无 Result Contract。重新启用路径 =
+      # 补 Result Contract -> supports_json: true -> Failure-Proof -> enabled: true
       cmd: "{checkstyle_java} -jar {checkstyle_jar} -c {repo}/checkstyle.xml {src}"
-      enabled: true
+      enabled: false
       optional: true
       env: checkstyle
