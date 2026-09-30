@@ -32,6 +32,7 @@ import importlib.util
 import json
 import os
 import stat
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -257,11 +258,37 @@ class TestGateLayerFaults(unittest.TestCase):
         self.assertGreaterEqual(e["result"]["facts"]["FAIL"], 1)
         self.assertEqual(code, 1)
 
+    @staticmethod
+    def _git_repo(root):
+        """在 root 建一个可用的 git 仓库（B1 后 --check-commit 无条件携带）。"""
+        for cmd in (["git", "init", "-q", str(root)],
+                    ["git", "-C", str(root), "config", "user.email", "t@example.com"],
+                    ["git", "-C", str(root), "config", "user.name", "t"],
+                    ["git", "-C", str(root), "config", "commit.gpgsign", "false"]):
+            subprocess.run(cmd, check=True, capture_output=True)
+        return root
+
     def test_b3_format_check_clean_is_passed(self):
+        # 审计 B1 修复后 --check-commit 无条件携带：在非 git 目录下它会产生
+        # WARN finding（无法检查最近提交）。故本例在真实 develop 语境（git 仓库）中运行。
         with tempfile.TemporaryDirectory() as td:
-            src = Path(td) / "src"
+            root = self._git_repo(Path(td))
+            # 先有一次提交，使 --check-commit 有「最近提交」可查
+            (root / "README.md").write_text("x\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-qm", "init"],
+                           check=True, capture_output=True)
+            # A.java 已跟踪且已修改 —— develop 的真实语境是在途改动。
+            # 不用未跟踪文件：`git status --porcelain` 会把未跟踪**目录**折叠成
+            # `?? src/`，format-check 的解析器据此取不到 .java（既有缺陷，
+            # 已单列为新审计项 N1，与本用例意图无关）。
+            src = root / "src"
             src.mkdir()
             (src / "A.java").write_text("class A {\n}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-qm", "add A"],
+                           check=True, capture_output=True)
+            (src / "A.java").write_text("class A {\n    int x;\n}\n", encoding="utf-8")
             code, res = self._real("format-check", src)
         e = next(g for g in res["gates"] if g["gate"] == "format-check")
         self.assertEqual(e["result"]["outcome"], "passed")

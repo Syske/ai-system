@@ -148,10 +148,27 @@ class TestResponsibilityBoundary(unittest.TestCase):
         self.assertEqual(argv, ["python3", "g.py", "/no/such/dir-xyz", "--json"])
 
     def test_does_not_inspect_path_existence(self):
-        # 值可以是任何字符串，包括非路径
-        for val in ("", " ", "not-a-path", "~/x", "/dev/null"):
-            argv = gt.evaluate("g.py {src}", {"src": val or "x"})
-            self.assertEqual(argv[1], val or "x")
+        # 值可以是任何字符串，包括非路径 —— 解释器不校验其合法性（T8）。
+        # 审计 C1：原实现用 {"src": val or "x"}，断言侧做了同样替换，
+        # 该用例恒真、从未真正测过空值。
+        # 纪律：**测试输入不得经过与被测逻辑相同的归一化 / 兜底逻辑。**
+        for val in (" ", "not-a-path", "~/x", "/dev/null", "0", "-", "--json"):
+            with self.subTest(val=val):
+                argv = gt.evaluate("g.py {src}", {"src": val})
+                self.assertEqual(argv, ["g.py", val])
+
+    def test_empty_string_counts_as_missing_not_as_legal_empty_value(self):
+        # 审计 C1 暴露的真实行为：空串被判为「未提供值」-> MissingInputError(E3)，
+        # 而非替换为占位、也非当作合法空值原样传入。
+        # 依据 T3（必填占位符缺失即失败）；空串对必填参数而言语义等同未提供。
+        for empty in ("", None):
+            with self.subTest(empty=empty):
+                with self.assertRaises(gt.MissingInputError):
+                    gt.evaluate("g.py {src}", {"src": empty})
+
+    def test_absent_key_counts_as_missing(self):
+        with self.assertRaises(gt.MissingInputError):
+            gt.evaluate("g.py {src}", {})
 
     def test_does_not_read_result_or_know_about_json(self):
         # 模板里没有 --json 也照样求值 —— 解释器不判断 supports_json

@@ -245,3 +245,65 @@ def _aggregate(entries, gate_set, on_failed):
 def render(result):
     """把 Runner Result 渲染为**单行 JSON**。不提供 `--json` 开关（附八 4.3）。"""
     return json.dumps(result, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------------- #
+# 进程入口（审计 C2）
+#
+# V1 已选定「Runner 是可执行 runtime tool」而非纯 library：Registry 的 cmd、
+# cwd 约定、spawn、exit 0/1/2 全部只在进程层才成立。故补**极薄** CLI。
+#
+# 刻意不做复杂 argparse —— 请求参数（gate_set / inputs / options /
+# not_participating）以单个 JSON 传入，避免 CLI 参数模型变成第二套契约。
+# **刻意不提供 --json 开关**：Runner 自身输出即 Runner Result（附八 4.3）。
+# ---------------------------------------------------------------------- #
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip().splitlines()[0], file=sys.stderr)
+        print("用法: gate-runner.py <request.json>\n"
+              "  request.json: {gate_set?, inputs{}, options{}, not_participating{}}\n"
+              "  stdout: 单行 Runner Result JSON；exit 0/1/2", file=sys.stderr)
+        return 0 if argv else 2
+
+    # 不静默接受未识别参数 —— 与 Interpreter 的 T2 同理：
+    # `--json` 若被静默忽略，「传了它也没事」会被误读为「它受支持」。
+    if len(argv) > 1:
+        print(json.dumps({"runner": "gate-runner", "decision": "error", "gates": [],
+                          "diagnostics": {"error": "usage",
+                                          "detail": f"只接受一个请求文件参数，多余: {argv[1:]}"
+                                                    "（Runner 不提供 --json 开关，输出即 Result）"}},
+                         ensure_ascii=False))
+        return 2
+
+    request_file = Path(argv[0])
+    if not request_file.is_file():
+        # 请求文件本身缺失 = Runner 无法完成合法执行 -> exit 2
+        print(json.dumps({"runner": "gate-runner", "decision": "error", "gates": [],
+                          "diagnostics": {"error": "E3",
+                                          "detail": f"请求文件不存在: {request_file}"}},
+                         ensure_ascii=False))
+        return 2
+    try:
+        request = json.loads(request_file.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        print(json.dumps({"runner": "gate-runner", "decision": "error", "gates": [],
+                          "diagnostics": {"error": "E5",
+                                          "detail": f"请求文件不可解析: {exc}"}},
+                         ensure_ascii=False))
+        return 2
+
+    exit_code, result = run(
+        load_registry(),
+        request.get("gate_set", "develop"),
+        inputs=request.get("inputs"),
+        options=request.get("options"),
+        not_participating=request.get("not_participating"),
+    )
+    print(render(result))
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -29,6 +29,10 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 
+_gr_spec = importlib.util.spec_from_file_location("gate_runner", REPO / "tools" / "gate-runner.py")
+gr = importlib.util.module_from_spec(_gr_spec)
+_gr_spec.loader.exec_module(gr)
+
 _gt_spec = importlib.util.spec_from_file_location(
     "gate_template", REPO / "tools" / "gate-template.py")
 gt = importlib.util.module_from_spec(_gt_spec)
@@ -150,6 +154,32 @@ class TestGateRegistryAlignment(unittest.TestCase):
             self.assertTrue(argv, f"{name} 求值为空")
             self.assertNotIn("{", " ".join(argv), f"{name} 仍有未替换的占位符")
             self.assertNotIn("[", " ".join(argv), f"{name} 仍有未展开的可选片段")
+
+    # ---- D1 轻量交叉校验（不抽共享模块，只验证枚举落在 Runner 冻结集合内）----
+
+    def test_real_gate_results_stay_within_runner_enums(self):
+        """三个真 gate 的实际 (stage, outcome) 必须落在 Runner 的冻结枚举内。
+
+        审计 D1 记录「冻结枚举无单一来源」为 V2 Debt（不抽共享模块）。
+        本测试以**交叉校验**替代 SSOT：不改架构，只在 gate 产出越界时立即失败。
+        """
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as td:
+            src = Path(td) / "src"
+            src.mkdir()
+            (src / "A.java").write_text("class A {\n}\n", encoding="utf-8")
+            for tool, extra in (("format-check.py", []),
+                                ("comment-lint.py", ["--parser", "stdlib"]),
+                                ("format-jdt-gate.py", ["--skip"])):
+                proc = subprocess.run(
+                    [sys.executable, str(REPO / "tools" / tool), str(src), "--json", *extra],
+                    capture_output=True, text=True, timeout=300, cwd=str(REPO.parent))
+                if proc.returncode not in (0, 1, 2, 3) or not proc.stdout.strip():
+                    self.fail(f"{tool} 未产出 Result：rc={proc.returncode} {proc.stderr[:200]}")
+                payload = json.loads(proc.stdout.strip().splitlines()[-1])
+                self.assertIn(payload["stage"], gr.STAGES, f"{tool}: stage 越界")
+                self.assertIn(payload["outcome"], gr.OUTCOMES, f"{tool}: outcome 越界")
+                self.assertEqual(set(payload), gr.RESULT_KEYS, f"{tool}: 键集不符")
 
     # ---- execution_policy.on_failed（附八 裁定 1）----
 

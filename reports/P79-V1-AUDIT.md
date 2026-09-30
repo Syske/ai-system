@@ -4,7 +4,7 @@
 **范围**：P79 附一至附十一，10 个提交（`8607da7` … `c42a664`）
 **性质**：只读审计。**未修改任何代码。**
 
-| Status | **Proposed** |
+| Status | **Implemented** |
 **产出**：A / B / C / D 四类结论，逐项待裁定（修 / 记录 / 关闭）。
 
 ---
@@ -157,16 +157,97 @@ Runner 目前**只能被 `import` 调用**。
 
 ---
 
-## 逐项裁定表（待填）
+## 逐项裁定结果（2026-09-30 已裁定）
 
-| # | 类别 | 摘要 | 裁定 |
-|---|---|---|---|
-| A1 | Contract | `optional: true` 却不阻止 `format-jdt-c2` 阻断 | |
-| A2 | Contract | `not-applicable` 混淆「无对象」与「被跳过」，且均不阻断 | |
-| B1 | Drift | 模板称 `--check-commit` REQUIRED，Registry 为可选片段；模板未提 Runner | |
-| C1 | Test | 空串用例被 `or "x"` 短路，恒真 | |
-| C2 | Test | Runner 无 CLI 入口，exit/单行 JSON 仅库层成立 | |
-| D1–D5 | Debt | 枚举 SSOT · Runner 无消费者 · 文档不一致 · 历史记录 · 可选化理由 |
+| # | 类别 | 摘要 | 裁定 | 落实 |
+|---|---|---|---|---|
+| **A1** | Contract | `optional: true` 却不阻止阻断 | **CLOSED —— 不是契约矛盾** | 无需改动，见下 |
+| **A2** | Contract | `not-applicable` 混淆两源 | **RECORD / P1 Debt** | 记录，不改 Result Contract |
+| **B1** | Drift | `--check-commit` 语义冲突 | **FIXED** | Registry 定为无条件携带 |
+| **C1** | Test | 空串用例恒真 | **FIXED** | 补真实空串测试 + 纪律条款 |
+| **C2** | Test | Runner 无 CLI 入口 | **FIXED** | 补极薄 CLI + 8 例进程级契约 |
+| **D1** | Debt | 冻结枚举无 SSOT | **V2 Debt**（P2） | 补轻量交叉校验，不抽模块 |
+| **D2** | Debt | Runner 未接入 develop | **V1 integration debt**（P1） | 记录，不接入 |
+| **D3** | Debt | jdt gate 缺 exit 文档 | **FIXED**（P2） | 补 usage 段 |
+| **D4** | Debt | P69 提及 `--report-only` | **CLOSED** | 历史记录不改 |
+| **D5** | Debt | `[--check-commit]` 可选化无理由 | **并入 B1** | 随 B1 关闭 |
+
+### A1 关闭的依据（审计误判）
+
+冻结契约已规定 **`optional != continue`**、`optional` 是**参与资格**而非失败语义。
+故 `optional: true` + `on_failed: block` **在契约层完全成立**：
+
+```text
+optional = 可以不参与
+on_failed = 如果参与并失败，失败是否阻断
+```
+
+两条路径互不矛盾：`not-participating` → 无 Gate Result → 不产生 `failed`；
+`executed` → `env/failed` → `on_failed=block` → exit 1。
+
+> **不应为「optional Gate 不阻断」而修改 Runner。** 真正的问题是调用方是否应显式声明
+> `not_participating` —— 当前设计正好支持该能力。
+
+### B1 裁定：`--check-commit` 为无条件要求
+
+Registry 被指定为**执行事实源**。commit subject 校验是 develop 的真实要求
+（`commit-content.md §Task-branch rule`），故：
+
+```yaml
+cmd: "… format-check.py {src} --changed --json --check-commit"   # 删除 [..] 可选片段
+```
+
+`runtime-develop` 的无条件写法因此**与 Registry 一致**，无需改动。
+Interpreter 的 `--check-commit` 词汇**保留**（附七已冻结），仅本 cmd 不再以可选片段使用。
+
+### A2 记录为 P1 Debt（不改契约）
+
+`--skip` 属 **Gate 的产品语义**，不是 Runner 问题。明确记录：
+
+```text
+--skip 是显式调用方行为
+Gate 可将本次执行报告为 not-applicable
+Runner 不重新解释 diagnostics
+V1 不把 --skip 转换为 failed
+```
+
+> 若为防此问题而让 Runner 读取 `diagnostics.skipped`，反而会破坏刚建立的职责边界。
+
+### C1 附带的纪律条款
+
+> **测试输入不得经过与被测逻辑相同的归一化 / 兜底逻辑。**
+
+修复中暴露了一个**此前未被记录的真实行为**：空串被判为「未提供值」→ `MissingInputError`(E3)，
+而非替换为占位、也非当作合法空值传入。依据 T3（必填缺失即失败）—— 该行为正确，
+现已由测试显式钉死（并验证有区分力：移除空串判定 / 兜底为 `"x"` 均被捕获）。
+
+## 裁定后的分层状态
+
+```text
+V1 BLOCKERS（已全部修复）
+  C2 Runner 进程级契约     -> 已补 CLI + 8 例进程级测试
+  B1 --check-commit 冲突   -> Registry 定为无条件
+  C1 Failure-Proof 缺口    -> 已补真实空串测试
+
+V1 REVIEW / DECISION
+  A2 --skip -> not-applicable 语义风险（P1 Debt，Gate 产品语义）
+
+V1 DEBT
+  D2 Runner 尚未接入 develop（integration debt）
+  D1 冻结枚举无 SSOT（V2 Debt，已补交叉校验降低风险）
+
+V1 MINOR（已修复）
+  D3 jdt gate exit 文档缺失
+
+CLOSED
+  A1 optional + block（审计误判，非契约矛盾）
+  D4 历史 P69 --report-only
+  D5 -> 并入 B1
+```
+
+> **当前定义**：**Gate Runtime V1 Contract Stable** —— Execution Core 完成
+> （Registry → Interpreter → Runner → Gate 闭环 + 进程级契约 + 真实故障注入）。
+> **不包含** develop 接入（D2）。
 
 ---
 
@@ -174,7 +255,7 @@ Runner 目前**只能被 `import` 调用**。
 
 | 角色 | 结论 | 日期 |
 |---|---|---|
-| User (AI Maintainer operator) | **proposed** —— 审计结论待逐项裁定（修 / 记录 / 关闭）；裁定前不修改任何代码 | 2026-09-30 |
+| User (AI Maintainer operator) | **approved** —— A1 关闭（非契约矛盾）· A2 记录为 P1 Debt · B1/C1/C2/D3 修复 · D1 V2 Debt · D2 integration debt · D4 关闭 · D5 并入 B1 | 2026-09-30 |
 
 ---
 
@@ -187,3 +268,75 @@ Runner 目前**只能被 `import` 调用**。
 | exit 全链路语义偷换 | **未发现**。Gate exit（0/1/2/3）→ Result `outcome` → `execution_status` → `on_failed` → `decision` → Runner exit（0/1/2）逐节点语义一致，无层间推断 |
 | E1–E6 与三态边界 | **一致**。`execution-failed` 全程不带 `result`；`not-participating` 仅 `optional` gate 可声明；`unclassified` → E6 |
 | `--skip` 是否属 `check` 阶段 | 一致 —— 是 gate 主动声明「本次不判」，非 Runner 决定 |
+
+---
+
+## Implementation Record
+
+**Implemented（2026-09-30）** —— 裁定后第一批实施：B1 · C1 · C2 · D3，
+外加 D1 的轻量交叉校验。A1 / A2 / D2 / D4 按裁定记录或关闭。
+
+| 改动 | 文件 |
+|---|---|
+| B1：`--check-commit` 改为无条件 + 裁定依据注释 | `config/main-chain-capabilities.yaml` |
+| C1：真实空串测试 + 缺失/空值分离断言 + 纪律注释 | `cli/tests/test_gate_template.py` |
+| C2：极薄 CLI（单请求文件参数）+ 显式拒绝未识别参数 | `tools/gate-runner.py` |
+| C2：8 例进程级契约（exit 0/1/2 · 单行 JSON · `--json` 非受支持 · help 走 stderr） | `cli/tests/test_gate_runner_cli.py`（新增） |
+| D3：补 usage 段与 `exit code:` 文档行 | `tools/format-jdt-gate.py` |
+| D1：三个真 gate 产出 ⊆ Runner 冻结枚举的交叉校验 | `cli/tests/test_gate_registry_alignment.py` |
+
+**Runner CLI 设计取舍**：请求以**单个 JSON 文件**传入，不做复杂 argparse ——
+避免 CLI 参数模型演变成第二套契约；并**显式拒绝**多余参数（`--json` 传了会报错而非静默忽略），
+理由与 Interpreter 的 T2 同理。
+
+**实施中发现的行为（非缺陷，已钉死）**：空串被判为「未提供值」→ E3。
+C1 的修复过程暴露了这一点 —— 原测试之所以「通过」正是因为 `or "x"` 把它替换掉了。
+
+---
+
+## 追加审计项（裁定后实施过程中发现）
+
+### N1 —— `format-check --changed` 看不见未跟踪目录内的文件（既有缺陷）
+
+**发现途径**：B1 把 `--check-commit` 改为无条件后，b3 用例需在 git 仓库中重跑，
+从而暴露出与 B1 无关的既有缺陷。
+
+**根因**（实测）：
+
+```text
+$ git status --porcelain          # src/ 为未跟踪目录
+?? src/
+```
+
+`git status --porcelain` **默认把未跟踪目录折叠为单条目录条目**。`format-check.py:514-518`
+的解析取 `ln[3:]` 得到 `src/`，其 `suffix` 不是 `.java` → 被过滤掉：
+
+```python
+path = ln[3:].strip().strip('"')
+p = (top / path).resolve()
+if p.suffix == ".java" and p.exists() and base in p.parents:
+    res.append(p)
+```
+
+**后果**：全新文件（尚未 `git add`）在 `--changed` 口径下**完全不被检查** ——
+即 develop 阶段最需要检查的新增文件反而逃过门禁。
+
+**与 B1 的关系**：**无关**。B1 只是让 b3 得以在 git 仓中运行，从而暴露了它。
+
+**处置**：**未修** —— 属 Gate 实现缺陷，不在本批（B1/C1/C2/D3）范围。
+b3 已改用「已跟踪且已修改」的文件以避开该无关缺陷，保持其原有意图。
+
+**待裁定**：修（`git status --porcelain -uall`）或记录为 Gate 实现债。
+
+### N2 —— Runner 的 `cwd` 与 gate 自身的 git 语境
+
+审计过程中确认：Runner 固定 `cwd = 工作区根`（为解析 Registry 的
+`ai-system/tools/...` 路径），而 `format-check._changed_java_files` 用
+`git -C <src_dir>` **自行定位仓库**，因此**当前未产生实际冲突**。
+
+但两者是**不同需求**：脚本路径需相对工作区根，git 语境需相对目标仓。
+V1 恰好因 gate 使用 `-C` 而未冲突；若将来某个 gate 依赖 cwd 定位仓库，
+就会静默查到**错误的仓库**。
+
+**处置**：**记录为已知边界**，V1 不改。潜在修法是让 Interpreter 把脚本路径
+解析为绝对路径、cwd 交由调用方指定 —— 属 V2 契约变更。

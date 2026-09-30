@@ -20,6 +20,13 @@ r"""C2 eclipse JDT formatter 干跑门禁（机器环境感知版，2026-09-02�
 
 退出码：0=PASS（全部一致） 1=WARN（差异 ≤5 文件） 2=FAIL（差异 >5 文件）
         3=ENV 不可用（且未显式跳过）
+
+用法：
+    python3 tools/format-jdt-gate.py <src_dir> [--batch] [--json] [--skip]
+                                   [--changed] [--apply] [--files-list …]
+                                   [--ignore-file …] [--xml …] [--java …] [--jar …]
+exit code: 0=PASS  1=WARN  2=FAIL  3=ENV/用法错误
+--json 输出单行 Gate Result Contract（gate/stage/outcome/facts/diagnostics）。
 """
 import argparse
 import json

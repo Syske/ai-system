@@ -64,9 +64,13 @@ capabilities:
 gates:
   develop:
     - name: format-check              # A 层规范泄漏快检（提交前）
+      # --check-commit 无条件携带（非 [..] 可选片段）：commit subject 校验是 develop
+      # 的真实要求（commit-content.md §Task-branch rule），Registry 是执行事实源，
+      # 故不让它成为可被漏传的可选项。Interpreter 的 --check-commit 词汇保留
+      # （附七已冻结），仅本 cmd 不再以可选片段形式使用。
       # 注：原名 format-check-a 是 Result Contract 之前的「A 层」遗留命名，
       # 与工具自报的 gate=format-check 不一致 -> 按附四 R3 会判 E5，故对齐。
-      cmd: "python3 ai-system/tools/format-check.py {src} --changed --json [--check-commit]"
+      cmd: "python3 ai-system/tools/format-check.py {src} --changed --json --check-commit"
       enabled: true
       optional: false
       supports_json: true
