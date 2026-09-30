@@ -54,6 +54,13 @@ capabilities:
 #      Runner 不得自行追加 --json（那等于替 Gate 决定它是否支持契约）。
 #   2. enabled: true 的 Gate 必须具备 Result Contract。
 #      无契约却 enabled => Contract Error（规则 7），禁止静默跳过。
+#
+# execution_policy.on_failed: block | continue
+#   阻断策略是 Gate 的**执行契约**，不是 Gate Result —— 故声明在此，不在 gate 内。
+#   它只改变**聚合阻断结果**，绝不改变 gate 自己的 outcome=failed。
+#   否决「由调用方传入」：同一份 Registry 在不同调用者下产生不同执行语义，
+#   会让「谁决定阻断」在审计上变模糊。
+#   特别注意：optional != continue，warned != policy，report-only 更不能承担 policy。
 gates:
   develop:
     - name: format-check-a            # A 层规范泄漏快检（提交前）
@@ -61,18 +68,23 @@ gates:
       enabled: true
       optional: false
       supports_json: true
+      execution_policy: {on_failed: block}
       env: python3
     - name: comment-lint               # 注释质量（P69：diff 级；是否阻断由 execution_policy.on_failed 决定）
       cmd: "python3 ai-system/tools/comment-lint.py {src} --diff --json"
       enabled: true
       optional: false
       supports_json: true
+      # 待确认：P69 MVP 立场是「只报不拦」，--report-only 已删除。
+      # 此处 block 会反转该立场（当前无消费者，Runner 未实现）。
+      execution_policy: {on_failed: block}
       env: python3
     - name: format-jdt-c2              # C2 精确格式（eclipse JDT 干跑）
       cmd: "python3 ai-system/tools/format-jdt-gate.py {src} --batch --json [--skip]"
       enabled: true
       optional: true
       supports_json: true
+      execution_policy: {on_failed: block}
       env: jdt
     - name: checkstyle-gate            # 规范闸门（存量抑制 + 新 error 阻断；仓内资产存在时生效）
       # V1 excluded / dormant：无 Result Contract。重新启用路径 =
@@ -80,4 +92,5 @@ gates:
       cmd: "{checkstyle_java} -jar {checkstyle_jar} -c {repo}/checkstyle.xml {src}"
       enabled: false
       optional: true
+      execution_policy: {on_failed: block}
       env: checkstyle

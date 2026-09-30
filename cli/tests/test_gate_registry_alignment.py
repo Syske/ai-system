@@ -121,6 +121,40 @@ class TestGateRegistryAlignment(unittest.TestCase):
                 self.assertIn(name, GATE_TOOL,
                               f"{name} 为 enabled 但未登记对应工具，无法校验其 Result Contract")
 
+    # ---- execution_policy.on_failed（附八 裁定 1）----
+
+    ON_FAILED = {"block", "continue"}
+
+    def test_every_gate_declares_on_failed(self):
+        for name, g in self.gates.items():
+            self.assertIn("execution_policy", g, f"{name} 缺 execution_policy")
+            self.assertIn("on_failed", g["execution_policy"], f"{name} 缺 on_failed")
+
+    def test_on_failed_value_is_valid(self):
+        for name, g in self.gates.items():
+            v = g["execution_policy"]["on_failed"]
+            self.assertIn(v, self.ON_FAILED,
+                          f"{name}: on_failed={v!r} 非法（只允许 block | continue）")
+
+    def test_enabled_gates_must_declare_on_failed(self):
+        # enabled gate 若无阻断策略，Runner 将无「是否阻断」的依据
+        for name, g in self.gates.items():
+            if g.get("enabled"):
+                self.assertIn(
+                    g.get("execution_policy", {}).get("on_failed"), self.ON_FAILED,
+                    f"{name}: enabled 但未声明合法 on_failed")
+
+    def test_optional_is_not_a_policy_alias(self):
+        # 硬边界：optional 是参与资格，不是失败策略。
+        # 两者不得被绑成同一值（否则 optional=true 会成为绕过 failed 的后门）。
+        for name, g in self.gates.items():
+            if not g.get("optional"):
+                continue
+            self.assertNotEqual(
+                g.get("execution_policy", {}).get("on_failed"), "continue",
+                f"{name}: optional=true 同时 on_failed=continue —— "
+                f"这会让 optional 成为绕过 failed 阻断的后门（附四规则 10）")
+
     # ---- 已落地 gate 的 Result 出口确实可用（端到端最小校验）----
 
     def test_comment_lint_json_produces_frozen_schema(self):
