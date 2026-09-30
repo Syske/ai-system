@@ -28,6 +28,7 @@ env 决策（卸载 google-java-format / 停用 pi-lens Java formatter）后，
 exit code: 0=PASS  1=WARN  2=FAIL
 """
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -549,12 +550,28 @@ def main(argv=None):
     ap.add_argument("--changed", action="store_true",
                     help="仅查本 change（git status）改动的 .java，排除存量债噪音")
     ap.add_argument("--check-commit", action="store_true", help="额外检查最近提交 subject")
+    ap.add_argument("--json", action="store_true",
+                    help="Gate Result Contract：stdout 仅输出结构化结果"
+                         "（gate/stage/outcome/facts/diagnostics）；人类可读输出改道 stderr")
     args = ap.parse_args(argv)
+
+    # Gate Result Contract V1（frozen）：exit code 是进程通信机制，不是 Result Contract。
+    # 判定依据只在 facts（Runner 可依赖），逐条明细只在 diagnostics（仅审计，Runner 不得依赖）。
+    # 硬约束：stage 与 outcome 正交；本 gate 不产生 unclassified（4/4 路径可确定归类）。
+    # 不改检查规则、不改 exit 语义 —— 仅新增出口。
+    human = sys.stderr if args.json else sys.stdout
+
+    def finish(stage, outcome, facts, diagnostics, code):
+        if args.json:
+            print(json.dumps({"gate": "format-check", "stage": stage, "outcome": outcome,
+                              "facts": facts, "diagnostics": diagnostics},
+                             ensure_ascii=False))
+        return code
 
     root = Path(args.src_dir)
     if not root.is_dir():
         print(f"format-check: ERROR — 源目录不存在: {root}", file=sys.stderr)
-        return 2
+        return finish("input", "failed", {}, {"error": f"源目录不存在: {root}"}, 2)
 
     files = None
     if args.changed:
@@ -562,8 +579,8 @@ def main(argv=None):
         if files is None:
             print("format-check: WARN — 非 git 仓，回退全量扫描", file=sys.stderr)
         elif not files:
-            print("format-check: PASS（本 change 无改动 .java 文件）")
-            return 0
+            print("format-check: PASS（本 change 无改动 .java 文件）", file=human)
+            return finish("check", "not-applicable", {"changed": 0}, {}, 0)
 
     findings = []
     if files is not None:
@@ -596,17 +613,24 @@ def main(argv=None):
                              f"提交 subject 约定未校验"))
 
     if not findings:
-        print("format-check: PASS（无格式/规范泄漏）")
-        return 0
+        print("format-check: PASS（无格式/规范泄漏）", file=human)
+        return finish("check", "passed", {"FAIL": 0, "WARN": 0}, {}, 0)
 
-    has_fail = any(s == "FAIL" for s, _ in findings)
-    has_warn = any(s == "WARN" for s, _ in findings)
+    n_fail = sum(1 for s, _ in findings if s == "FAIL")
+    n_warn = sum(1 for s, _ in findings if s == "WARN")
+    has_fail = n_fail > 0
+    has_warn = n_warn > 0
     for sev, msg in findings:
-        print(f"[{sev}] {msg}")
+        print(f"[{sev}] {msg}", file=human)
     print(f"format-check: {'FAIL' if has_fail else 'WARN' if has_warn else 'PASS'} "
-          f"（FAIL={sum(1 for s,_ in findings if s=='FAIL')} "
-          f"WARN={sum(1 for s,_ in findings if s=='WARN')}）")
-    return 2 if has_fail else (1 if has_warn else 0)
+          f"（FAIL={n_fail} WARN={n_warn}）", file=human)
+    return finish(
+        "check",
+        "failed" if has_fail else "warned" if has_warn else "passed",
+        {"FAIL": n_fail, "WARN": n_warn},
+        {"findings": [{"severity": s, "message": m} for s, m in findings]},
+        2 if has_fail else (1 if has_warn else 0),
+    )
 
 
 if __name__ == "__main__":

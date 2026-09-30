@@ -692,3 +692,229 @@ workspaces/202610-cool-italent-sync-plus/verify/T-021/verification-report.md:7
 覆盖率其实很高，**但结论不变** —— 问题不在覆盖率，而在**产出者与格式**。高覆盖率不等于可机械解析。
 
 （这是本会话第二次因未验证即下结论而报错，第一次是 P79 之前误判 `last_findings` 为单值字段。）
+
+---
+
+# 附：Gate Result Contract V1（Frozen，2026-09-30）
+
+P79 之后的下一步。经多轮只读审查，**Schema 已冻结**；两个 Contract 的实现均未开始。
+
+## 1. 冻结的 Schema
+
+```yaml
+gate: <gate-id>
+
+stage:      input | check | env | unclassified
+outcome:    passed | warned | failed | not-applicable
+facts:      {}     # Runner 判定依据 —— 必须
+diagnostics: {}    # 审计/排障 —— Runner 不得依赖
+```
+
+### 硬约束
+
+| # | 约束 | 依据 |
+|---|---|---|
+| 1 | **Gate 自己产生机器事实** | Runner 不替 Gate 发明业务语义 |
+| 2 | **Runner 不解析 stdout/stderr 猜语义** | 否则重建 P80 |
+| 3 | **exit code 是进程通信机制，不是 Result Contract** | 三个 Gate 全部存在跨 gate 与 **单 gate 内** 的 exit 二义 |
+| 4 | **`stage` 与 `outcome` 正交** | `input+failed` / `check+warned` / `check+failed` / `env+failed` 是不同事实 |
+| 5 | **每条执行路径必须能确定性产生 Result，或落入 Execution Contract 的 `execution-error` / `not-executed`** | — |
+
+### `unclassified` 的定位
+
+**不是业务状态，是 Contract Gap 的显式机器状态。**
+
+Runner 遇到 `stage: unclassified` **必须产生 Contract Error，不得自行映射为 `env` / `check` 或任何值**。
+
+它与普通 gate failure **不得混同**：
+
+```text
+Gate failed            → machine decision = block
+stage=unclassified     → Contract Error → 不得正常完成 workflow
+```
+
+## 2. Gate 现状
+
+| Gate | Result Contract | 说明 |
+|---|---|---|
+| `comment-lint` | ✅ **READY** | 唯一 JSON 出口（`:1093`，judge 命令）；`summary.DELETE/REVIEW` 为判定事实；**Failure-Proof 已存在**（`test_comment_lint.py:209` 断言 `exit==2` 且 `DELETE>=1`） |
+| `format-check` | 🟡 **可实现** | 内部事实完备（`findings`，severity 仅 `FAIL`/`WARN` 两值域）；4/4 路径可归类；缺出口 |
+| `format-jdt-c2` | 🟡 **可实现** | 15 路径中 12 可归类；缺出口 |
+| `checkstyle-gate` | ⏸ **V1 排除** | 形态不同（`java -jar`）且环境依赖独立 |
+
+### 已核验的逐路径事实
+
+**`format-check`（4 个返回点，4/4 可归类）**
+
+| 路径 | exit | stage | outcome | facts |
+|---|---|---|---|---|
+| `:557` 源目录不存在 | 2 | `input` | `failed` | `{}` |
+| `:566` 无改动 `.java` | 0 | `check` | `not-applicable` | `changed:0` |
+| `:600` 无 findings | 0 | `check` | `passed` | `FAIL:0 WARN:0` |
+| `:609` 有 findings | 2/1/0 | `check` | `failed`/`warned`/`passed` | `FAIL:n WARN:m` |
+
+**`format-jdt-c2`（15 个返回点）**
+
+12 条可确定归类；`DIFF_WARN_MAX_FILES = 5`（`:42`）→ `differ==0` passed / `1..5` warned / `>5` failed。
+
+## 3. 已知死代码（显式留档）
+
+`format-jdt-gate.py:207-208`：
+
+```python
+if rc == 3:
+    return 3
+```
+
+**该分支永不可达。** 核验依据（一手）：
+
+- `JdtFormatCheck.java` 的 `System.exit` **仅 2 处**：`:35`（`args.length < 2` → **2**）与 `:135`（`apply ? 0 : (differFiles==0 ? 0 : 1)` → **0/1**）
+- **wrapper 从不退出 3**
+
+同文件 `:285` 的判断是正确的：`if r.returncode not in (0, 1) … return 3` —— 它正确处理了 wrapper 的**全部** exit。
+
+> **wrapper 的实际异常出口是 `rc=2`（用法错误）→ gate `stage=env` / `outcome=failed`。**
+>
+> **留档目的**：日后有人看到 `rc == 3` 时，不会重新把它当作一个待定义的 Contract 状态。
+
+**处置**：**不修**（修它需改 `format-jdt-gate.py`，超出「冻结 Contract」职责边界）。不可达分支不产生错误事实。
+
+## 4. 已裁定的归属
+
+| 路径 | 归属 | 理由 |
+|---|---|---|
+| checksum 不匹配（`:328`） | `env` / `failed` | 工具链产物/环境异常，非业务代码质量 |
+| 用户中止（`:426`） | **`unclassified`** / `failed` | 既非输入错误、非质量失败、非环境失败 —— 当前 Contract 无合理归属 |
+| wrapper `rc=2` | `env` / `failed` | 用法错误 → 工具启动失败 |
+| apply 模式（`:291`） | ⏸ 延后 | 写回完成 ≠ 检查通过；不混入 V1 judge Result Contract |
+
+## 5. 与 P79 Evaluator 的边界（不合并）
+
+| | AIC Evaluator（P79，已 Implemented） | Gate Runner（未开始） |
+|---|---|---|
+| 输入 | criterion 文本 | gate 定义 + resolved inputs |
+| 判定对象 | 产物存在性 / 状态值 | 外部工具的检查结果 |
+| 是否执行命令 | **否** | **是** |
+| 输出 | `completed`/`not-satisfied`/`undetermined` | `block`/`pass` |
+
+## 6. 冻结后的推进顺序
+
+```text
+Gate Result Contract（已冻结）
+   ↓
+format-check / format-jdt-c2 补结构化出口（只增输出，不改检查规则与 exit 语义）
+   ↓
+Failure-Proof（故意改坏 → 测试必挂）
+   ↓
+Gate Execution Contract（仍 BLOCKED）
+   ↓
+Gate Runner
+```
+
+**两条禁止（已裁定）**：
+- **Runner 不得通过 exit code 或文本输出猜测 Gate 业务语义**
+- **Runner 不得根据 `facts` 重新推导 `outcome`** —— Gate 定义「发生了什么」，Runner 只定义「是否阻断」
+
+## 7. 本节的事实更正记录
+
+审查过程中 AI 有两处判断错误，均已核验更正：
+
+| 错误 | 实际 |
+|---|---|
+| 「`format-jdt-c2` 从不返回 1，exit 语义无二义」 | **错**。`:299` / `:231` 是**条件表达式** `return 0 if differ==0 else (1 if … else 2)`，`grep "return 1$"` 漏计。`exit 2` 同时表示「差异>5」与「源目录不存在」—— **与 `format-check` 同类** |
+| 「`:426` 是用户跳过 → 3」 | **错**（grep 上下文错位）。`:424` 是用户跳过 → **0**；`:426` 是用户中止 → **3** |
+
+（第三次同类失误：此前有 `last_findings` 类型误判、`54/55` 计数误判。共同点均为**未穷举即下结论**。）
+
+---
+
+# 附二：format-check Gate Result Contract 落地（Implemented，2026-09-30）
+
+冻结序列第 2 步已完成。**`format-check` Result Contract 已落地并通过 Failure-Proof。**
+`format-jdt-c2` 与 Gate Execution Contract 仍未开始。
+
+## 改动范围（4 个文件）
+
+| 文件 | 性质 |
+|---|---|
+| `tools/format-check.py` | 新增 `--json` 出口（+35 / -11） |
+| `cli/tests/test_format_check.py` | 新增 9 例 Failure-Proof |
+| `reports/P79-CONTRACT-EVALUATOR-V1.md` | 附节一（Schema 冻结）+ 附节二（本节） |
+| `reports/README.md` | 索引同步 |
+
+**未改**：`config/main-chain-capabilities.yaml`（Registry）· `tools/check.py` · `tools/pre_commit_gate.py` · `tools/format-jdt-gate.py` · `tools/comment-lint.py` · `tools/jdt-format-gate/`。
+
+## 出口设计
+
+```
+format-check --json      stdout: 仅一行 JSON（Result Contract）
+                         stderr: 原有人类可读输出（改道，不删减）
+不带 --json              行为与 exit 与改动前完全一致
+```
+
+`--json` 与 `comment-lint` 的既有约定一致（唯一 READY gate 的先例），使 Result Contract 出口在 Gate 间同构。
+
+**4/4 路径逐项验证**（`stage` × `outcome` 正交生效）：
+
+| 路径 | exit | stage | outcome | facts |
+|---|---|---|---|---|
+| 源目录不存在 | 2 | **`input`** | `failed` | `{}` |
+| 本 change 无改动 `.java` | 0 | `check` | `not-applicable` | `{"changed":0}` |
+| 无 findings | 0 | `check` | `passed` | `{"FAIL":0,"WARN":0}` |
+| 有 findings | 2/1/0 | `check` | `failed`/`warned`/`passed` | `{"FAIL":n,"WARN":m}` |
+
+> **`exit=2` 的二义已消除**：`input`+`failed`（facts 空）与 `check`+`failed`（`FAIL≥1`）由 `stage` + `facts` 双重区分，不再需要靠 exit 猜测。
+> 本 gate **不产生 `unclassified`**（4/4 路径可确定归类）。
+
+`facts` = 判定依据（仅计数，Runner 可依赖）；`diagnostics.findings[]` = 逐条明细（仅审计，Runner 不得依赖）。**未引入哨兵值** —— 曾加 `scanned: -1` 表示「全量模式未统计」，因属编造事实已移除。
+
+## Failure-Proof：7/7 变异全部被捕获
+
+| # | 故意破坏 | 结果 |
+|---|---|---|
+| 1 | `input` 路径删掉 Result 出口 | FAILED (2) |
+| 2 | `input` 谎报 `stage=check`（exit 二义回归） | FAILED (2) |
+| 3 | `not-applicable` 路径删掉 Result | FAILED (1) |
+| 4 | `facts` 混入明细（职责互换） | FAILED (1) |
+| 5 | exit 语义被改动 | FAILED (3) |
+| 6 | `passed` 路径 `facts` 键集被删减 | FAILED (1) ← **补断言后** |
+| 7 | `passed` 谎报为 `warned` | FAILED (1) |
+
+> **破坏6 首轮未被捕获 —— Failure-Proof 发现了真实测试缺口**：只有 `failed` 路径断言了 `facts` 键集，`passed` 路径无人断言。已在 `test_check_passed` 补 `set(facts)=={"FAIL","WARN"}` 后捕获。
+>
+> **这正是 Failure-Proof 的用途：不是"测试通过"，而是"测试能区分正确与错误实现"**。
+
+### 取证方法论（重要）
+
+首轮取证出现**假失败**：破坏5（`2`→`1`）是**唯一等长变异**，还原后与变异共享同一秒 mtime，`__pycache__` 按 (mtime 秒, size) 判定缓存有效 → 加载陈旧字节码 → **源文件 md5 未变却报破坏5 的失败签名**。
+
+处置：每次取证前 `find . -name __pycache__ -type d -exec rm -rf {} +`，并对每次还原做 md5 校验。修正后 7/7 结果可信。
+
+> **教训**：单测全绿与变异全挂**都不足以**单独作为证据 —— 必须与「源文件指纹」三者互证。
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **797 OK**（788 → 797，+9） |
+| `check.py` | PASS（2 既有 WARN） |
+| `proposal-audit` | 72 proposals（既有 Leftover 提示） |
+| `workflow-command-audit` | 0 blockers / 0 errors / 0 warnings |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `path-audit` | 0 broken |
+| `language-gate` | 改动的 3 个 md 文件 PASS；`format-check.py` WARN **改动前后同为 `cjk_ratio=0.12`（既有，非本次引入）**；测试文件提示语前后相同（既有） |
+
+## 现状
+
+```
+Gate Result Contract
+  comment-lint    READY（既有）
+  format-check    ✅ IMPLEMENTED（本次）
+  format-jdt-c2   GAP（缺出口；2 条 unclassified 待裁定归属）
+  checkstyle-gate V1 排除
+
+Gate Execution Contract   → 仍 BLOCKED（等 format-jdt-c2 + 跨 gate 消费方落地）
+Gate Runner               → 未开始
+```
+
+**下一阶段**：`format-jdt-c2` Result Contract 出口（同样只增输出、不改检查规则与 exit 语义）。其 2 条 `unclassified` 需先给出确定性归属，否则会重演「为 schema 好看而编造语义」。

@@ -4,7 +4,10 @@
 覆盖：干净通过 / 单行 Javadoc FAIL / 中文方法名 FAIL / T-xxx 泄漏 FAIL /
 Map payload WARN / 目录不存在 ERROR。运行：python -m unittest cli/tests/test_format_check.py
 """
+import contextlib
 import importlib.util
+import io
+import json
 import pathlib
 import tempfile
 import unittest
@@ -842,6 +845,119 @@ public class A {
         findings = []
         fc.check_duplicates(pathlib.Path("."), None, findings)
         self.assertEqual(findings, [])
+
+def _tmp_src(fname, content):
+    td = tempfile.mkdtemp()
+    src = pathlib.Path(td) / "src"
+    src.mkdir()
+    (src / fname).write_text(content, encoding="utf-8")
+    return src
+
+
+# ======================================================================
+# Gate Result Contract V1（frozen 2026-09-30）— Failure-Proof
+#
+# 目的：证明 Result Contract 是真实出口，而非装饰。
+# 若有人改动检查规则、exit 语义，或删掉任一路径的 Result 产出，以下测试必挂。
+#
+# 硬约束（见 reports/P79-CONTRACT-EVALUATOR-V1.md 附节）：
+#   exit code 是进程通信机制，不是 Result Contract -> 不得用 exit 反推 outcome
+#   stage 与 outcome 正交
+#   facts 是判定依据（Runner 可依赖），diagnostics 仅审计（Runner 不得依赖）
+# ======================================================================
+
+
+def _result(src_dir, extra=None):
+    """运行 --json 并返回 (exit_code, 解析后的 Result dict)。"""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = fc.main([str(src_dir), "--json"] + (extra or []))
+    lines = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+    assert lines, "stdout 无结构化结果 —— Result Contract 出口缺失"
+    return code, json.loads(lines[-1])
+
+
+class TestGateResultContract(unittest.TestCase):
+
+    def test_schema_shape_is_exact(self):
+        # Schema 冻结：gate/stage/outcome/facts/diagnostics，键集不得增删。
+        _, r = _result(_tmp_src("Bad.java", ONE_LINE_JAVADOC))
+        self.assertEqual(set(r), {"gate", "stage", "outcome", "facts", "diagnostics"})
+        self.assertEqual(r["gate"], "format-check")
+        self.assertIn(r["stage"], {"input", "check", "env", "unclassified"})
+        self.assertIn(r["outcome"], {"passed", "warned", "failed", "not-applicable"})
+        # 本 gate 4/4 路径可确定归类 -> 永不产生 unclassified
+        self.assertNotEqual(r["stage"], "unclassified")
+
+    def test_input_path_is_stage_input_not_check(self):
+        # 关键消歧：源目录不存在与检查失败同为 exit 2，仅靠 stage 可区分。
+        code, r = _result("/no/such/dir-xyz")
+        self.assertEqual(code, 2)
+        self.assertEqual((r["stage"], r["outcome"]), ("input", "failed"))
+
+    def test_check_failure_is_stage_check(self):
+        code, r = _result(_tmp_src("Bad.java", ONE_LINE_JAVADOC))
+        self.assertEqual(code, 2)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "failed"))
+        self.assertEqual(r["facts"]["FAIL"], 1)
+        self.assertEqual(r["facts"]["WARN"], 0)
+
+    def test_check_warned(self):
+        code, r = _result(_tmp_src("Bad.java", MAP_PAYLOAD))
+        self.assertEqual(code, 1)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "warned"))
+        self.assertEqual(r["facts"]["FAIL"], 0)
+
+    def test_check_passed(self):
+        code, r = _result(_tmp_src("Clean.java", CLEAN))
+        self.assertEqual(code, 0)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "passed"))
+        # passed 路径的 facts 键集同样受约束（否则删键不会被任何测试发现）
+        self.assertEqual(set(r["facts"]), {"FAIL", "WARN"})
+        self.assertEqual(r["facts"], {"FAIL": 0, "WARN": 0})
+
+    def test_outcome_is_not_derived_from_exit_code(self):
+        # 硬约束的直接反证：exit 2 既可能是 input+failed，也可能是 check+failed。
+        # 两者 stage 与 facts 均不同 -> 证明 Runner 不能用 exit 反推 outcome。
+        c1, r1 = _result("/no/such/dir-xyz")
+        c2, r2 = _result(_tmp_src("Bad.java", ONE_LINE_JAVADOC))
+        self.assertEqual(c1, c2)
+        self.assertNotEqual(r1["stage"], r2["stage"])
+        self.assertNotEqual(r1["facts"], r2["facts"])
+
+    def test_diagnostics_carries_detail_facts_stays_minimal(self):
+        # facts = 判定依据（仅计数）；diagnostics = 审计明细。职责不得互换。
+        _, r = _result(_tmp_src("Bad.java", ONE_LINE_JAVADOC))
+        self.assertEqual(set(r["facts"]), {"FAIL", "WARN"})
+        self.assertEqual(len(r["diagnostics"]["findings"]), 1)
+        self.assertIn("severity", r["diagnostics"]["findings"][0])
+
+    def test_not_applicable_when_no_changed_files(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as td:
+            repo = pathlib.Path(td)
+            subprocess.run(["git", "init", "-q", td], check=True)
+            for k, v in (("user.email", "t@example.com"), ("user.name", "t"),
+                         ("commit.gpgsign", "false")):
+                subprocess.run(["git", "-C", td, "config", k, v], check=True)
+            (repo / "A.java").write_text(CLEAN, encoding="utf-8")
+            subprocess.run(["git", "-C", td, "add", "-A"], check=True)
+            subprocess.run(["git", "-C", td, "commit", "-qm", "init"], check=True)
+            code, r = _result(repo, ["--changed"])
+        self.assertEqual(code, 0)
+        self.assertEqual((r["stage"], r["outcome"]), ("check", "not-applicable"))
+        self.assertEqual(r["facts"], {"changed": 0})
+
+    def test_json_flag_does_not_change_exit_semantics(self):
+        # 回归防护：新增出口不得改动既有 exit 行为。
+        src = _tmp_src("Bad.java", ONE_LINE_JAVADOC)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            plain = fc.main([str(src)])
+        code_json, _ = _result(src)
+        self.assertEqual(plain, 2)
+        self.assertEqual(code_json, 2)
+
 
 
 if __name__ == "__main__":
