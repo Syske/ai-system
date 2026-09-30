@@ -1949,3 +1949,109 @@ Runner           ->  Runner Result    （本身即机器接口，无需模式切
 - 该字段**当前无任何消费者**（Runner 未实现），故写入 `block` 不产生即时行为变化
 - 若需延续 P69 观察 stance，改为 `continue` 即可（**一词之改**）
 - 已加测试 `test_optional_is_not_a_policy_alias` 防止 `optional` 与 `continue` 绑成同值（否则 `optional=true` 会成为绕过 `failed` 的后门）
+
+---
+
+# 附九：Template Interpreter 实现（Implemented，2026-09-30）
+
+冻结序列第 ⑪ 步完成。**Runner 仍未实现**（附八规定 ⑪ 之前不得实现 ⑫）。
+
+## 改动范围
+
+| 文件 | 性质 |
+|---|---|
+| `tools/gate-template.py` | **新增** —— 纯函数，模板 → argv |
+| `cli/tests/test_gate_template.py` | **新增** 25 例 |
+| `cli/tests/test_gate_registry_alignment.py` | +2 例集成断言（共 15 例） |
+| `tools/README.md` | 登记 |
+
+**未改**：任何 Gate 实现 · Registry · `config/` 其余部分 · Runner（尚不存在）。
+
+## 职责边界（实现层面已锁死）
+
+```text
+template + inputs + options  ->  argv[]
+```
+
+| 不做 | 归属 |
+|---|---|
+| 启动进程 | Runner |
+| 检查路径是否存在 | Gate（自报 `stage=input`） |
+| 判断 enabled / `supports_json` | Registry + Runner |
+| 读 Result / 推导 outcome / 判 block | Runner / Gate / policy |
+
+**验收标准已由测试钉住**：`{src}` 指向 `/no/such/dir-xyz` 时，Interpreter **仍产出**
+`["python3", "g.py", "/no/such/dir-xyz", "--json"]` —— 「目录不存在」不是解释器的错误。
+
+## 冻结语法的实现要点
+
+| 规则 | 实现 |
+|---|---|
+| T1 不猜测其他语法 | `PLACEHOLDERS` / `OPTIONAL_FLAGS` 为显式冻结集合 |
+| T2 未知占位符必须失败 | `validate_syntax` 对不在集合内的 `{xxx}` 抛 `TemplateSyntaxError` |
+| T3 必填缺失即失败 | `MissingInputError`（区别于 `TemplateSyntaxError`，对应 E2 / E3） |
+| T4 可选片段干净移除 | **按 token 丢弃**，不做字符串切割 → 天然不留空 token |
+| T5 token 内子串替换 | `_PH.sub` → `{repo}/checkstyle.xml` → `/repo/checkstyle.xml` |
+| T6 不经 shell | 产出 `list[str]`；**只有模板被分词，替换进去的值整体留在同一元素** |
+| T7 未知语法失败 | 括号计数 + 独立 token 校验 |
+| T8 不校验值合法性 | 值为任意字符串均可（`""`/`~/x`/`/dev/null` 都有测试） |
+
+**两级错误类型**：`TemplateSyntaxError`(E2) 与 `MissingInputError`(E3) 分开 —— 前者是模板自身非法，后者是本次 inputs 齐备性问题。
+
+## 测试：25 例 + Failure-Proof
+
+覆盖附七要求的 10 项，另加**职责边界守卫**（不测 Gate 行为）与**纯函数性**两组。
+
+### Failure-Proof：8/8 真实变异全部被捕获
+
+| # | 故意破坏 | 结果 |
+|---|---|---|
+| 1 | 未知占位符被接受（T2 失效） | FAILED (1) |
+| 2 | 可选片段恒定展开 | FAILED (1) |
+| 3 | 可选片段恒定移除 | FAILED (1) |
+| 4 | 不做替换（占位符原样透传） | FAILED (7) |
+| 5 | **产出字符串而非 argv**（回到 shell 模型） | FAILED (10) |
+| 6 | 缺失 input 不失败（T3 失效） | FAILED (2) |
+| 9 | **替换后再按空格拆分**（真正的 shell 语义） | FAILED (3) |
+| 10b | 去掉独立-token 校验 + `fullmatch`→`match` | FAILED (1) |
+
+### 两个等价变异（已核实，非测试缺口）
+
+| 变异 | 为何等价 |
+|---|---|
+| `argv.append(tok)` → `argv.extend(tok.split())` | 该处 `tok` 是 `{src}` 本身（不含空格），`split()` 是空操作 |
+| `fullmatch` → `match`（单独） | 独立-token 语法校验已拦住 `x[--skip]`，两者对合法输入同解 |
+
+> 两者代表的**真实风险**已由变异 9 与 10b 覆盖并被捕获。故判定为等价变异，非缺口。
+
+## Registry ↔ Interpreter 集成（新增 2 例）
+
+使**冻结语法集合与 Registry 实际模板成为同一事实源**：
+
+| 断言 | 守护 |
+|---|---|
+| 每条 `cmd` 必须通过 `gt.validate_syntax` | Registry 出现未知 `{xxx}`/`[...]` 时 CI 立即失败，而非等 Runner 运行时 |
+| enabled gate 的模板在 inputs 齐备时可求值且无残留占位符 | 模板与冻结语法不失配 |
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **871 OK**（844 → 871，+27） |
+| Interpreter + Registry 套件 | 40 OK（25 + 15） |
+| `check.py` | PASS（2 既有 WARN） |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+| `language-gate`（gate-template.py） | **PASS**（cjk_ratio 0.27） |
+
+## 推进顺序
+
+```text
+①–⑧  Result Contract + Registry      ✅
+⑧b   runtime-develop.md 对齐          ✅
+⑨    Template Interpreter Contract   ✅ 附七
+⑩    Runner Contract                 ✅ 附八
+⑪    Interpreter 实现                ✅ 本节
+⑫    Runner 实现                     ⬜ 未开始
+⑬    Runner Failure-Proof            ⬜ 未开始
+```

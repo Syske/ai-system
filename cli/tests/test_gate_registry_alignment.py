@@ -17,6 +17,7 @@ Purpose: 防止 Registry 与各 Gate 的实际能力再次漂移。
 背景：附一勘误记录了 comment-lint 曾因 Schema 冻结后未回检而被误判 READY；
 本文件让这类漂移在 CI 阶段即暴露，而非等到 Runner 设计时。
 """
+import importlib.util
 import json
 import subprocess
 import sys
@@ -27,6 +28,11 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
+
+_gt_spec = importlib.util.spec_from_file_location(
+    "gate_template", REPO / "tools" / "gate-template.py")
+gt = importlib.util.module_from_spec(_gt_spec)
+_gt_spec.loader.exec_module(gt)
 REGISTRY = REPO / "config" / "main-chain-capabilities.yaml"
 
 # V1 排除的 gate：无 Result Contract，必须 enabled: false（附四 §11.1）
@@ -120,6 +126,30 @@ class TestGateRegistryAlignment(unittest.TestCase):
             if g.get("enabled"):
                 self.assertIn(name, GATE_TOOL,
                               f"{name} 为 enabled 但未登记对应工具，无法校验其 Result Contract")
+
+    # ---- Registry 模板必须通过冻结的 V1 语法（单一事实源）----
+
+    def test_every_registry_template_passes_frozen_syntax(self):
+        # 附七 T1/T2：解释器的冻结语法集合是唯一事实源。
+        # Registry 里出现未知 {xxx} 或 [...] 时，本测试立即失败，
+        # 而不是等到 Runner 运行时才发现模板无法求值。
+        for name, g in self.gates.items():
+            self.assertTrue(
+                gt.syntax_ok(g["cmd"]),
+                f"{name} 的 cmd 未通过冻结的 V1 模板语法：{g['cmd']!r}")
+
+    def test_enabled_templates_are_evaluable_with_declared_inputs(self):
+        # enabled gate 的模板在 inputs 齐备时可求值（不实际执行）
+        inputs = {"src": "/wt/src", "repo": "/repo",
+                  "checkstyle_java": "/jdk/bin/java",
+                  "checkstyle_jar": "/cs/checkstyle.jar"}
+        for name, g in self.gates.items():
+            if not g.get("enabled"):
+                continue
+            argv = gt.evaluate(g["cmd"], inputs, {"skip": True, "check_commit": True})
+            self.assertTrue(argv, f"{name} 求值为空")
+            self.assertNotIn("{", " ".join(argv), f"{name} 仍有未替换的占位符")
+            self.assertNotIn("[", " ".join(argv), f"{name} 仍有未展开的可选片段")
 
     # ---- execution_policy.on_failed（附八 裁定 1）----
 
