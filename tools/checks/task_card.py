@@ -157,3 +157,118 @@ def classify(text):
 def classify_file(path):
     from pathlib import Path
     return classify(Path(path).read_text(encoding="utf-8"))
+
+# ════════════════════════════════════════════════════════════════════════
+# 起点提交（branch point）记录校验（③ impl-c）
+# ════════════════════════════════════════════════════════════════════════
+#
+# 「起点提交」= 本任务分叉出去的基线点，用于日后机械完成 baseline 对账
+# （「这份代码工作是否仍然有效」）。
+#
+# 刻意**不叫「基线」**：该词在既有卡片中已被三义复用 ——
+#   ① `### 基线清单（引用，不逐项展开）`      质量检查清单（治理）
+#   ② `单测与基线一致`                       测试对比口径
+#   ③ `**Date**: 2026-09-04（基线 9e29c9c1）`  **评审时点的 HEAD**
+#   ④ proposal 头部 `**基线**: master @ …`     分叉点
+# 实测：卡片级含 SHA 的有 80 张，**其中 0 张是分叉点**（全部是 ③）。
+# 同名不同义使机械对账不可能。
+
+BASELINE_MARK = "**起点提交（branch point）**"
+BASELINE_OK = "recorded"
+BASELINE_MISSING = "missing"
+BASELINE_MALFORMED = "malformed"
+
+_SHA40 = re.compile(r"^[0-9a-f]{40}$")
+# 非 SHA 的替代写法 —— 尤其「当前 HEAD」，它冒充起点会使对账失效
+_NOT_A_SHA = re.compile(r"HEAD|head|latest|current|最新|当前|master|main|分支名",
+                        re.I)
+
+# 注意：键名必须与 out 的键一致（recorded_at），否则 out.get() 恒为 None
+# -> 任何记录都被判「缺要素」。首版即踩此坑。
+_REQUIRED = ("repository", "ref", "commit", "recorded_at")
+
+
+def _baseline_field(text, key):
+    # 只用水平空白 [ \t] —— `\s` 会匹配换行，使 `[：:]` 后的空白能跨行，
+    # 于是 `(.*?)` 把**下一行**当成了本字段的值
+    #（`- repository: ` -> '- ref: master'，首版即踩此坑）。
+    m = re.search(r"^[ \t]*-[ \t]*" + re.escape(key) + r"[ \t]*[：:][^\S\n]*([^\n]*?)[ \t]*$",
+                  text, re.M)
+    return m.group(1).strip() if m else ""
+
+
+def _strip_md(s):
+    """去掉行内代码标记与强调，得到裸值。"""
+    return s.replace("`", "").replace("**", "").strip()
+
+
+def baseline(text):
+    """校验起点提交记录。
+
+    返回 `{status, reason, repository, ref, commit, recorded_at, change, branch}`。
+
+    `status` 三态：
+
+    | 值          | 含义                                   |
+    |-------------|----------------------------------------|
+    | `recorded`  | 五项要素齐备且 commit 为完整 40 位 SHA   |
+    | `missing`   | 无该字段，或显式写 `未记录`              |
+    | `malformed` | 字段在但不合规（SHA 非 40 位 / 缺项 / 用 HEAD 冒充） |
+    """
+    empty = {"status": BASELINE_MISSING,
+             "reason": "无起点提交记录",
+             "repository": "", "ref": "", "commit": "",
+             "recorded_at": "", "change": "", "branch": ""}
+    i = text.find(BASELINE_MARK)
+    if i < 0:
+        return empty
+    body = text[i + len(BASELINE_MARK):]
+    nl = body.find("\n")
+    body = body[nl:] if nl >= 0 else ""
+    # 边界：下一个 `**字段**:` 行 / 标题 / 轴字段
+    end = len(body)
+    for stop in _stops(text):
+        j = body.find(stop)
+        if 0 <= j < end:
+            end = j
+    body = body[:end]
+
+    out = {"repository": _strip_md(_baseline_field(body, "repository")),
+           "ref": _strip_md(_baseline_field(body, "ref")),
+           "commit": _strip_md(_baseline_field(body, "commit")),
+           "recorded_at": _strip_md(_baseline_field(body, "记录时间"))}
+    own = _baseline_field(body, "归属")
+    m = re.search(r"change\s+(\S+)", own)
+    out["change"] = m.group(1) if m else ""
+    m = re.search(r"branch\s+(\S+)", own)
+    out["branch"] = m.group(1) if m else ""
+
+    # 显式「未记录」—— 保留事实，不伪造。
+    # 但若同时填了合规 SHA，则记录**自相矛盾**：声称未记录却又给出了起点。
+    # 这属于 malformed（记录不可信），而不是 missing（真的没有）。
+    if re.search(r"未记录", body):
+        if _SHA40.match(out["commit"]):
+            return dict(out, status=BASELINE_MALFORMED,
+                        reason="状态标记「未记录」却填了 commit —— 自相矛盾，"
+                               "记录不可信")
+        return dict(out, status=BASELINE_MISSING,
+                    reason="显式标记为未记录（保留事实，不伪造）")
+
+    missing = [k for k in _REQUIRED if not out.get(k)]
+    if missing:
+        return dict(out, status=BASELINE_MALFORMED,
+                    reason=f"缺要素：{', '.join(missing)}")
+
+    if not _SHA40.match(out["commit"]):
+        if _NOT_A_SHA.search(out["commit"]):
+            return dict(out, status=BASELINE_MALFORMED,
+                        reason=f"commit 为「{out['commit']}」而非 SHA —— "
+                               f"当前 HEAD 是验证点，不是起点，不得冒充")
+        return dict(out, status=BASELINE_MALFORMED,
+                    reason=f"commit 非完整 40 位 SHA：{out['commit']}")
+
+    if not (out["change"] and out["branch"]):
+        return dict(out, status=BASELINE_MALFORMED,
+                    reason="归属不完整（需 change 与 branch）")
+
+    return dict(out, status=BASELINE_OK, reason="起点提交记录完整")

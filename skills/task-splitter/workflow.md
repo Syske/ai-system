@@ -15,6 +15,20 @@
 
 **branch**: {已固化分支名——date 取需求确认日；dev-setup 已建分支时以 `contexts/project-context.yaml → branches` 全名为准（例 `cc20260820_ipd_{desc}_{service}`）。**禁止保留 `{date}` 等未替换占位符**}
 
+**起点提交（branch point）**:
+- repository: {仓库 id}
+- ref: {基线分支}
+- commit: {**完整 40 位 SHA**，禁止短 SHA}
+- 记录时间: {YYYY-MM-DD}
+- 归属: change {change-id} / branch {分支名}
+- 状态: 已记录 / `⛔ 未记录`
+
+<!-- 起点提交 = 本任务分叉出去的基线点，用于日后机械 baseline 对账。
+     刻意不叫「基线」—— 该词已被三义复用（质量检查清单 / 测试对比口径 /
+     评审时点 HEAD / 分叉点）。**绝不能用当前 HEAD 代替**：HEAD 是验证点，
+     不是起点。缺失时显式写 `⛔ 未记录`，保留事实不伪造。
+     规则 SSOT 见 templates/prompts/tasks-template.md 的冻结块。 -->
+
 **Spec引用**: {spec文件} § {需求/场景}
 
 **契约约束**:
