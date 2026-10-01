@@ -26,8 +26,17 @@
 
 **证据等级**: E1 代码事实 / E2 文档事实 / E3 推断 / E4 假设——完成定义与验收中的技术结论须标注等级；证据不足写 `⚠️ 待确认: {owner}/{deadline}` 占位符，禁止捏造（见 governance/standards/common/evidence-levels.md）
 
-**完成定义**:
-- [ ] {完成项}
+**完成定义**（**Code Work 轴**）:
+- [ ] {代码完成项——只放影响源码 / 测试代码 / 代码结构的工作}
+
+**外部动作**（**External Work 轴**）:
+- [ ] {非代码动作项}（owner: {谁做}；期限: {何时}）<!-- 无则写「无」 -->
+
+<!-- 完成轴规则与轴的 SSOT 见 templates/prompts/tasks-template.md 的冻结块：
+     Code completion 只看「完成定义」；Task completion = Code + External；
+     develop eligibility 只看是否存在未完成的 Code Work。
+     **外部动作（Apollo/Nacos 登记、发布、灰度、联调、上线观察、统计、运维）
+     不得写入「完成定义」或「任务类型」各节。** -->
 
 **验收标准**:
 - Given {前提} When {动作} Then {预期}
