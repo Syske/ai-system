@@ -199,5 +199,57 @@ class TestPurity(unittest.TestCase):
         self.assertEqual(options, {"skip": True})
 
 
+class TestFrozenDocVocabularyMatchesInterpreter(unittest.TestCase):
+    """冻结文档的**词汇表**必须与 Interpreter 实际常量一致。
+
+    ## 为什么只守词汇表，不守 cmd 文本
+
+    `reports/P79-CONTRACT-EVALUATOR-V1.md` 附七 §0 是一张**冻结时点快照**，
+    里面的具体 cmd 文本已经漂移过两次（gate 改名、`--changed` Adoption）。
+    那属于**正常演进** —— cmd 文本本就该随裁定变化。
+
+    但**词汇表**不同：占位符集合与可选片段集合是 Interpreter Contract 的
+    **冻结内容**。若它们变了，附七的「穷举」依据就不再成立。
+
+    关键区分：**cmd 里的字面 flag（如 `--changed`）不属于模板词汇** ——
+    它只是 cmd 字符串的一部分，Interpreter 不解析它。所以守词汇表既能发现
+    真正的 Contract 漂移，又不会因为正常的能力 Adoption 而误报。
+
+    这正是「哪些会漂移、哪些不会」必须分清的场合：不区分就会要么放任漂移，
+    要么被正常演进淹没。
+    """
+
+    DOC = REPO / "reports/P79-CONTRACT-EVALUATOR-V1.md"
+
+    def test_placeholders_match(self):
+        doc = self.DOC.read_text(encoding="utf-8")
+        for ph in gt.PLACEHOLDERS:
+            self.assertIn(f"`{ph}`", doc,
+                          f"冻结文档未记载占位符 {ph} —— 词汇表已漂移")
+        self.assertEqual(len(gt.PLACEHOLDERS), 4,
+                         f"V1 冻结占位符应为 4 个，现为 {gt.PLACEHOLDERS}")
+
+    def test_optional_flags_match(self):
+        doc = self.DOC.read_text(encoding="utf-8")
+        for flag in gt.OPTIONAL_FLAGS:
+            self.assertIn(f"`{flag}`", doc,
+                          f"冻结文档未记载可选片段 {flag} —— 词汇表已漂移")
+        self.assertEqual(set(gt.OPTIONAL_FLAGS), {"--skip", "--check-commit"},
+                         f"V1 冻结可选片段集合已变：{set(gt.OPTIONAL_FLAGS)}")
+
+    def test_doc_is_marked_as_snapshot_not_current(self):
+        """快照必须被明确标注 —— 否则读者会把陈旧文本当现行规格。
+
+        V1 收口盘点发现：附七 §0 自称「穷举 Registry 实际语法」，却未标注
+        时点，读者会据此认为 `--batch --json` 就是现行 cmd。
+        """
+        doc = self.DOC.read_text(encoding="utf-8")
+        i = doc.index("## 0. Registry 中实际存在的模板语法")
+        seg = doc[i:i + 1200]
+        self.assertIn("快照", seg, "附七 §0 未标注为冻结时点快照")
+        self.assertIn("唯一来源", seg,
+                      "附七 §0 未指明现行事实的来源")
+
+
 if __name__ == "__main__":
     unittest.main()

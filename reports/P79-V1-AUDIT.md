@@ -2180,3 +2180,163 @@ Full Verification    ⬜ accepted / deferred
 与 `TestNulFieldOrderIsLoadBearing`（行为检查）双重守护。若后续新增第六个
 站点，应重新评估是否抽共享解析器 —— **届时的判据是「一致性风险是否已由测试
 充分覆盖」，而不是「代码是否重复」。**
+
+---
+
+# V1 最终收口盘点（2026-09-30）
+
+**结论：可以停止优化，进入使用。** 本轮**未发现现有契约被破坏**，
+但发现并修复了**一处真实文档漂移**。
+
+## 1. Contract 状态盘点 —— 13 条契约全部有机器守护
+
+| 契约 | 守护测试 |
+|---|---|
+| Result Contract（单行 JSON + 合法 stage/outcome） | `test_n5_single_result` · `test_gate_runner` · 三门禁各自 |
+| Runner Contract（execution_status / E1–E6 / policy） | `test_gate_runner` · `_faults` · `_cli` |
+| Interpreter Contract（模板→argv 纯函数） | `test_gate_template` |
+| Develop ↔ Runner Contract（Stage 6 只调一次 Runner） | `test_d2_6_integration` · `test_develop_gate_integration` |
+| `--changed` scope Contract（N3） | `test_changed_file_contract` |
+| A2 `--skip` Contract | `test_skip_semantics` |
+| B2-03 路径解码 Contract | `test_path_decoding` |
+| Capability Matrix / Registry Adoption | `test_capability_matrix` |
+| Develop scope + 存量豁免留痕 | `test_capability_matrix` |
+| NUL 字段序（`-z` rename 两字段） | `test_path_decoding` |
+| porcelain 站点不得回退 v1 | `test_path_decoding` |
+| N3 × B2-03 正交 | `test_path_decoding` |
+| `protected_paths` 新旧路径都记 | `test_path_decoding` · `test_protected_paths` |
+
+**无机器守护的契约：0。**
+
+> 盘点工具自身也出过错：首版用「在文件内容里搜模块名」定位契约，
+> 而模块名在**文件名**里，导致 3 条契约误报「无守护」。
+> **审计工具的错误会伪装成审计结论** —— 必须与被审计对象一样对待。
+
+## 2. Registry 最终反向审计（纯机械，无人工解释）
+
+```text
+✅ format-check     ['--changed', '--check-commit']
+✅ comment-lint     ['--diff']
+✅ format-jdt-c2    ['--batch', '--changed']
+-  checkstyle-gate  disabled（不要求）
+结论: 全部命中 adopted + verified
+```
+
+## 3. Gate changed-scope 最终一致性（纯机械）
+
+`test_changed_file_contract` + `TestN3ContractUnchangedByDecodingFix`
+**15 例 OK** —— 四 Gate 在同一 worktree 得到同一集合，语义未重新讨论。
+
+## 4. 发现并修复：一处真实文档漂移
+
+`reports/P79-CONTRACT-EVALUATOR-V1.md` 附七 §0 自称是
+**「Registry 中实际存在的模板语法（穷举，非推测）」**且标注 `FROZEN`，
+但其 cmd 文本已漂移两次：
+
+| 位置 | 冻结时点 | 现行 | 性质 |
+|---|---|---|---|
+| 第 1 行 gate 名 | `format-check-a` | `format-check` | Result Contract 阶段改名 |
+| 第 3 行 `cmd` | `--batch --json [--skip]` | `--batch --changed --json [--skip]` | 门禁语义裁定 B 后 Adoption |
+
+**该文档此前无任何测试守护** —— 读者会把陈旧文本当现行规格。
+
+**修复**：标注为冻结时点快照 + 指明现行事实来源 + 记录两处漂移。
+**关键区分**：漂移的是 **cmd 文本**（本就该随裁定变化），而**词汇表**
+（占位符 4 个 + 可选片段 2 个）是 **Interpreter Contract 的冻结内容**。
+
+新增 `TestFrozenDocVocabularyMatchesInterpreter`（3 项）把词汇表钉住：
+
+- **cmd 里的字面 flag（如 `--changed`）不属于模板词汇** —— Interpreter 不解析它。
+  所以守词汇表既能发现真正的 Contract 漂移，**又不会因正常的能力 Adoption 误报**。
+
+> 不区分「哪些会漂移、哪些不会」，就会要么放任漂移，要么被正常演进淹没。
+
+### Failure-Proof 3/3
+
+| 变异 | 捕获者 |
+|---|---|
+| Interpreter 新增占位符 `module` | `test_placeholders_match` |
+| Interpreter 新增可选片段 `--turbo` | `test_optional_flags_match` |
+| 删除文档快照警示框 | `test_doc_is_marked_as_snapshot_not_current` |
+
+第三探针首版**无效**：只删了警示框的**第一行**，框体其余内容（含「唯一来源」）
+仍在，于是测试通过 —— 看起来像「守卫无效」，实际是**变异没删干净**。
+
+> 这已是本轮第三次同类失误（前两次：探针锚点未命中、zsh 分词）。
+> **探针必须先证明自己生效，再对测试下结论。**
+
+### 排查过但确认非漂移
+
+`cli/tests/test_gate_template.py:21` 的 `TPL_JDT` 仍是旧 cmd ——
+但它是**本地 fixture**（8 处用法全部是 `gt.evaluate(TPL_JDT, ...)`），
+**没有任何一处与真实 Registry 比对**。Interpreter 的语法/求值测试用固定
+fixture 反而更稳（不因 Registry 演进而失效），故**保留不改**。
+
+## 5. Debt 清单重新分层
+
+```text
+V1 Gate debt
+└── Full Verification                    Accepted / Deferred
+                                        （不阻塞；需独立 full verification 设计）
+
+V2
+├── N2 cwd / repo context                当前无实际冲突
+└── D1 enum SSOT                         cross-gate validation 已足够保护
+
+独立 Gate defect
+└── 后续新发现按独立缺陷处理，不再自动牵连 Runtime
+```
+
+> 分层的目的是**防止旧编号被重新打开**：`N*` 编号已闭合的不再因相邻问题
+> 而复活；新问题走「独立 Gate defect」，不自动升级为 Runtime 变更。
+
+## 6. 最终回答：V1 是否可以停止优化？
+
+**可以。** 理由不是「暂时没发现问题」，而是已具备**防回归结构**：
+
+```text
+Contract → Capability Matrix → Registry → Runner → Real Execution → Failure-Proof
+```
+
+四层防线缺一不可，本轮逐层验证过其区分力：
+
+| 层 | 本轮验证的区分力 |
+|---|---|
+| **文档 ↔ 代码绑定** | 词汇表守卫生效（3/3 变异） |
+| **配置形状检查** | argv 检查（能验证 Interpreter 输入正确） |
+| **行为测试** | 抓住「假 `-z` 修复」—— 形状对、行为错 |
+| **Failure-Proof** | 5 类变异全捕获；并识别出 3 个无效探针 |
+
+> 最能说明问题的是 B2-03：它暴露了**两类看似完备实则失效的守护** ——
+> 作用域守卫掩盖「漏消费字段」（需换布局才显形）、诱饵命名错误导致测试空转。
+> **这两类缺陷只能靠「让缺陷真正显形」发现，靠通读代码发现不了。**
+
+## 7. 冻结的最终状态
+
+```text
+V1 Gate Runtime            Stable              ✅
+Develop Integration        Complete            ✅
+Gate Capability Model      Established          ✅
+Registry Adoption          Verified            ✅
+Changed Scope              Frozen (changed)     ✅
+Skip Semantics             Frozen (A2)          ✅
+Path Decoding              Fixed + Failure-Proof ✅
+Contract ↔ Doc Binding     Guarded             ✅  ← 本轮新增
+
+Remaining Debt
+├── Full Verification      Accepted / Deferred
+├── N2 cwd/repo context    V2
+└── D1 enum SSOT           V2
+```
+
+## 门禁
+
+| 门禁 | 结果 |
+|---|---|
+| 全量单测 | **1075 OK**（1072 → 1075，+3） |
+| `check.py` | PASS |
+| `workflow-command-audit` | 0 / 0 / 0 |
+| `repo-lint` | 0 BLOCKER / 0 ERROR |
+
+**Registry / Runtime / D2 / A2 `--skip` / Result Contract 本轮均未改动**
+（唯一变更是文档快照标注 + 词汇表守卫测试）。

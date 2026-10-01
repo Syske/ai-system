@@ -1630,14 +1630,40 @@ Runner               ❌ NOT STARTED
 
 **只冻结模板语法，不实现解释器。Runner 仍未开始。**
 
+（编写时点：⑧ 完成、⑨ 待做。**「Runner 仍未开始」是当时的时点陈述** ——
+现已实现，见 `tools/gate-runner.py` 与 `test_gate_runner.py`。）
+
 ## 0. Registry 中实际存在的模板语法（穷举，非推测）
 
-| Gate | enabled | `cmd` | 占位符 | 可选片段 |
+> ⚠️ **本表是冻结时点（2026-09-30）的快照，不是现行 Registry。**
+>
+> **现行事实以 `config/main-chain-capabilities.yaml` 为唯一来源**，
+> 由 `test_capability_matrix.py::test_adopted_cells_match_registry_exactly`
+> 机械校验。
+>
+> 本表**冻结的是词汇表**（占位符 4 个 + 可选片段 2 个），该词汇表与
+> `tools/gate-template.py` 的 `PLACEHOLDERS` / `OPTIONAL_FLAGS` 由
+> `test_gate_template.py::test_frozen_doc_vocabulary_matches_interpreter` 钉住 ——
+> **这一项不会漂移，因为 cmd 里的字面 flag（如 `--changed`）不属于模板词汇。**
+>
+> 表中**具体 cmd 文本**已发生两处变化（见下方「快照漂移」）。
+
+| Gate | enabled | `cmd`（**冻结时点快照**） | 占位符 | 可选片段 |
 |---|---|---|---|---|
-| `format-check-a` | `true` | `… format-check.py {src} --changed --json [--check-commit]` | `src` | `--check-commit` |
+| `format-check-a` → 现 `format-check` | `true` | `… format-check.py {src} --changed --json [--check-commit]` | `src` | `--check-commit` |
 | `comment-lint` | `true` | `… comment-lint.py {src} --diff --json` | `src` | — |
 | `format-jdt-c2` | `true` | `… format-jdt-gate.py {src} --batch --json [--skip]` | `src` | `--skip` |
 | `checkstyle-gate` | **`false`** | `{checkstyle_java} -jar {checkstyle_jar} -c {repo}/checkstyle.xml {src}` | `checkstyle_jar` · `checkstyle_java` · `repo` · `src` | — |
+
+#### 快照漂移（V1 收口盘点发现，2026-09-30）
+
+| 位置 | 冻结时点 | 现行 | 性质 |
+|---|---|---|---|
+| 第 1 行 gate 名 | `format-check-a` | `format-check` | 早已改名（Result Contract 阶段，R3/E5） |
+| 第 3 行 `cmd` | `--batch --json [--skip]` | `--batch --changed --json [--skip]` | 门禁语义裁定 B 后 Adoption |
+
+**两处都不影响冻结的词汇表**，故 Interpreter Contract 无需改动。
+但它们曾让「冻结文档」看起来像现行规格 —— 故加上述警示框与机器校验。
 
 **全部占位符（4 个）**：`src` · `repo` · `checkstyle_java` · `checkstyle_jar`
 **全部可选片段（2 个）**：`--check-commit` · `--skip`
