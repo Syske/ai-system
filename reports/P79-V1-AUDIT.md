@@ -2340,3 +2340,83 @@ Remaining Debt
 
 **Registry / Runtime / D2 / A2 `--skip` / Result Contract 本轮均未改动**
 （唯一变更是文档快照标注 + 词汇表守卫测试）。
+
+---
+
+# ⛔ V1 FREEZE（2026-10-01）
+
+> **本文件所在阶段已冻结。停止优化，进入真实使用阶段。**
+> 后续**不得**因为「还有几个已知问题」重新打开 V1 Runtime / Develop Integration。
+
+## 冻结状态
+
+| 项目 | 状态 |
+|---|---|
+| Gate Runtime V1 | ✅ Frozen |
+| Result Contract | ✅ Frozen |
+| Capability Matrix | ✅ Verified |
+| Registry Adoption | ✅ Verified |
+| `--changed` scope | ✅ Frozen |
+| `--skip` 语义（A2） | ✅ Frozen |
+| B2-03 path decoding | ✅ Fixed + Failure-Proof |
+| Task Card Governance | ✅ Established（impl-a/b/c） |
+| Source Scope Contract | ✅ Implemented |
+| Develop E2E | ✅ Real-chain verified |
+
+## 已隔离（**不属于 V1，不得混入**）
+
+```text
+V1 Runtime                CLOSED
+
+Independent Debt
+└── Full Verification      accepted / deferred（需独立 full verification 设计）
+
+V2
+├── N2 cwd/repo context
+└── D1 enum SSOT
+
+Task Governance
+├── 历史卡片人工归位（非自动迁移）
+└── Code Work / 核验型清单项 的建模边界（impl-b 后续议题）
+```
+
+## 已验证的闭环
+
+```text
+Task Card → Code/External 双轴 → Eligibility → Branch Point → Context
+          → Source Roots → Stage 6 → Registry → Runner × N → Gate Result
+          → Develop Decision
+```
+
+## 冻结时确立的原则（后续不得违反）
+
+1. **没有代码任务 ≠ 必须找一个任务跑 develop。**
+   `undetermined` 比伪造 `eligible` 更诚实。
+2. **baseline 对账是发现历史漂移的手段** —— 「任务写着未完成，代码实际已完成」
+   是真实存在的（`IN ()` 缺陷与 `T-015` 均为实证）。
+3. **source scope 必须来自 Context**，Stage 6 不猜；多模块**逐 root 执行**，
+   不得为方便扩大 scope。
+4. **`exit 0` 不是 E2E 的核心证明**，链路中的结构性事实才是
+   （仓根误用 / scope 合并 / scope 收窄都会在 `exit 0` 下发生）。
+5. **不为让 E2E「成功」而修改 Task Card、开启 `--skip` 或实施业务代码。**
+6. **Registry 是能力采用结果，不是能力发现机制。**
+7. **真实使用暴露的问题作为新问题立案**，不为「完整性」主动继续设计。
+
+## 本阶段最有价值的成果
+
+不是测试数量（1157），而是**一套防止 AI 把系统越改越复杂的机制**：
+契约冻结 · 机器守护 · Failure-Proof · 基线对账 · 证据优先于直觉。
+
+（本轮内多次实测：受控实验推翻了「空格不加引号」的直觉；探针锚点未命中被
+误读成「测试无区分力」；`git checkout` 无法还原 untracked 文件导致测试语义
+被翻转 —— 这些纠正全部来自「先测量再断言」。）
+
+## 之后的正确用法
+
+让真实研发需求走完整主链：
+
+```text
+prepare → spec → dev-setup → develop → review → release
+```
+
+并在真实使用中观察问题。
