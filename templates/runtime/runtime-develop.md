@@ -198,9 +198,32 @@ Formatting gate (Stage 6 Validation):
   `tools/gate-runner.py`. Do **not** invoke individual gate tools, and do **not** interpret
   any gate's exit code, finding count or text output — that is the Runtime's responsibility.
 
-  1. Build the request (the **only** dynamic input is the worktree source path; the gate set,
-     commands, enabled flags and blocking policy are **not** restated here — the Registry is
-     the single source of truth):
+  1. Build the request. The gate set, commands, enabled flags and blocking policy are
+     **not** restated here — the Registry is the single source of truth.
+
+     **`inputs.src` is a source-root set resolved by Context, not a fixed directory
+     contract.** `<worktree>/src` below is **only the single-module example**:
+
+     | worktree shape | source roots |
+     |---|---|
+     | single module | `<worktree>/src` |
+     | multi-module | each `<worktree>/<module>/src` |
+
+     `src` means the **source tree**: it is **not** narrowed to `src/main/java`, and
+     `src/test/java` **stays in scope** (a single-module `<worktree>/src` already
+     contains it, so the multi-module form must be equivalent).
+
+     Resolve the set from the project context (`contexts/project-context.yaml`), using
+     `tools/checks/source_scope.py`. This stage **must not guess modules** and **must
+     not** invent a scope:
+
+     - **Never pass an empty string.** `""` is not "discover automatically" — the gate
+       would silently widen to scanning the whole worktree.
+     - **Never pass the worktree root.** It makes the gates pass while the scope is
+       wrong; that failure mode is a **silent false pass**, not an error.
+     - If the source roots cannot be resolved, **fail explicitly** — do not widen.
+
+     For the single-module case:
 
      ```json
      {
@@ -210,6 +233,9 @@ Formatting gate (Stage 6 Validation):
        "not_participating": {}
      }
      ```
+
+     For a multi-module worktree, invoke the Runner once per resolved source root and
+     require every invocation to succeed — do **not** merge them into one broader path.
 
      Write it to a temporary file and invoke the Runner **once**:
 
