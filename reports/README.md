@@ -171,6 +171,8 @@
 
 | 类型 | 主题 | 日期 | 文件 | 遗留待办 |
 |------|------|------|------|----------|
+| Review | P79 D2 集成契约审查（runtime-develop Gate 执行链只读审查 + D2-2 冻结设计；Stage 6 单点结论） | 2026-09-30 | `P79-D2-INTEGRATION-REVIEW.md` | —（D2 收口 Complete；N4/N3a/N3b 已随缺陷族闭合、A2 冻结、D1/N2 转 V2） |
+| Review | P79 V1 Gate Runtime 契约一致性审计（四份冻结契约互检 / 端到端闭环 / 缺陷族 N1-N5 / A-D 四类结论） | 2026-09-30 | `P79-V1-AUDIT.md` | —（全部结论已裁定；V1 已 FREEZE，`1f8483b`） |
 | Quarterly | 季度评估（E9） | 2026-08-06 | `QUARTERLY-REVIEW-2026-08-06.md` | Q4/Q5 下季度 |
 | Assessment | CLI 规范化评估 | 2026-08-06 | `CLI-STANDARDIZATION-ASSESSMENT.md` | **C1 待办（明日执行）→ C2/C3/C4** |
 | Business | 业务仓 Java 格式治理建议（CLI 路线 v2：用户裁定不改 pom，C2 校准定稿） | 2026-09-03 | `SPOTLESS-FORMAT-GATE-PROPOSAL.md` | 待业务侧拍板 master 基线执行与 Checkstyle 引入；工具链已入库（c7eef0b/b5e9f70） |
