@@ -53,9 +53,11 @@ format-jdt-c2 {src} --batch --changed --json [--skip]
 > 让 runtime 静默降级格式门禁，正是本工作区一直在消除的
 > 「Task Verification 与 Repository Baseline 混在一起」的同族问题。
 """
+import atexit
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -64,8 +66,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 EMPTY_HOME = "/tmp/opencode/a2-empty-home"
 
-# 有真实 JDT 违规的源目录：用于「skip 不得掩盖质量失败」
-DIRTY = "/tmp/opencode/blind/src"
+# 有真实 JDT 违规的源目录：用于「skip 不得掩盖质量失败」。
+# 自包含夹具（2026-10-10）：源在仓内 cli/tests/fixtures/dirty-src/，运行时复制到
+# 非 git 临时目录——门禁 --changed 在非 git 目录回退全量扫描，确定性触发违规；
+# 此前硬编码 /tmp/opencode/blind/src，随机器 /tmp 清理丢失后 5 个测试退化为
+# input/failed。夹具缺失时 copytree 在导入期直接报错，不再静默假通过。
+_FIXTURE_SRC = REPO / "cli" / "tests" / "fixtures" / "dirty-src"
+_DIRTY_TMP = tempfile.mkdtemp(prefix="a2-dirty-src-")
+atexit.register(shutil.rmtree, _DIRTY_TMP, ignore_errors=True)
+DIRTY = str(Path(_DIRTY_TMP) / "src")
+shutil.copytree(_FIXTURE_SRC, DIRTY)
 
 
 def _load(name, rel):
