@@ -18,11 +18,32 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-09-29
-mode: on-demand
-next_maintenance: '2026-10-06'   # weekly 节奏保持 +7d（本轮为连续 on-demand 专项，
-                                 # 2026-10-05 原定到期日顺延 1 天以对齐实际节奏）
+last_run: 2026-10-10
+mode: weekly
+next_maintenance: '2026-10-17'   # weekly 节奏 +7d（本次补上 2026-10-05 逾期周检）
 last_findings:
+- >-
+  weekly 周检（2026-10-10，计划内；next_maintenance 2026-10-05 逾期，用户授权）：
+  F1 修复 —— test_skip_semantics 硬编码 /tmp/opencode/blind/src 夹具丢失致 5 用例退化
+  （format-jdt-gate 在源目录不存在时先行 input/failed，遮蔽 env/check 判定），改自包含夹具
+  （仓内 cli/tests/fixtures/dirty-src/ + 导入期 copytree 到非 git 临时目录，--changed 回退
+  全量扫描确定性触发；提交 3528a77；15/15 + 全量 1157 OK，真实 JDT 非空转核验）。
+  F3+F5 修复（a941503）：P79 两份评审（D2-INTEGRATION-REVIEW / V1-AUDIT）补登
+  reports/README.md；aic-maintain.md 的 context-audit 裸调用改 --recent（裸调用只打印 usage）。
+  F2 留债登记：repo-lint WARN 97→220（英文代码注释 80→202，+122 = 09-28 后新文件 98 +
+  既有文件（memory.py 等）新增 24，集中在 09-28~09-30 P71/P76/P78/P79 批次；机制缺口 =
+  pre-commit 不含 Rule 2 注释语言检查、实施批次收尾只核对 BLOCKER/ERROR）→ 预防建议
+  （提交期 Rule 2 覆盖）待另行立提案，存量 202 条不清洗。P71 知识生命周期首条基线：
+  generated/triaged/promoted = 5/5/5，redirected/discarded = 0/0，by_type change-impact 5；
+  运行分母 develop 9/review 2/bugfix 0/change-impact 1 = 12，捕获率 0.42（下界口径）；
+  快照 metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl（watermark 20260929-170742）；
+  develop 0/9 记为观察项（样本方向，不预判），四周后复核。周度专项：依赖图 42 条目/4 层
+  0 真实环；孤儿 0；重复 9 组为有意复用；健康评分 13 通过/0 失败/2 N/A → HEALTHY。
+  报告 MAINTENANCE-2026-10-10.md 已登记索引；language-gate PASS（cjk 0.44）。门禁：check.py
+  PASS（仅余提示类：7 开放提案/4 open items）· 1157 单测 OK · repo-lint 0-0-220（债务登记）·
+  path-audit 0 broken · workflow-command-audit 0-0-0 · proposal-audit 0/0（74 proposals）·
+  quick-check OK/findings 0。指标 09-28→10-10：Governance 63→67（4 个已记录新文件），
+  Skills/Workflows/RFC/Templates 持平。next_maintenance → 2026-10-17。
 - >-
   on-demand 连做四轮（2026-09-29，用户逐项确认推进）：①P22:143 交互向导循环检测入库
   （cli/tests/test_wizard_loop_guard.py，7 用例，**6 条门禁逐条短路自证**；open items 5→4；
