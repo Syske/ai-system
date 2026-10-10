@@ -122,3 +122,47 @@ Scope:
 - The key lives in **db 0** (`cool.common.redis.db=0` / `redis.host.uri ...:6379/0`);
   the same instance also has confusingly similar keys such as `quota.redis.host.uri` (**db 90**) — when parsing config, match `^redis.host.uri` exactly, otherwise you may flush the wrong DB.
 - Verification points: the **order** of `516201 MIGRATE_BLACKWHITE_DENIED` (outside whitelist) and `516202` (parameter-level): whitelist evaluation precedes parameter validation (verified: after disabling the whitelist, even an "empty list" returns 516201).
+
+## Cross-bucket copy AccessDenied: check the principal dimension before the key dimension (2026-10-10, verified)
+
+- A document-migration copy from the security bucket to the public bucket failed in production with
+  `AliCloudResourceAdapter - copyObject fail ... [ErrorCode]: AccessDenied / PolicyType: ResourceGroupLevelIdentityBasedPolicy / AuthPrincipalType: SubUser / NoPermissionType: ImplicitDeny`.
+  The business report framed it as a data-layout problem ("the key must be changed; the DB-stored key has a
+  permission problem"), and the first analysis version followed that direction.
+- Actual root cause: the target-bucket write was attempted with the SOURCE-storage AK. Authorization binds to the
+  calling principal — under cross-account / cross-bucket access, `AccessDenied` is almost always a principal
+  authorization gap, not a resource-naming problem; no key-layout change could fix it.
+- Evidence: RM `DocOssCopyExecutor#buildSourceAdapter` injects only the source-storage `fullAccessKeyId/Secret`
+  into a single OSSClient; `git grep "public\.oss"` across the RM branch finds no public-storage credential
+  injection point at all.
+- **Discipline**: read `AuthPrincipalType` / `PolicyType` / `NoPermissionType` before trusting the symptom's
+  wording. When access to another system's resource fails, first ask "which principal is calling", then maybe
+  "what is the resource called". Verify the credential dimension before designing any key change.
+
+## Migration object-key layout is locked by consumer-side string parsing (2026-10-10, verified)
+
+- The migration copies OSS objects security→public keeping the source key unchanged
+  (`DocOssCopyExecutor.java:281` — `copyObject(sourceKey, targetBucket, sourceKey)`), but a downstream consumer
+  fixes the accepted layout: KA `DocumentService#createDocTranscode` hardcodes the IMM `srcUri` as
+  `oss://<bucket>/<documentId>` (`DocumentService.java:375`), and the read side parses `path.split("previewdoc/")[1]`
+  (`BizCourseResourceService.java:5251`). The contract (`migration.contracts.md §1.5`) states the srcUri, but no
+  runtime assertion and no test covers "reply newPath ≠ resource id".
+- **Discipline**: a cross-service "data shape" contract (object-key layout) is not an interface contract — no
+  schema, no version, no test; it exists only inside concatenated strings. Changing the target key layout breaks
+  consumers silently and deeper than the original failure. Impact analysis for any key change starts by finding
+  who parses the current shape out of strings.
+
+## "Object key" requirements: identify which field the key refers to before moving (2026-10-10, verified)
+
+- In the document migration, "the object key" was referred to by three different identifiers:
+  `biz_course_resource.id` (Long idWorker), `biz_course_resource.video_id` (the document OSS key, extension
+  stripped) and `resource_info._id` (Mongo random string). A contract comment ("the key is the resource id")
+  conflated them, and two successive plan revisions built on it were invalidated — first a key-layout change
+  (wrong direction), then target key = resourceId (conflicts with the existing videoId naming rule, two rules in
+  one bucket).
+- Resolution: keep the source key as the target key — on the DB switch `setVideoId` applies only when
+  `newVideoId` is non-null (`MigrationSwitchServiceImpl.java:236`) and migration replies never carry it, so
+  `video_id` is unchanged by design.
+- **Discipline**: "key" is the most per-layer-named word in a cross-system chain. A contract locks field names,
+  not business meaning. When ≥2 candidate fields exist, derive the answer from the read-side parsing code
+  (`BizCourseResourceService.java:5248-5252`), never from a doc comment.
