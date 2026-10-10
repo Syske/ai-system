@@ -86,6 +86,7 @@
 | Implemented |  |  | `P79-D2-INTEGRATION-REVIEW.md` |
 | Implemented |  |  | `P79-V1-AUDIT.md` |
 | Implemented | `aic-command` Authoring Command | 2026-08-05 | `P8-COMMAND-AUTHOR.md` |
+| Proposed | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026-10-10 | `P81-COMMENT-LANGUAGE-GATE.md` |
 | Implemented | `aic-skill-launch` Skill Launcher | 2026-08-05 | `P9-SKILL-LAUNCHER.md` |
 
 ## 当前遗留（未关闭）
