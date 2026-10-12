@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Implemented**（批次 1；批次 2 defer，见 Implementation Record） |
+| Status | **Implemented**（批次 1 + 批次 2；批次 2 遗留 ③ 已于 2026-10-13 补齐，遗留 ② 部分，见 Implementation Record） |
 | Type | Enhancement（wizard 交互 UX 系统化审计；触及 cli/services/wizard + 工作流提示词，走 §12） |
 | Author | AI Maintainer |
 | Created | 2026-08-25 |
@@ -67,7 +67,7 @@ P37 解决了「**哪些**参数必填/可选/自动推导」（输入契约层�
 |---|---|---|---|---|---|
 | analysis | 1+2（Analysis Target 必填） | 收尾 launch 确认 | 逐项问、可空 | 无 | n/a |
 | bootstrap | 0+1（Environment 带默认） | 收尾确认 | 默认值预填 | 无 | n/a |
-| bugfix | 2+4 | 收尾确认 | Mode 带默认 | 无（澄清节奏见 runtime-bugfix，批次 2） | 部分（3+ 次失败 STOP 未 @keep） |
+| bugfix | 2+4 | 收尾确认 | Mode 带默认 | 无 | ✅ **Rule of Three 已 @keep**（2026-10-13 补，批次 2 遗留 ③） |
 | change-impact | 2+4 | 收尾确认 | Base Branch 带默认 | 无 | n/a |
 | code-review | 1+6 | 收尾确认 | Base Branch 带默认 | 无 | n/a |
 | dev-setup | 0+3（全推导） | 收尾确认 | 逐项问（批次 2：静默推导候选） | 无 | n/a |
@@ -81,7 +81,13 @@ P37 解决了「**哪些**参数必填/可选/自动推导」（输入契约层�
 | **spec** | 1+3（Change ID 必填） | 收尾确认 | 逐项问 | 无 | ✅ **一次一个问题 + 多方案 + grilling @keep** |
 | verify | 0+3 | 收尾确认 | 逐项问 | 无 | n/a |
 
-> 批次 2 候选（defer）：① dev-setup/develop/review/verify/release 全推导字段的「静默推导 + recap」呈现（需 wizard 改动）；② 非 main-chain 工作流澄清行为约束评估；③ bugfix「3+ 失败 STOP」行 @keep 化。
+> **批次 2 候选的最终状态（2026-10-13 核对）**：
+> ① dev-setup/develop/review/verify/release 的「静默推导 + recap」✅ **已实施**（批次 2 收口时随
+> `SILENT_DERIVE_WORKFLOWS` 一并落地，原脚注「defer」已过时）；
+> ② 非 main-chain 工作流澄清行为约束评估 ⏳ **部分** —— bugfix 的 Rule of Three 已于 2026-10-13
+> 补齐（遗留 ③ 同批），**其余非主链工作流（analysis / bootstrap / change-impact / code-review /
+> hotfix-test-doc / knowledge / proposal / release）尚未逐项评估**；
+> ③ bugfix「3+ 失败 STOP」@keep 化 ✅ **已完成** 2026-10-12。
 
 ## 5. Proposed Changes（具体改动清单，待批准实施）
 
@@ -154,3 +160,33 @@ Applied per approval (OPERATIONS §12 → Implement → Validate)：
   6. **note 内联高亮**：`_paint_note` 组件（`**` 段 → bold-cyan，其余 dim；fallback 剥标记），
      Task ID / Related Issue(s) note 加详 + 关键术语高亮。
 - 验证：296 OK（+2 task_card_summaries 测试）、check.py PASS、pty 实测（header 保留/无重复 manual）
+
+**遗留补齐（2026-10-13，巡检期间发现并修复）**
+
+巡检时按「评估现有工作流与命令」的需求回查本提案，发现批次 2 登记的 ②③ 未关闭，且脚注与实际
+状态不符。处理如下：
+
+1. **③ bugfix「3+ 失败 STOP」@keep 化 —— 已修复。**
+   缺陷现象实测：`templates/runtime/runtime-bugfix.md` Phase 3 的
+   「If 3+ fix attempts have failed: STOP and question the architecture」
+   在骨架化后**完全消失**（`_skeletonize_runtime` 只保留 Phase 标题 + 每阶段第一句要求，
+   该行位于 Phase 中部且未标记）。**AI 在 bugfix 流程中看不到这条约束。**
+   处置：行尾加 `<!-- @keep -->`。验证：骨架化后命中该行、`@keep` 标记零泄漏、
+   Phase 3 标题保留；骨架 1996 字符。
+2. **回归测试**（`cli/tests/test_prompt_builder.py`，+2 例）：
+   - `test_bugfix_rule_of_three_reaches_prompt` —— 断言该约束必须出现在提示词中
+   - `test_keep_marker_never_leaks_into_prompt` —— 断言 `@keep` 不得泄漏到面向 AI 的文本
+     （遍历 bugfix/develop/prepare/review/spec）
+   **Failure-Proof 实测**：撤掉 `@keep` → 前者失败；加回 → 28 例全绿。
+3. **② 非 main-chain 工作流澄清行为约束评估 —— 部分完成。**
+   本次仅处理 bugfix 一项。**其余 8 个非主链工作流未逐项评估**：
+   analysis / bootstrap / change-impact / code-review / hotfix-test-doc / knowledge /
+   proposal / release。评估表「行为约束到达提示词」列仍为 n/a —— **n/a 表示未评估，
+   不表示无需约束**；后续若发现其中某个确有交互规则，同样需走 @keep 路径。
+4. **脚注与实际状态不符已更正**：原脚注把 ①「静默推导 + recap」列为 defer，
+   但该项已在批次 2 收口时随 `SILENT_DERIVE_WORKFLOWS` 落地。**文档状态落后于实现**
+   是本轮发现的第二类问题（第一类是约束未达提示词层）。
+
+**本提案暴露的可复用教训**：`@keep` 依赖**逐行判断「哪句是交互规则」**，漏标**不会有任何
+报错** —— 约束静默消失、流程照跑，只是行为不再受约束。因此新增交互类约束时，
+**必须同时加一条断言「该约束出现在提示词中」**，否则等同未实现。

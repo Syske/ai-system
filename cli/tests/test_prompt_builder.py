@@ -225,6 +225,38 @@ class TestFieldContract(unittest.TestCase):
             prompt,
         )
 
+    def test_bugfix_rule_of_three_reaches_prompt(self):
+        """P38 批次 2 遗留 ②：bugfix 的「Rule of Three」必须到达提示词层。
+
+        缺陷现象（修复前实测）：`## Rule of Three` 下的
+        「If 3+ fix attempts have failed: STOP and question the architecture」
+        在骨架化后**完全消失** —— 骨架只保留 Phase 标题与首条要求，
+        该约束位于 Phase 3 内部且未被 @keep 标记，故 AI 看不到「三次失败即停、
+        质疑架构」这条行为约束。
+
+        与 base @keep 用例同源（都属「机制写了但没到提示词层」），但本条
+        是**漏掉**而非**未实现** —— 所以用「必须在 prompt 中出现」作为断言。
+        """
+        prompt = self.builder.build("bugfix", {})
+        self.assertIn(
+            "If 3+ fix attempts have failed",
+            prompt,
+            "bugfix 的 Rule of Three 行为约束必须出现在 runtime 骨架中（P38 批次 2 遗留）",
+        )
+        self.assertIn("question the architecture", prompt)
+
+    def test_keep_marker_never_leaks_into_prompt(self):
+        """@keep 是骨架化的控制标记，不得泄漏到面向 AI 的提示词里。
+
+        泄漏会让 AI 把 `<!-- @keep -->` 当成可见文本或指令内容。
+        """
+        for wf in ("bugfix", "develop", "prepare", "review", "spec"):
+            prompt = self.builder.build(wf, {})
+            self.assertNotIn(
+                "@keep", prompt,
+                f"{wf} 的提示词泄漏了 @keep 标记",
+            )
+
 
 class TestPhaseContractInjection(unittest.TestCase):
     """P76 S2: the Phase Contract must reach the prompt.

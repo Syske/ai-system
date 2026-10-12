@@ -160,7 +160,7 @@ Root Cause Report
 
 ## Rule of Three
 
-If 3+ fix attempts have failed: STOP and question the architecture.
+If 3+ fix attempts have failed: STOP and question the architecture. <!-- @keep -->
 - Each fix revealing new problems in different places = architectural issue
 - Discuss fundamentals with your human partner before attempting more fixes
 - This is NOT a failed hypothesis — this is a wrong architecture
