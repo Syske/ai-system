@@ -18,10 +18,32 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-10
+last_run: 2026-10-12
 mode: weekly
-next_maintenance: '2026-10-17'   # weekly 节奏 +7d（本次补上 2026-10-05 逾期周检）
+next_maintenance: '2026-10-19'   # weekly 节奏 +7d（2026-10-10 已补做 2026-10-05 逾期周检，本次按期）
 last_findings:
+- >-
+  weekly 周检（2026-10-12，计划内按期）：零 blocker / 零 error。quick-check verdict OK（findings 0）·
+  repo-lint 39-0-0-220 · path-audit 0 broken / 0 absolute-outside · workflow-command-audit 0-0-0 ·
+  check.py PASS（2 已知 warning）· language-gate PASS · proposal-audit 0 gate err / 0 gate warn。
+  maintain-delta 判定 CHANGED 但范围仅 reports（自 10-10 起 1 提交 / 3 文件），按建议只跑 proposal-audit 子集。
+  M1（留债，持平）：repo-lint WARN 220 与上期持平，全部为 Rule 2 英文代码注释；工作树干净、提交仅 ff10f64
+  （docs(P81) 立项），无新增批次；预防机制由 P81 承载，存量 202 条不清洗。M2：提案盘面延续 8 开放提案
+  （P42/P46/P67/P68/P73/P75/P77/P81）+ 4 open action item，处置归属已登记（reject 仅 P28:46，触发条件未到）。
+  一致性抽查 7 项全过：注册表 17 文件键集仅 name/workflow/runtime/version（未回流 inputs/outputs/next）；
+  .aic-state.yaml 6 个 project + 6 个 last_change 目录全部存在，missing=none；run-log 覆盖 —— 工作树干净，
+  无未提交变更即无需归因。周度专项：依赖图与上期同构（3 处 doc-only 提及环：java-maven↔idea-build、
+  review↔review-changes、explore↔explore-codebase，非真实依赖）；孤儿资产 0（skills 34 目录 / 39 SKILL.md）；
+  指标五项全部持平（Skills 39 / Workflows 16 / RFC 14 / Governance 67 / Templates 27）。
+  P71 知识生命周期 5 计数全零：generated/triaged/promoted/redirected/discarded = 0/0/0/0/0，Inbox
+  governance/memory/drafts/ 为空故无逐候选丢弃理由；triage 只读检查目录，未引用任何候选为知识、未写入
+  Inbox 路径。运行分母：watermark 20260929-170742 之后四类仪表化工作流日志新增 0 个（上期 12 条已全部入账，
+  最新 review-20261010-175543.md，其后仅 maintain / git-push / verify），分母 0 → 捕获率不可计算、不做解读；
+  累计口径维持 5/12 = 0.42（下界），develop 0/9 观察项复核顺延至 2026-11-07 前后。快照已追加
+  metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl（files 原样保留）。logs recycle 扫描：无新增
+  ≥2 次复现的未捕获观察，5 条 change-impact 候选已于 0b1583a 全部晋升并提交，**无新增捕获/machine-config/提案待立**。
+  本次零修复动作、零新增结构建议（无「轻微可确认修复项」；M1/M2 均属留债/存量，按 OPERATIONS 11 仅建议不擅改）。
+  报告 reports/MAINTENANCE-2026-10-12.md，索引已登记 reports/README.md。下次巡检 2026-10-19。
 - >-
   weekly 周检（2026-10-10，计划内；next_maintenance 2026-10-05 逾期，用户授权）：
   F1 修复 —— test_skip_semantics 硬编码 /tmp/opencode/blind/src 夹具丢失致 5 用例退化
