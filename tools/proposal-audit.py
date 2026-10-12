@@ -68,6 +68,34 @@ IMPL_RECORD = re.compile(r"^## Implementation Record", re.MULTILINE)
 # 致使 text[m.start():].splitlines()[0] 取到空串、开放项文本丢失（2026-09-21 修复）。
 OPEN_TODO = re.compile(r"^[ \t]*-[ \t]*\[[ \t]*\][ \t]*(?P<text>.*)$", re.MULTILINE)
 
+# proposal-policy §1.2（2026-10-13 生效）：提案须含外部实践调研。
+# 判定式刻意宽松 —— 只认「有 §3.1 小节且小节非空」这一个机械事实，**不**去解析内容质量：
+# 「有出处 / 有取舍 / 有映射」三条判据由评审在 §3 step 4 把关。
+# 门禁只能证明「写了」，不能证明「写对了」；把它说成后者即门禁越权。
+# 确无外部对应实践者，允许在该节写明原因（§1.2.3）—— 内容非空即可，不判其真假。
+EXTERNAL_REF_HEAD = re.compile(r"^##+[ \t]*3\.1\b[^\n]*\n", re.MULTILINE)
+NEXT_TOP_HEADING = re.compile(r"^##[ \t]+(?!#)", re.MULTILINE)
+CREATED_LINE = re.compile(r"^\|\s*Created\s*\|\s*(\d{4})-(\d{2})-(\d{2})", re.MULTILINE)
+
+# 生效日：此前的存量提案不追溯（proposal-policy §1.2.5）。
+EXTERNAL_REF_EFFECTIVE = (2026, 10, 13)
+
+
+def _has_external_ref(text):
+    """True when a §3.1 heading exists and its body is non-empty."""
+
+    m = EXTERNAL_REF_HEAD.search(text)
+
+    if not m:
+        return False
+
+    rest = text[m.end():]
+    nxt = NEXT_TOP_HEADING.search(rest)
+
+    body = rest[:nxt.start()] if nxt else rest
+
+    return bool(body.strip())
+
 
 def _status(text):
 
@@ -114,6 +142,23 @@ def audit():
         )
 
         has_impl = bool(IMPL_RECORD.search(text))
+
+        # proposal-policy §1.2：Created ≥ 生效日的提案须有 §3.1 外部实践调研。
+        # 只产出 WARN，不产出 ERROR（§1.2.5 分阶段收紧）。
+        created = CREATED_LINE.search(text)
+
+        if created and tuple(
+            int(created.group(i)) for i in (1, 2, 3)
+        ) >= EXTERNAL_REF_EFFECTIVE:
+
+            if not _has_external_ref(text):
+                warnings.append(
+                    f"{p.name}: filed on/after {EXTERNAL_REF_EFFECTIVE[0]}-"
+                    f"{EXTERNAL_REF_EFFECTIVE[1]:02d}-{EXTERNAL_REF_EFFECTIVE[2]:02d} "
+                    f"but no §3.1 external-practice reference "
+                    f"(proposal-policy §1.2; if genuinely none applies, "
+                    f"state why explicitly)"
+                )
 
         if (
             status.lower() == "approved"

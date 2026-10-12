@@ -46,6 +46,44 @@
 3. **无「劣化」语义**：现有门禁判「是否合规」，不判「**是否变差**」。劣化的定义需要**改动前后对比**（`--changed` 增量语义已有，可复用）。
 4. **形态约束**：治理禁止机会性重构（保 diff 可评审）→ 本能力**不能**做成 develop 内自动改写，只能做成独立、需授权的「检测→建议」，执行另论。
 
+## 3.1 外部成熟实践（2026-10-13 补，见 proposal-policy §1.2）
+
+> **本节为事后补做（2026-10-13，proposal-policy §1.2）。**
+>
+> **先更正一处 AI 误判**：本提案初评时被判为「闭门造车」，理由是未引用 ArchUnit 一类成熟工具。
+> 复核发现 **§1.3 已于 2026-09-23 完成外部依据的一手核验**（MSR 2026 arXiv 2601.20160、
+> AIware 2026 arXiv 2605.21453，含「✅ 准确但语境不同」等判定），**该初评错误，撤回**。
+>
+> 本节仍有必要补，因为 §1.3 解决的是「**问题是否真实**」，而本提案实施时反复需要的
+> 「**存量已知问题如何合法豁免、规则失败如何分级**」两项机制，§1.3 未涉及且此前无出处。
+> 下面补的正是这两项。
+
+### 采纳
+
+| 外部做法 | 出处 | 对本提案的意义 |
+|---|---|---|
+| 架构规则作为**可执行测试**表达，用普通单测框架跑 | ArchUnit（TNG/archunit；1.0.0 由 Peter Gafert 2017 发布，InfoQ 2022-10 报道） | 支持本提案「检测能力落在门禁/测试层，不新增 Runtime/Workflow」的定位 |
+| **分层 / 切片 / 循环依赖**三类规则原语：`slices().matching(..).should().beFreeOfCycles()` | ArchUnit User Guide | 我们 `dependency-graph.py` 已在做依赖与环检测 —— **概念已对齐**，应比对其语义（切片 vs 目录树）而非另立一套 |
+| **规则 severity 分级 + warn-on / fail-on 阈值** | jQAssistant User Manual（`jqassistant.analyze.report.warn-on-severity` / `fail-on-severity`） | 我们已有 WARN/ERROR 概念，但**缺「阈值化」**。应引入「按级别决定是否阻断」的配置，与 P81 的分级拦截对齐 |
+| **baseline 机制**：已知违规写入 `jqassistant-baseline.xml` 提交 VCS，后续执行不再报告 | jQAssistant User Manual | **这是「存量豁免 + 新增拦截」的成熟实现**，正是本提案 §4.1/§4.2 阈值问题的外部答案。应作为本提案及 P81/P82/P83 门禁设计的统一参照 |
+| 概念（concept）返回空时产出 warning 而非静默 | jQAssistant User Manual | 与本 run 修复的 `path-audit` 静默忽略参数同源问题；印证「显式失败」原则 |
+
+### 不采纳
+
+| 不采纳 | 理由（结合本系统实际） |
+|---|---|
+| 引入 ArchUnit / jQAssistant 本身 | 其价值前提是**分析 Java 字节码**。本提案治理对象是 markdown 资产 + Python CLI，该前提不成立 —— 引入即是无消费者的复杂度 |
+| 把业务项目的 Java 架构约束纳入本提案 | 业务侧 Java 分层/包依赖应由业务项目自行用 ArchUnit 承担。ai-system 提供的是**治理范式**，不是替业务选型；纳入即越层与范围膨胀 |
+| 「先重构再检测」路线 | ArchUnit/jQA 的实践顺序是**先写约束再逐步修正**；我们同样应先声明规则 + baseline，而非先做结构重构 |
+
+### 映射
+
+落在 **standards + tools + 门禁 wiring**（与提案 Type 一致）：规则定义进 standards，检测实现进
+`tools/checks/`，分级与 baseline 参照 jQA 语义。**不改 Runtime / Workflow，不新增 Skill 分层**。
+依赖与环检测能力与 `tools/dependency-graph.py` 共用，**不重复实现**。
+
+---
+
 ## 3. Options
 
 ### 3.1 Option A — 全面引入（DesigniteJava + 自动重构执行 + 多 Agent 拆分）
@@ -126,4 +164,5 @@
 
 | Reviewer | Decision | Date |
 |---|---|---|
+| 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：初判**有嫌疑**，复核**误判撤回**（§1.3 已于 2026-09-23 一手核验 arXiv 2601.20160 / 2605.21453）；§3.1 改补 severity 阈值与 baseline 机制。 |
 | User (AI Maintainer operator) | **Approved（立案，2026-09-23）** — 范围限定 §3.2 Option B；阈值与实施触发见 §4.1/§4.2 | 2026-09-23 |

@@ -45,6 +45,41 @@ last_findings:
   本次零修复动作、零新增结构建议（无「轻微可确认修复项」；M1/M2 均属留债/存量，按 OPERATIONS 11 仅建议不擅改）。
   报告 reports/MAINTENANCE-2026-10-12.md，索引已登记 reports/README.md。下次巡检 2026-10-19。
 - >-
+  **M3 追加（2026-10-12 收尾阶段新发现，非计划内巡检项）** —— 为撰写对外推荐材料核对产物时触发：
+  **tools/path-audit.py 静默忽略 --repo-root 参数**。根因：第 5 行写死 AIS = Path(__file__).resolve().
+  parents[1]，全文无 argparse，参数被接收但不生效。实测三次调用（不传 / 传项目工作区 / 传 /tmp）返回
+  **逐字节相同**的 files=269 refs_checked=923。危害高于崩溃 —— 对从未扫描过的目录给出「no broken path
+  dependencies」的自信结论，制造虚假安全感；后果是**项目工作区路径依赖当前无法审计**，而这正是「产物散落」
+  类问题唯一可机器验证的抓手。为何未捕获：现有单测全部在默认根下跑。修复方向（**未实施，待授权立项**）：
+  ① 接 argparse 使 --repo-root 真正生效、默认值保持 ai-system 自身以向后兼容；② 无法解析时显式非零退出，
+  杜绝静默回落；③ 补单测断言「换根目录时 files 计数必须变化」；④ AGENTS.md / tools/README.md 若已声明
+  该参数可用需同步注明限制。按 proposal-policy §1 属工具能力缺口（非单点文档漂移），应立项而非就地修。
+- >-
+  **提案流程外部实践约束 + 存量自查（2026-10-12 用户指示后追加）** —— 用户指出：巡检中提出的提案须借鉴
+  外部成熟方案与经验，**避免闭门造车，同时避免盲从**，并结合本系统实际考虑。已落为
+  **proposal-policy §1.2**（新增强制节，含三部分：采纳(带可查出处) / **不采纳(带具体理由)** / 映射到
+  本系统哪一层；并列出「盲从」的具体禁止项三类）+ **§3 流程新增第 2 步**（外部调研**必须早于评审** ——
+  依据会改变选项集合，评审后才调研等于让评审基于残缺选项）+ **§4 门禁增一项**（Created ≥ 2026-10-13
+  的提案须有非空 §3.1，**先 WARN，误报率可接受后再评估升级 ERROR**）+ 单测
+  cli/tests/test_proposal_external_ref.py（10 例，含 Failure-Proof：把判据退化为「只认标题存在」必须
+  被抓住 —— 实测确认 3 例失败）。机器校验**只判「写了」不判「写对了」** —— 三条判据由评审把关，门禁若
+  去判内容即越权。
+  **存量 8 份开放提案自查结果**：**6 份有嫌疑并已补 §3.1**（P42 Diátaxis/ADR 社区 · P46 jQAssistant
+  baseline+severity/evidence attestation · P68 Diátaxis handover 类型 · P73 Gerrit change/patchset ·
+  P75 Anthropic context engineering + Lost in the Middle + progressive disclosure · P81 golangci-lint
+  --new-from-rev + 提交期增量适用边界）；**P67 初判有嫌疑，复核判定为 AI 误判并撤回**（§1.3 已于
+  2026-09-23 完成一手核验，含 MSR 2026 arXiv 2601.20160 与 AIware 2026 arXiv 2605.21453）——
+  该撤回已在提案内明文记录，**误判本身不隐去**；P67 §3.1 改补 severity 阈值与 baseline 机制。
+  **P77 分两层**：评估对象（Hindsight）层 §2 已有 40 处一手核查，不构成嫌疑；**Option C 自建两层记忆
+  部分存在对照缺口**（未与 MemGPT/Letta 分层机制、Zep/Graphiti 图谱化检索对照），登记为 Option C
+  进入 Approved 前的实施前置补件。
+  **调研实质改变了提案内容**（非走过场）：P75 §1.2「token 不是动机、治可维护性」的断言被修正 ——
+  Anthropic 明确 attention budget 是有物理基础的有限资源；并新增边界「**只允许一级渐进披露，二级路由
+  有害**」（arXiv 实证 "progressive disclosure buys context, not intelligence"）。P73 补上自陈缺口
+  「报告只记分支名不记 SHA」的业界成熟对应物（Gerrit patchset 编号）。P81 补上一条原提案未提的约束：
+  提交期增量**只适用于逐行可判定规则**，跨文件契约检查不得同法进入 pre-commit。
+  另新增 P82（变异验证）与 P83（release 报告覆盖门禁），两者 §3.1 均已含外部依据。
+- >-
   weekly 周检（2026-10-10，计划内；next_maintenance 2026-10-05 逾期，用户授权）：
   F1 修复 —— test_skip_semantics 硬编码 /tmp/opencode/blind/src 夹具丢失致 5 用例退化
   （format-jdt-gate 在源目录不存在时先行 input/failed，遮蔽 env/check 判定），改自包含夹具

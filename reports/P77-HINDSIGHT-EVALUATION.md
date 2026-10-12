@@ -167,6 +167,43 @@ Hindsight Cloud（**则数据出境到第三方**）。
 
 ---
 
+## 3.1 外部成熟实践（2026-10-13 补，见 proposal-policy §1.2）
+
+> **本提案的特殊性**：它本身即是对外部系统（Hindsight）的评估，因此「是否闭门造车」
+> 的问法与其它提案不同 —— 需分两层判定。
+
+### 第一层：评估对象（Hindsight）—— 不存在闭门造车
+
+本提案已对该外部系统做了**一手核实并多次独立复核**（含 ★ 数 / commit 数 / 仓库状态 /
+README 关键段落，并发现并纠正了外部评委 §8 文字与 §9 图自相矛盾等 8 项事实）。
+**逐条重核外部结论、明确列出不采纳项**，正是 §1.2 要求的三条判据。
+
+### 第二层：自建部分（Option C）—— 存在缺口
+
+提案的 Option C 是「零安装自建两层记忆」，这一部分**未与外部记忆架构设计对照过**：
+
+| 应对照的外部设计 | 本提案现状 |
+|---|---|
+| 代理记忆层的分层/分页机制（如 MemGPT / Letta 的虚拟上下文分层） | 未对照 |
+| 记忆图谱化与检索（如 Zep / Graphiti 类时序知识图谱） | 未对照 |
+| 记忆写入的冲突消解与更新策略 | 未对照 |
+
+→ **这是 P77 唯一真实的闭门造车嫌疑点，且限于 Option C 主体。**
+实施 Option C 前须补一次对照：确认自建的分层设计不是已有方案的退化复刻，
+并复核「固定 token 成本 0」这一前提在对照方案下是否仍成立。
+
+### 不采纳（对外部结论）
+
+提案正文已记录 5 项不采纳（`Directives 治理映射` / `Memory≠Knowledge 分层` / `Directive vs
+Disposition` / `write-scope` 等），此处不重复 —— **该不采纳清单已满足 §1.2「有取舍」判据**。
+
+### 映射
+
+落在 Option C 的设计评审环节，属**评审前补件**，不改动提案已裁定的结论（Hindsight 不引入、
+自建两层、v1 不解决引用计数）。补件未完成前，Option C **不应进入 Approved**。
+
+---
+
 ## 3. Options
 
 ### 3.1 Option A — 现在引入 Hindsight 作为 Runtime 依赖
@@ -905,6 +942,7 @@ Option D 的原文本就写明其弱点：
 
 | Role | Verdict | Notes |
 |---|---|---|
+| 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：评估对象层已做一手核查（§2，40 处外部核验）→ 不构成嫌疑；**仅 Option C 自建部分存在对照缺口**，已登记为实施前置。 |
 | 外部评委 | **有保留的推荐** | 「有价值，但不要作为 Runtime 基础设施直接引入；定位为 Knowledge Memory Layer 候选实现」；评分 P71 9/10、Hindsight 7.5/10 |
 | AI 二次评估 | **部分采纳 + 修正时间安排** | 认同定位（§1）；**不认同「下一阶段 PoC」**——顺序倒置（捕获产出 0，PoC 问题③无法回答）；提出 Option C 前置验证并追加触发条件 ④；补 4 条评委遗漏（其中 Memory Defense 是我们的硬需求、Disposition traits 是风险项）；指出评委 §8 文字与 §9 图自相矛盾；补 2 项未评估（LLM 成本、成熟度） |
 | 外部评委（二次） | **上调两项 + 新增 Directives 论断** | 「Knowledge Pages + Memory Defense 与你们架构高度同构」；Knowledge Pages ⭐⭐⭐⭐⭐、Memory Defense ⭐⭐⭐⭐⭐（硬需求）、Multilingual ⭐⭐⭐⭐⭐（Capture/Canonical 分层）；新增 `Disposition`(how to reason) vs `Directive`(what must be obeyed) 之别，提出治理映射构想；Observation 下调为非第一优先级 |

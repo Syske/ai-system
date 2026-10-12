@@ -72,6 +72,36 @@ repo-lint 全量扫描能发现 Rule 2（逐行定位 file:line），但只在 c
   `checks/secret_scan.py` 供 check.py 第 18 项 + pre-commit）——Rule 2 未按此模式
   抽出，导致「检测存在、接线缺位」。
 
+## 3.1 外部成熟实践（2026-10-13 补，见 proposal-policy §1.2）
+
+> **本节为事后补做。** 原提案的「存量豁免 + 新增拦截」策略方向正确，但未说明其来源与边界。
+
+### 采纳
+
+| 外部做法 | 出处 | 对本提案的意义 |
+|---|---|---|
+| **增量 lint `--new-from-rev` / `--new`：只报新引入的问题**；官方文档明写「对把 golangci-lint 集成进**既有大型代码库**非常有用」「在集成时修完全部既有问题不现实，**更好的做法是不允许新代码引入问题**」 | golangci-lint Configuration / pre-commit hooks 官方文档 | **本提案的核心策略不是发明，而是主流 lint 工具推荐的标准集成路径。**这大幅提高了方案的正当性 |
+| 增量模式的**适用边界**：「only modified files are linted, so linters that need to scan all files won't work as expected」 | golangci-lint `.pre-commit-hooks.yaml` 注释 | **本提案未提及的约束**：提交期增量只适用于**逐行可判定**的规则。Rule 2 适用；跨文件的 policy / workflow 契约检查**不得**以同样方式进 pre-commit。这条应写进提案避免日后误用 |
+| 提交期 hook 的标准接法：`entry: <linter> run --new-from-rev HEAD --fix`，`pass_filenames: false` | golangci-lint pre-commit hooks | 我们 `pre_commit_gate.py` 已按 staged files 运行，方向一致 |
+| 配置自身可校验（`config verify` 作为独立 hook） | 同上 | 可为 `pre_commit_gate.py` 的配置完整性增加自检，避免配置错误导致门禁**静默空跑**（与本 run `path-audit` 缺陷同类） |
+| severity 分级与抑制规则 | golangci-lint `severity` / `issues.exclude-rules` | 与 P67 §3.1 引用的 jQA 分级一致；本仓已有 WARN/ERROR，宜统一术语 |
+
+### 不采纳
+
+| 不采纳 | 理由（结合本系统实际） |
+|---|---|
+| `--fix` 自动修复注释语言 | 注释语言无法可靠自动判定「何为自然的中文表述」；自动改写会产生更差的文本。本提案只做检测与拦截 |
+| 以配置排除（exclude）代替分级 | 排除是「永久豁免」，本提案要的是「存量永久豁免 + 新增永不豁免」两态并存，分级机制已足够 |
+| 把 Rule 2 提升为 ERROR 全量拦截 | 存量 202 条会让门禁立刻全红 → 重复 P81 已识别的「门禁天天红即被绕过」链条。维持 WARN + 提交期拦截 |
+
+### 映射
+
+落在 **提交期门禁（`tools/pre_commit_gate.py`）+ repo-lint Rule 2 抽取共享模块**，
+与提案 Type 一致；不改 Workflow、不改 Runtime。
+复用既有 `--files` 子集模式，新增为**逐行可判定**的 Rule 2 检查，边界照 §3.1「适用边界」执行。
+
+---
+
 ## 3. Options
 
 ### Option A（推荐）— 行级增量提交门禁
@@ -175,5 +205,6 @@ pre-commit 新增检查项：staged 的 `cli/**/*.py`、`tools/**/*.py` 中，
 
 | Role | Verdict | Notes |
 |---|---|---|
+| 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有嫌疑**，已补 golangci-lint `--new-from-rev` 增量模式 + 提交期增量的适用边界。 |
 | User | **Pending** | 待确认：Option A 取舍；§5.6 边界（存量不清洗、另批治理）；实施窗口 |
 

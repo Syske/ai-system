@@ -120,6 +120,37 @@ grep -rn "runtime" tools/checks/*.py | grep -iE "size|line|len|100"
 
 ---
 
+## 3.1 外部成熟实践（2026-10-13 补，见 proposal-policy §1.2）
+
+> **本节为事后补做，且改变了本提案的一项核心判据。**
+
+### 采纳
+
+| 外部做法 | 出处 | 对本提案的意义 |
+|---|---|---|
+| 上下文是**有限资源、边际收益递减**；模型有 **attention budget**，每个新 token 都在消耗 | Anthropic《Effective context engineering for AI agents》 | 原提案 §1.2 断言「token 不是动机，本提案治可维护性」。**该断言需修正**：注意力预算是有物理基础的真实成本，不只是可维护性。本仓实测 runtime 全文 138,564 → 骨架 21,882 字符（省 84.2%）即是该机制的体现 |
+| 「找出**尽可能小的**高信号 token 集合」 | 同上 | **这比原提案的「400 行 WARN / 600 行 ERROR」更本质**。行数是代理指标，**高信号密度**才是判据。建议以二者并存：行数作快速门禁，高信号密度作设计要求 |
+| **渐进式披露（progressive disclosure）三级**：Level 0 仅名称 / Level 1 摘要（默认）/ Level 2 完整 / Level 3 含示例 | Anthropic 2025；token-budget-guard 等工程化实现 | 我们 `_skeletonize_runtime` 实测每模板只进 728–1926 字符，**已是 Level 1 默认行为** —— 提案 §1.2 的「先排除错误动机」结论依然成立（骨架化已解决 token 维度） |
+| **一级披露足够，二级路由无益甚至有害** | arXiv《Is Progressive Disclosure All You Need for Long-Context Agents?》：「Progressive disclosure buys **context, not intelligence**」；「a second routing level never reproduces this gain and sometimes breaks accuracy」 | **新增边界**：本提案的「契约下沉 base」（Option C）若变成两层路由即触此警告。须在 §5 明确**只允许一级**，不得叠加 |
+| U 形召回曲线：中间位置召回差 10–40%，关键约束须置于首尾 | Liu et al., *Lost in the Middle*, TACL 2024（arXiv:2307.03172）；context rot（research.trychroma.com） | 支持「契约下沉 base」把 `@keep` 关键约束保留在**骨架可见位置**；也说明**不能把最重要的约束埋进大段正文中部** |
+| 典型窗口 128K–200K token | arXiv SkillReducer §II-B | 供日后讨论「聪明区」数值时参照（此前内部口头用的 250k 缺乏出处） |
+
+### 不采纳
+
+| 不采纳 | 理由（结合本系统实际） |
+|---|---|
+| 引入自动压缩 / 技能体重构工具（SkillReducer 类） | 其目标是把**单体 skill 自动拆分为分层引用**。本仓 runtime 模板是**版本化受控资产**，且骨架化已解决 84% 的问题 —— 自动重写风险大于收益 |
+| 全面 prompt 压缩 / 折行 | 维持 P59 已否决的结论（实测折行收益 0.03%），外部文献也未支持「为省 token 改写措辞」 |
+| 以「上下文压缩率」作为门禁指标 | 压缩率是手段不是质量；Lost in the Middle 表明压得更小不等于理解更好。门禁须判**可维护性 + 高信号密度**，不判压缩率 |
+
+### 映射
+
+落在 **模板层（`templates/runtime/`）+ 门禁（`tools/checks/`）**，与提案 Type 一致；
+不改 Workflow、不改 Skills。复用既有 `_skeletonize_runtime` 与 `_merge_runtime_base`，不新建压缩机制。
+**本节使提案 §5 的体量门禁判据从「纯行数」升级为「行数 + 高信号密度」，并在 Option C 上追加一级披露约束**。
+
+---
+
 ## 3. Options
 
 ### 3.1 方案 A — 只补体量门禁（Fix 级，最小）
@@ -305,4 +336,5 @@ Reflection 段（126 行），改为 `runtime-base.md` 统一规定，各文件�
 
 | Role | Verdict | Notes |
 |---|---|---|
+| 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有嫌疑**，已补 Anthropic context engineering / Lost in the Middle / progressive disclosure；**并修正提案 §1.2「token 不是动机」的断言**。 |
 | User | **Pending** | 需裁定 §8 七项子决策。**关键前置澄清**（用户 2026-09-28 讨论中提出）：本提案动机是「可维护性」而非「token」（§1.2 已实测排除 token 动机）；若真实关切是「AI 读太多」，则应改 `prompt_builder` 骨架化策略而非模板 —— 请确认关切点归属 |

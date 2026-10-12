@@ -47,12 +47,13 @@ Applied per approval (OPERATIONS §12 → Implement → Validate):
 **Validation**: check.py / repo-lint / path-audit result
 ```
 
-**Rules**:
 - Section order is fixed (1 Problem → 7 Risks).
 - `Status`, `Review Log`, and `Implementation Record` are machine-readable fields
   (parsed by proposal-audit).
 - After the Review Log records a decision, `Status` MUST be updated to the
   corresponding state (see §2) and `reports/PROPOSALS.md` index synced.
+
+---
 
 ### 1.1 Sizing Triage
 
@@ -73,6 +74,50 @@ recording, JIT-load this file + OPERATIONS §12).
 > P-proposal — the typical over-processing that occurs when this triage rule is
 > absent. Future cases of the same kind should take the in-place bypass.
 
+## 1.2 External Practice Reference (MANDATORY)
+
+> 立项前必须调研外部成熟方案与经验。**闭门造车与盲从是两类同等失败**：
+> 前者重复已被解决的问题，后者把别人的结论脱离本系统实际照搬。
+
+### 1.2.1 Where it goes
+
+调研结论写入提案正文的 **§3.1 外部成熟实践**（置于 §3 Options 之前 ——
+先有外部依据，再谈本系统的选项），含三部分，缺一不可：
+
+| 部分 | 要求 |
+|---|---|
+| **采纳** | 外部做法 + **可查出处**（论文/会议/官方文档/成熟开源实现）+ 为什么适合本系统 |
+| **不采纳** | **明确列出不采纳什么及理由**。空缺即视为未完成调研 —— 只写「我们采纳 X」而不写「我们不采纳 Y 且不采纳 Y」是本节最常见的失效形态 |
+| **映射** | 外部方案落到本系统的哪一层、复用哪些既有机制、受什么既有约束限制（体量门禁、语言门禁、分层边界、存量豁免…） |
+
+### 1.2.2 三条判据（评审与门禁的检查项）
+
+1. **有出处** —— 结论须可追溯到具体来源，不接受「业界最佳实践」这类无源断言。
+2. **有取舍** —— 必须写明不采纳的部分及理由。理由须具体（成本/前提不成立/已被证伪/与本系统约束冲突），
+   不接受「不适合我们」这类空判。
+3. **有映射** —— 必须指明落在哪一层、复用什么。若外部方案的前提在本系统不成立，
+   须写出该前提是什么、本系统是否具备。
+
+### 1.2.3 允许「无外部参考」，但须说明
+
+确有内部独有问题的提案（如本仓自创机制、内部事故复盘）可无外部参考，
+但必须在 §3.1 写明**为什么本问题在外部无对应实践**，不得留空。
+
+### 1.2.4 「盲从」的具体禁止项
+
+以下三类即使外部主流如此，也**不得直接照搬**，必须在 §3.1 给出针对本系统的理由：
+
+- **与本系统分层边界冲突的机制**（把外部的执行层设计塞进 Runtime，或反之）。
+- **前提在本系统不成立的外部结论**（外部数据来自不同规模/技术栈/流程的实践）。
+- **引入无消费者的复杂度** —— 外部方案依赖的运行时（CI runner、branch protection 等）
+  本系统未必具备；机制可借形，设施不可假设存在。
+
+### 1.2.5 存量过渡
+
+本节自 2026-10-13 起生效。存量提案（`Created` 早于该日）**不追溯**：
+`proposal-audit` 仅对生效日之后创建的提案检查本节，且先以 **WARN** 起步，
+经维护评审确认误报率可接受后再评估是否升级为 ERROR
+（参照成熟实践的 warning → enforcing 分阶段收紧路径）。
 ## 2. Lifecycle
 
 | State | Meaning | Trigger |
@@ -92,15 +137,22 @@ recording, JIT-load this file + OPERATIONS §12).
 
 1. **Discover issue**: a gap found in practice / during an audit → generate a
    proposal (§1 template).
-2. **Index registration**: add a row in `reports/PROPOSALS.md` (status Proposed).
-3. **Review**: the user confirms direction (Approved / Rejected).
-4. **Status update**: sync the proposal's Status + PROPOSALS.md.
-5. **Implement**: OPERATIONS §12 (Analyze → Propose → Review → Approve → Implement
+2. **External practice research (MANDATORY, §1.2)**: 立项前调研外部成熟方案与经验，
+   产出提案 **§3.1 外部成熟实践**（采纳 + 出处 / **不采纳 + 理由** / 落到本系统哪一层）。
+   **闭门造车与盲从同等失败**：只写「业界最佳实践」而无源断言、或只写采纳而不写不采纳，
+   均视为未完成本步。确无外部对应实践的，须说明原因，不得留空。
+   **本步必须早于第 3 步** —— 依据会改变选项集合，在评审后才调研等于让评审基于残缺选项。
+3. **Index registration**: add a row in `reports/PROPOSALS.md` (status Proposed).
+4. **Review**: the user confirms direction (Approved / Rejected).
+   评审时按 §1.2.2 三条判据核对：有出处 / 有取舍 / 有映射。
+5. **Status update**: sync the proposal's Status + PROPOSALS.md.
+6. **Implement**: OPERATIONS §12 (Analyze → Propose → Review → Approve → Implement
    → Validate).
-6. **Record**: append an Implementation Record, Status → Implemented, sync
+7. **Record**: append an Implementation Record, Status → Implemented, sync
    PROPOSALS.md.
-7. **Audit recycle**: every maintenance run executes `tools/proposal-audit.py`
-   and evaluates leftovers (Proposed / unclosed action items).
+8. **Audit recycle**: every maintenance run executes `tools/proposal-audit.py`
+   and evaluates leftovers (Proposed / unclosed action items; proposals filed
+   since 2026-10-13 must carry §1.2).
 
 ## 4. Gate
 
@@ -114,6 +166,7 @@ recording, JIT-load this file + OPERATIONS §12).
 | `Implemented` but no Implementation Record | ERROR |
 | `reports/PROPOSALS.md` index disagrees with the proposal file's Status | WARN |
 | Leftovers exist (Proposed / unclosed `- [ ]` action items) | WARN (listed in the audit report) |
+| **`Created` ≥ 2026-10-13 但缺 §1.2 外部实践（或未写明无外部参考的原因）** | **WARN**（生效日存量不追溯；先 WARN 后评估升级，见 §1.2.5） |
 
 ## 5. Reference
 

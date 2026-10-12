@@ -30,6 +30,32 @@
 
 两问题同根：**「后置步骤的强制机制」缺失**——tr5 的 update 步骤、链的验证交接步骤都依赖人的记忆而非机器检查。
 
+## 3.1 外部成熟实践（2026-10-13 补，见 proposal-policy §1.2）
+
+### 采纳
+
+| 外部做法 | 出处 | 对本提案的意义 |
+|---|---|---|
+| 已知技术债用**基线文件**声明并提交 VCS，后续执行不再报告 | jQAssistant（`jqassistant-baseline.xml`）；golangci-lint `--new-from-rev` | **(a) 项 8 条 FAIL 的收口方式应是「登记为已知债 + 不再重复报」，而非长期挂在 FAIL 里**。这为「债」的终态提供了成熟形态 |
+| 已知技术债可用**表格声明**（架构文档内标注已知例外） | arc42 + jQAssistant 实践（kontext-e 技术博客） | 债应**可见且有归属**，不能只存在于工具输出里 —— 与本提案「验证标记」诉求同向 |
+| 规则 severity 分级决定 warning / failure 阈值 | jQAssistant `warn-on-severity` / `fail-on-severity` | 「验证标记检查」的失败应分级，而非一律阻断 |
+| CI 产物的**证明（attestation）**：产物与判定绑定、可核验来源 | GitHub artifact attestations；业界 evidence bundle 实践 | 支持 (b) 项的验证标记机制方向 —— 标记须指向**可核验的判定**，不能只是人工勾选 |
+
+### 不采纳
+
+| 不采纳 | 理由（结合本系统实际） |
+|---|---|
+| 直接引入 jQAssistant 承载 tr5 发布债 | tr5 产物是 markdown / PlantUML / XML，非 Java 字节码图，jQA 的前提不成立 |
+| 全量哈希级证据链（哈希清单 + 时间戳溯源） | 其自身文档明写这类库「**Not a CI runner / Not a replacement for branch protection**」，且哈希支持在 v0.1.0 仅为存在性检查。本仓无 CI runner，引入即无消费者复杂度 |
+| 把债的修复纳入本提案 | 债的收口与验证标记机制是两件事；本提案只做机制，修复按批次单独排 |
+
+### 映射
+
+落在 **tr5 扩展门禁 + 运行时模板机制补充**，与提案 Type 一致；
+机制形态借鉴 baseline / severity 分级，实现仍走本仓既有 `tools/` 与 `extensions/tr5/scripts/`。
+
+---
+
 ## 3. Options（至少两方案对比）
 
 | 选项 | 含义 | 评估 |
@@ -79,6 +105,7 @@
 
 | Reviewer | Decision | Date |
 |---|---|---|
+| 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有嫌疑**，已补 jQAssistant baseline + severity 分级 / evidence attestation。 |
 | User (AI Maintainer operator) | **Pending**（(b) 已按方案先行实施，见 Implementation Record；待用户决策 (a) 与 P41/P42 联动批次） | 2026-09-01 |
 
 ---

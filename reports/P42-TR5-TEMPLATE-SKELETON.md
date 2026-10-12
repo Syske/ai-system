@@ -22,6 +22,33 @@
 
 tr5-design 的「双文件机制」（template 骨架 + sections 内容）缺少与之配套的**初始骨架资产**；templates/ 目录覆盖了发布端（storage XML）却缺编写端入口。
 
+## 3.1 外部成熟实践（2026-10-13 补，见 proposal-policy §1.2）
+
+### 采纳
+
+| 外部做法 | 出处 | 对本提案的意义 |
+|---|---|---|
+| 文档应按**用户目的**分型，而非按作者组织方式；四类（教程 / 操作指南 / 参考 / 解释）各司其职，**框架不强制实现约束** | Diátaxis（gavindidrichsen/diataxis；框架自称解决文档的内容、风格与**架构**问题，且「不施加实现约束」） | 支持骨架按「节各负其责」设计：每节明确「这一节回答什么问题」，避免出现职责重叠的空节 |
+| 已存在 **handover / 交接**类文档模板（含 CLI 工具 `dia handover`） | Diátaxis CLI（支持 9 类文档，含 handovers） | TR5 一页纸与交接文档同属「跨角色交接物」，其节结构有可参照的成熟划分 |
+| 决策记录应**自洽**：不得把决策记录写成设计指南，附加材料另附链接 | Microsoft Azure Well-Architected（ADR 指南）；architecture-decision-record 社区模板集 | 用于论证 TR5 骨架中「方案」节与「编码计划」节的**职责边界**，避免二者互相吞并 |
+| 一份决策若分多阶段，应**每阶段单独记录**；已接受的记录**append-only**、变更时新写并 supersede 原记录 | 同上 | TR5 一页纸是**发布产物**而非决策记录，故 append-only 不直接适用 —— 但「阶段拆条」适用于其「上线步骤 / 工时」节 |
+| 机器可读的决策/规格格式（如 **DRF**：Decision Reasoning Format，YAML/JSON + 显式推理、假设、认知状态、权衡） | architecture-decision-record 社区收录 | 提供一个**原提案未考虑的选项**：若未来需对一页纸做机器校验，可引入结构化字段而非纯 markdown。**本提案不实施**，仅登记为后续演进方向 |
+
+### 不采纳
+
+| 不采纳 | 理由（结合本系统实际） |
+|---|---|
+| 引入 Diátasis CLI / 改造文档目录结构 | TR5 模板是**上游官方模板的零污染快照**（`tr5_storage.xml` 字节一致），结构由北森定义。改目录/分型会破坏与上游的同步关系 |
+| 套用 Diátasis 四分类到 TR5 骨架 | 四分类面向**读者获取知识的途径**；TR5 一页纸是**单一交付物内的分区**，两者结构逻辑不同，硬套会产生职责错配 |
+| 直接采用社区 ADR 模板作为 TR5 骨架 | ADR 面向「决策与后果」，TR5 面向「设计到编码的可执行方案」。目标不同 |
+
+### 映射
+
+落在 **模板资产（`extensions/tr5/templates/`）**，与提案 Type 一致；
+仅借鉴**节职责划分方法**与两条边界判据，不改变 19 节结构、不引入外部工具、不动上游快照机制。
+
+---
+
 ## 3. Options
 
 | 选项 | 做法 | 权衡 |
@@ -62,6 +89,7 @@ tr5-design 的「双文件机制」（template 骨架 + sections 内容）缺少
 
 | Reviewer | Decision | Date |
 |---|---|---|
+| 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有闭门造车嫌疑**，已补 Diátaxis / ADR 社区模板集依据。 |
 | User (AI Maintainer operator) | **Approved（起草）**；实施待批 | 2026-08-26 |
 | User (AI Maintainer operator) | **Deferred（按 maintain 建议，2026-09-21）**：本项需创作 19 节 markdown 骨架并对齐
   `tr5_storage.xml` h3 结构 + `SKILL.md` 布局规则，且需以真实项目构建验证（`build_tr5_doc`
