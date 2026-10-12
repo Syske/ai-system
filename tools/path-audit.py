@@ -1,9 +1,31 @@
+import argparse
 import re
 import sys
 from pathlib import Path
 
 AIS = Path(__file__).resolve().parents[1]
 WS = AIS.parent
+
+# ai-system 标准布局下的受审目录（相对 root）。仅当其在 root 下存在时纳入扫描。
+STANDARD_SCAN_DIRS = (
+    "workflows",
+    "templates/runtime",
+    "templates/prompts",
+    "loaders",
+    "cli/commands",
+    "config",
+    "governance",
+    "rfc",
+    "skills",
+)
+
+# 非标准 root（如项目工作区）走全量遍历时排除的运行时/工具态目录。
+RUNTIME_STATE_DIRS = {
+    ".git", "__pycache__", "node_modules", "build", "dist", ".venv",
+    "archived", "worktrees", "temp", "logs", "metrics",
+}
+
+SCAN_SUFFIXES = (".md", ".yaml", ".yml")
 
 KNOWN_PLACEHOLDER_DEBT = {
     # 记忆索引中保留的目录引用（目标 not yet created)
@@ -127,37 +149,39 @@ def is_runtime_reference(tok):
     return tok.startswith(RUNTIME_ROOTS)
 
 
-def collect_files():
+def collect_files(root: Path):
+    """Collect auditable files under `root`.
+
+    Two modes:
+    - ai-system layout (root contains the standard dirs): scan exactly those,
+      preserving the historical scope.
+    - any other root (e.g. a project workspace): walk the whole tree for
+      .md/.yaml, excluding runtime/tool state dirs.
+    """
 
     scan = []
 
-    for d in [
-        AIS / "workflows",
-        AIS / "templates" / "runtime",
-        AIS / "templates" / "prompts",
-        AIS / "loaders",
-        AIS / "cli" / "commands",
-        AIS / "config",
-        AIS / "governance",
-        AIS / "rfc",
-    ]:
+    for d in (root / rel for rel in STANDARD_SCAN_DIRS):
+
+        if not d.is_dir():
+            continue
+
+        scan += [p for p in d.rglob("*") if p.is_file() and p.suffix in SCAN_SUFFIXES]
+
+    if (root / "workflows").is_dir():
+
+        scan += [p for p in [root / "OPERATIONS.md"] if p.is_file()]
+
+    else:
+
+        # 非 ai-system 布局：全量遍历（排除运行时态目录）。
         scan += [
-            p for p in d.rglob("*")
-            if p.is_file() and p.suffix in (".md", ".yaml")
+            p
+            for p in root.rglob("*")
+            if p.is_file()
+            and p.suffix in SCAN_SUFFIXES
+            and not (RUNTIME_STATE_DIRS & set(p.relative_to(root).parts))
         ]
-
-    scan += [
-        AIS / "OPERATIONS.md",
-    ]
-
-    # 全部技能文件（T1/Batch 2：此前仅扫描 skills/implement，t was
-    # 导致 repository-governor 等成为审计盲区）。nd spot).
-    scan += [
-        p for p in (AIS / "skills").rglob("*")
-        if p.is_file()
-        and p.suffix in (".md", ".yaml", ".yml")
-        and "archived" not in p.parts
-    ]
 
     return [
         p for p in scan
@@ -165,19 +189,48 @@ def collect_files():
     ]
 
 
+def resolve_root(arg: str):
+    """Resolve the audit root. Fails loudly on a bad path (never silently
+    fall back to the ai-system default — a silent fallback produces a
+    confident 'OK' for a directory that was never scanned)."""
+
+    root = Path(arg).resolve()
+
+    if not root.exists():
+        print(f"Error: --repo-root {root} does not exist", file=sys.stderr)
+        sys.exit(2)
+
+    if not root.is_dir():
+        print(f"Error: --repo-root {root} is not a directory", file=sys.stderr)
+        sys.exit(2)
+
+    return root, root.parent
+
+
 def main():
+
+    parser = argparse.ArgumentParser(description="Path dependency audit")
+    parser.add_argument(
+        "--repo-root",
+        default=str(AIS),
+        help="Root to audit (default: the ai-system checkout). Any directory; "
+             "non-ai-system roots are walked fully for .md/.yaml.",
+    )
+    args = parser.parse_args()
+
+    root, ws_root = resolve_root(args.repo_root)
 
     missing = {}
     absolute = {}
     checked = 0
     placeholders = 0
 
-    files = collect_files()
+    files = collect_files(root)
 
     for f in files:
 
         text = f.read_text(encoding="utf-8", errors="replace")
-        rel = str(f.relative_to(WS))
+        rel = str(f.relative_to(ws_root))
 
         # 显式相对引用（./x）以文件目录为基准解析（P60 §5.3）
         for m in DOT_REL_RE.finditer(text):
@@ -232,9 +285,9 @@ def main():
                 # 按前缀匹配跳过，不用 target.exists()：Windows 风格
                 # 绝对路径在 Linux CI checkout 上永不存在，但前缀本身
                 # 已证明它引用仓库自身树（非外部环境）。
-                ais_norm = str(AIS).replace("\\", "/").rstrip("/")
+                root_norm = str(root).replace("\\", "/").rstrip("/")
                 tok_norm = tok.replace("\\", "/").rstrip("/")
-                if tok_norm == ais_norm or tok_norm.startswith(ais_norm + "/"):
+                if tok_norm == root_norm or tok_norm.startswith(root_norm + "/"):
                     continue
 
                 if "config/environments" not in rel.replace("\\", "/"):
@@ -253,15 +306,15 @@ def main():
 
             checked += 1
 
-            candidates = [AIS / tok, WS / tok]
+            candidates = [root / tok, ws_root / tok]
 
             if tok.startswith("ai-system/"):
                 # `ai-system/X` 双形态解析：workspace 部署（WS/ai-system/X）与
                 # CI checkout（仓库根即 ai-system → AIS/X）都可达；
                 # 裸 `ai-system/`（目录引用）→ AIS 自身。
                 candidates = [
-                    AIS / tok[len("ai-system/"):],
-                    WS / tok,
+                    root / tok[len("ai-system/"):],
+                    ws_root / tok,
                 ]
 
             if not any(c.exists() for c in candidates):
