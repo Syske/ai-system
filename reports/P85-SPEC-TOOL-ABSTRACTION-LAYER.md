@@ -120,7 +120,19 @@
 
 ## 5. Proposed Changes
 
-### 5.1 `config/spec-tool.yaml`（新增）
+### 5.1 `config/spec-tool.yaml`（新增，**仓库级**）
+
+**位置裁定（2026-10-13）**：放**仓库级** `config/spec-tool.yaml`，**不进** `config/environments/`。
+依据：spec 工具的选择与操作语法是**项目事实**（全机器同一份），而
+`config/environments/`（`.gitignore` 第 22 行排除，仓内仅有 `.template`）承载的是
+**机器事实**（`workspace:` / `build:` / `bugfix:` / `layers:` 全为路径与环境事实）。
+现有同类先例均为仓库级：`branch-formats.yaml`（分支格式预设）、`providers.yaml`（agent 提供者）、
+`protected-paths.yaml`、`comment-lint.yaml`。
+
+**不做按机器 override 层**：目前只有一个 provider，override 属投机抽象
+（Evolution Principle）。若将来真出现第二 provider 且需按机器区分，
+届时加**可选覆盖字段**，不把整个配置搬进 `environments`。
+
 
 ```yaml
 provider: openspec
@@ -217,8 +229,9 @@ providers:
 |---|---|---|
 | User (AI Maintainer operator) | **Pending** | 2026-10-13 |
 
-**待裁定项**
+**裁定记录**
 
-1. §5.5 分级是否采纳「新建阻断 / 存量告警」
-2. 存量 6 个违规变更集：**只告警**（本提案默认）还是另立迁移提案
-3. `config/spec-tool.yaml` 放仓库级还是进 `config/environments/`（机器级）—— 是否需要按机器覆盖 provider
+| 日期 | 裁定 | 说明 |
+|---|---|---|
+| 2026-10-13 | **§5.5 分级采纳「新建阻断 / 存量告警」** | 用户裁定。存量 6 个只告警不迁移 —— 波及 19 张卡 + 16 份完成报告，迁移另议 |
+| 2026-10-13 | **配置落仓库级 `config/spec-tool.yaml`，不做 override 层** | 依据见 §5.1：spec 工具属项目事实而非机器事实；`config/environments/`（gitignore 第 22 行）承载的是路径与环境事实。override 属投机抽象，待真有第二 provider 再加 |
