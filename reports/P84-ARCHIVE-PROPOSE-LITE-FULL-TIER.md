@@ -1,13 +1,34 @@
-# Change Proposal: P84 — 归档 `aic propose`，改用 OpenSpec 原生 lite/full 分级 + verify 契约维度显式降级
+# Change Proposal: P84 — 归档 `aic propose` + `verify` 契约维度显式降级
 
 | Field | Value |
 |---|---|
 | Status | **Proposed** |
-| Type | Structural（归档命令+技能 · spec 工作流分档 · runtime 行为变更） |
+| Type | Structural（归档命令+技能 · runtime 行为变更） |
 | Author | AI Maintainer |
 | Created | 2026-10-13 |
-| Reference | 用户 2026-10-13 报障后讨论结论（「aic propose 是早期设计，考虑归档」+ 裁定采纳方案 A 及其修正版）；`cli/commands/aic-propose.md`；`skills/propose-openspec/SKILL.md`；`templates/runtime/runtime-verify.md` Phase 3；`outputs/comparison/20260917-ai-system-vs-sen-backend-spec.md` §1 |
+| Reference | 用户 2026-10-13 报障后讨论结论（「aic propose 是早期设计，考虑归档」+ 裁定采纳方案 A）；**2026-10-13 收敛**：lite/full 分级与 schema 驱动迁移经实测证伪后移除（见 §0）；`cli/commands/aic-propose.md`；`skills/propose-openspec/SKILL.md`；`templates/runtime/runtime-verify.md` Phase 3；`outputs/comparison/20260917-ai-system-vs-sen-backend-spec.md` §1 |
 | Process | OPERATIONS §12 Change Management |
+
+---
+
+## 0. 收敛记录（2026-10-13，实施前复核）
+
+原稿曾包含两项，**实测后移除**：
+
+**① lite/full 分级 —— 移除。** 依据来自上游实测：`openspec-cn` 的 `spec-driven` schema
+**只定义 4 个产物**（`applyRequires: ["tasks"]`；artifacts = proposal / design / specs / tasks）。
+与主链 `spec` 的七项对照，**Contracts 与 Scenarios 不在 schema 内** —— 是我们自加的
+（`contracts/migration.contracts.md`、`scenarios.md`）。若改由 schema 驱动生成，
+会**直接丢掉契约** —— 那不是「迁移能力」是以能力换整洁。契约是本系统定位本体，不作此交易。
+（用户裁定：**不考虑升档**。）
+
+**② schema 驱动产物生成 —— 移除，转出为 P85。** 依赖 `instructions` / `status`，
+而两者**均要求变更名以字母开头**（实测），当前活跃项目 `202610-public-security-storage-…` 正在违反
+→ 迁移被阻断。该阻断的根因是缺少工具抽象层与约束执行载体，已单独立 **P85**；
+本提案不再包含迁移，等 P85 落地后按 P85 的 `capabilities` 声明重新评估。
+
+**本提案收敛为两项**：§5.1 归档 `aic propose` 与 `propose-openspec` · §5.4 `verify` 契约维度显式降级。
+两项**互相独立**：归档与否，`verify` 降级都应实施（§1.2 的断裂不依赖归档）。
 
 ---
 
@@ -140,40 +161,16 @@
   - `skills/README.md` 移除登记
 - 归档记录进 `reports/`，说明归档理由与替代路径（**不静默删除**）
 
-### 5.2 `spec` 引入 lite / full 两档（落在 spec，不在 prepare）
-
-| | lite | full |
-|---|---|---|
-| Specification | ✅ 保留（行为优先需求 + 范围与非目标 + 验收检查） | ✅ |
-| Scenarios | ✅ 保留 | ✅ |
-| Contracts | ❌ 省略（产物显式标记 lite） | ✅ |
-| Design | ❌ 省略（已有既定模式时） | ✅ |
-| Global Plan / 依赖编排 | lite 单变更集内简版 | ✅ |
-
-**判定按风险维度**（非规模）：跨团队 / 跨仓 · 契约或 API 变更 · 数据迁移 · 安全隐私 → full。
-**逃逸口兜底**（借 GAIA）：涉及文件数 > 5 或预估 > 1 天 → 提示升档。
-
-### 5.3 lite → full 单向 promote
-
-lite 变更一旦触碰 §5.2 的 full 判据 → **单向升档**：补 contracts / design，
-保留既有 requirements 与 tasks，**重跑一次升档后的确认**（不重做已完成工作）。
-借 willbots orchestrator 的 `--promote` 设计：**只拆分文档，不另起流程**。
-
-### 5.4 `verify` 契约维度显式降级（本提案**独立成立**，不依赖归档）
+### 5.2 `verify` 契约维度显式降级（本提案**独立成立**，不依赖归档）
 
 - 变更集标记为 lite 且无契约 → Phase 3 产出 `contract-verification.md`，
   内容判 **N/A + 依据（为何不适用 + 升档条件）**，**不得**编造、不得静默跳过
 - full 变更集无契约 → **仍判失败**（现状不变，不放宽）
 - 三态与 P83 一致：PASS / FAIL / **N/A**
 
-### 5.5 门禁
+### 5.3 非目标
 
-- `spec` 的产物完整性校验：`specs/` 缺失 → WARN（lite 允许）
-- **lite 变更集若含 `contracts/` → 升档提示**（反向漂移检测）
-
-### 5.6 非目标
-
-- 不删除 `openspec-cn` 的 `schema` 能力（实验性，未来可能承载分档）
+- 不删除 `openspec-cn` 的 `schema` 能力（实验性；分档方案已移除，见 §0）
 - 不改 `develop` / `review` / `release` 行为
 - 不为 lite 变更降低「不得编造」「验证必须实跑」等既有纪律
 
@@ -184,11 +181,10 @@ lite 变更一旦触碰 §5.2 的 full 判据 → **单向升档**：补 contrac
 | # | 项 | 判据 |
 |---|---|---|
 | V1 | 归档完整性 | `grep -rln "propose-openspec\|aic-propose"` 在活跃资产中零命中（reports/rfc 等历史记录豁免） |
-| V2 | explore/trace 出口可用 | 归档后实测 explore → 「开始实施」路径可达主链 prepare |
-| V3 | lite 走通 | 造一个 lite 变更集 → spec 全程 → develop → review → **verify 产出 N/A 契约报告并 PASS** |
-| V4 | full 不被误放行 | full 判据（跨仓 / 契约变更 / 迁移）变更集 → **必须**生成 contracts |
-| V5 | 升档可用 | lite 变更触碰 full 判据 → 提示升档 → 补 contracts 后 verify 转 PASS |
-| V6 | 不造第二套规格 | 归档后 `spec` 仍是规格与契约的唯一出处（`grep` 无平行的契约生成路径） |
+| V2 | explore/trace 出口可用 | 归档后实测 explore → 「开始实施」路径可达主链 `prepare` |
+| V3 | verify 降级生效 | 造一个**无契约**变更集 → verify 产出 `contract-verification.md` 判 **N/A + 依据** 且整体 PASS |
+| V4 | full 不被误放行 | 「有 Prepare 完成标记但无契约」的变更集 → **仍判失败**（降级只对显式标记生效） |
+| V5 | 不编造 | N/A 报告必须含「为何不适用 + 何时需要补契约」，缺一即失败 |
 
 ---
 
@@ -212,6 +208,6 @@ lite 变更一旦触碰 §5.2 的 full 判据 → **单向升档**：补 contrac
 
 **待裁定项**：
 
-1. §5.2 的升档判据是否接受「>5 文件 / >1 天」作为兜底阈值
-2. §5.6 未决：是否存在「明明是 full 判据但确实不需要契约」的场景（R1 的反面）
-3. 归档动作是否需要先在 `reports/` 出具一份归档说明供业务方知会
+1. 归档动作是否需要先在 `reports/` 出具一份归档说明供业务方知会
+2. V3 的 N/A 判定是否需要在 `tasks/cards/` 或变更集里有一个**显式标记**（如 `- **Contract**: skipped (<reason>)`），
+   以免「无契约」与「忘了写契约」无法区分 —— 与 `spec` 现有 `- **Prepare**: skipped (<reason>)` 机制同构

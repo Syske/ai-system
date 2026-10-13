@@ -89,7 +89,8 @@
 | Proposed | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026-10-10 | `P81-COMMENT-LANGUAGE-GATE.md` |
 | Proposed | 变异验证纳入质量纪律（接线层零覆盖缺口） | 2026-10-13 | `P82-MUTATION-VERIFICATION-DISCIPLINE.md` |
 | Proposed | release 退出条件补报告覆盖门禁（每卡 review/verify 齐备性） | 2026-10-13 | `P83-RELEASE-REPORT-COVERAGE-GATE.md` |
-| Proposed | 归档 aic propose + 采用 OpenSpec lite/full 分级 + verify 契约维度显式降级 | 2026-10-13 | `P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
+| Proposed | 归档 aic propose + verify 契约维度显式降级（已收敛，移除分档与迁移） | 2026-10-13 | `P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
+| Proposed | 规格校验工具抽象层（配置化 provider + 约束前置校验） | 2026-10-13 | `P85-SPEC-TOOL-ABSTRACTION-LAYER.md` |
 | Implemented | `aic-skill-launch` Skill Launcher | 2026-08-05 | `P9-SKILL-LAUNCHER.md` |
 
 ## 当前遗留（未关闭）
