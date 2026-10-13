@@ -13,85 +13,86 @@
 
 | 状态 | 提案 | 创建 | 文件 |
 |---|---|---|---|
-| Implemented | skill-optimizer 脚本拆分（消除 3 个超限文件 + 双入口重复） | 2026-08-06 | `P10-SKILL-OPTIMIZER-SPLIT.md` |
-| Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026-08-06 | `P11-SKILL-OPTIMIZER-ABSORPTION.md` |
-| Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026-08-06 | `P12-LANGCHAIN-REMOVAL.md` |
-| Implemented | 破除 3 个 Skill 依赖环（S3） | 2026-08-06 | `P13-DEPENDENCY-CYCLE-CLEANUP.md` |
-| Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026-08-06 | `P14-SNAPSHOT-GOVERNANCE.md` |
-| Implemented | 多-SKILL.md 输入防护（E3 缺陷修复） | 2026-08-06 | `P15-MULTISKILL-GUARD.md` |
-| Implemented | wizard 状态写入增加项目存在性校验（S2 根因修复） | 2026-08-08 | `P16-STATE-WRITE-GUARD.md` |
-| Implemented | java-maven 委派规范（D1 根治） | 2026-08-08 | `P17-MAVEN-DELEGATION-GOVERNANCE.md` |
-| Implemented | aic-apply / aic-explore 命令瘦身（thin-command 门禁） | 2026-08-08 | `P18-THIN-COMMAND-SLIMMING.md` |
-| Implemented | explore 与 explore-codebase 技能合并评估（D5） | 2026-08-08 | `P19-EXPLORE-SKILLS-RELATIONSHIP.md` |
-| Implemented | hotfix-test-doc 发布链护栏增强（校验误报 + 空单元格自动修复） | 2026-08-11 | `P20-HOTFIX-TEST-DOC-GUARDRAILS.md` |
-| Implemented | hotfix-test-doc 模板标题渲染缺陷修复与回填工具 | 2026-08-12 | `P21-HOTFIX-TEST-DOC-RENDER-FIX.md` |
-| Implemented | WSL 环境集成与初始化能力 | 2026-08-14 | `P22-WSL-ENVIRONMENT-INTEGRATION.md` |
-| Implemented | 跨平台（Linux/WSL + Windows）混合维护治理约定 | 2026-08-14 | `P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE.md` |
-| Implemented | Provider Wizard 契约测试夹具修复（win32 平台 check.py 回归） | 2026-08-17 | `P24-PROVIDER-CONTRACT-TEST-FIX.md` |
-| Implemented | 统一 Workflow 资产语法为 SKILL.md frontmatter 约定 | 2026-08-20 | `P25-WORKFLOW-FRONTMATTER-SYNTAX.md` |
-| Implemented | 开发主链分支创建规则（cc{date}_ipd_{desc}_{service}，暂定）+ 创建后不可变 | 2026-08-20 | `P26-MAIN-CHAIN-BRANCH-RULE.md` |
-| Implemented | Change ID 自动生成（规则 slug 派生优先，AI 可选后续） | 2026-08-21 | `P28-CHANGE-ID-GENERATION.md` |
-| Implemented | 机器层环境配置迁移至 ~/.config（跨平台原生，首启按系统生成） | 2026-08-23 | `P29-HOME-ENV-CONFIG.md` |
-| Implemented | 提示词渲染期解析根路径占位符（{workspace_root} 等，模板零改动） | 2026-08-23 | `P30-PROMPT-ROOT-PLACEHOLDERS.md` |
-| Implemented | standards/cool 公司规范迁出通用层（extensions + loader 可配置） | 2026-08-23 | `P31-STANDARDS-COOL-MIGRATION.md` |
-| Implemented | prepare 工作流子报告输出位置与 AGENTS.md 约定对齐 | 2026-08-24 | `P32-PREPARE-OUTPUTS-LOCATION.md` |
-| Implemented | 日常运行中发现变更时的上下文加载触发规则（Issue Capture） | 2026-08-24 | `P33-ISSUE-CAPTURE-CONTEXT-LOADING.md` |
-| Implemented | maintenance 状态纳入 ai-system 提交（拆分：系统级入 git / 机器级留本地） | 2026-08-24 | `P34-MAINTENANCE-STATE-INTO-GIT.md` |
-| Implemented | python 解释器鲁棒性（`python` shim 在 WSL 不可用，scripts/docs 用法不一） | 2026-08-24 | `P35-PYTHON-INTERPRETER-ROBUSTNESS.md` |
-| Implemented | 初始化脚本完善（--env-init 补齐目录骨架 + 引导指定代码仓库） | 2026-08-25 | `P36-SETUP-ENV-INIT-SCAFFOLD.md` |
-| Implemented | 工作流必填参数必要性评估（省掉不必要的必填项，提升用户使用效率） | 2026-08-25 | `P37-REQUIRED-INPUTS-TRIAGE.md` |
-| Implemented | 逐 aic 工作流用户交互审计（wizard 交互序列/确认节奏/呈现） | 2026-08-25 | `P38-WORKFLOW-INTERACTION-AUDIT.md` |
-| Implemented | extensions-lint 隐藏目录误判为扩展（--fix-missing-log 污染 .git/.githooks） | 2026-08-25 | `P39-EXTENSIONS-LINT-HIDDEN-DIRS.md` |
-| Implemented | OpenSpec-CN Change Name 字母开头约束与 workspace 命名惯例冲突 | 2026-08-25 | `P40-OPENSPEC-CHANGE-NAME-NAMING.md` |
-| Implemented | tr5 脚本健壮性批次（§1 语义 + 工时校验 + 服务名正则 + tr4_url 条件化） | 2026-08-26 | `P41-TR5-SECTION1-SEMANTICS.md` |
-| Proposed | 新增 tr5_template.md 一页纸骨架模板 | 2026-08-26 | `P42-TR5-TEMPLATE-SKELETON.md` |
-| Implemented | tr5 §0 数据槽位恒空（inline 正文解析缺失 → 发布页 §0 露引导占位符） | 2026-08-28 | `P43-TR5-SECTION0-INLINE-BODIES.md` |
-| Implemented | Worktree 约定完善（项目级隔离 + 生命周期管理） | 2026-08-31 | `P44-WORKTREE-CONVENTION.md` |
-| Implemented | 运行时语言门禁（completion-time language gate，方案 B 正式化） | 2026-09-01 | `P45-RUNTIME-LANGUAGE-GATE.md` |
-| Proposed | tr5 发布债收口 + review/verify 验证标记检查 | 2026-09-01 | `P46-TR5-DEBT-VALIDATION-MARKER.md` |
-| Implemented | develop 前置处理规则与产物目录约定 | 2026-09-02 | `P47-WORKFLOW-PRECONDITIONS-OUTPUTS.md` |
-| Implemented | 配置默认值治理（@Value 单一默认源 + 对象化路线） | 2026-09-04 | `P48-CONFIG-DEFAULT-SOURCING.md` |
-| Implemented | 返回值粒度可区分性 + 非必要不新增实体/方法 + 实现层复用核验（清单三落点） | 2026-09-09 | `P49-RETURN-GRANULARITY-REUSE-CHECKLIST.md` |
-| Implemented | 方法粒度双确认模型（开发主链前置方案确认 + 后置一致性确认） | 2026-09-09 | `P50-METHOD-GRANULARITY-DUAL-CONFIRMATION.md` |
-| Implemented | format-jdt-gate 增量差分语义（hunk × 改动行交集） | 2026-09-09 | `P51-JDT-GATE-INCREMENTAL-DIFF.md` |
-| Implemented | SOFA/PowerMock/jacoco 测试兼容性纪律 + 全量回归环境性基线登记 | 2026-09-09 | `P52-SOFA-POWERMOCK-TEST-CONVENTIONS.md` |
-| Implemented | 消除双重计划（implement Stage 2 复用已确认计划） | 2026-09-09 | `P54-DEDUP-PLANNING.md` |
-| Implemented | methodologies 整体移除（价值资产迁入 ai-system） | 2026-09-17 | `P55-METHODOLOGIES-REMOVAL.md` |
-| Implemented | SenSpec 价值吸收上链（证据等级/读取纪律/熔断/指针/图形规则） | 2026-09-17 | `P56-SENSPEC-VALUE-ABSORPTION.md` |
-| Implemented | scan 命令 service 级选择 + 字段收集死循环出口 | 2026-09-21 | `P57-SCAN-SERVICE-SELECTION.md` |
-| Implemented | projects/ 真实目录 + repositories 源按需 clone | 2026-09-21 | `P58-PROJECTS-REPOSITORIES-ONDELIVERY.md` |
-| Implemented | 模板层作者纪律（折行≠token 优化 + 归一比对） | 2026-09-21 | `P59-TEMPLATE-AUTHORING-DISCIPLINE.md` |
-| Implemented | Skill Size Reconciliation | 2026-08-01 | `P6-SKILL-SIZE-PROPOSAL.md` |
-| Implemented | 门禁自校验（Gate Self-Verification） | 2026-09-21 | `P60-GATE-SELF-VERIFICATION.md` |
-| Implemented | 外部盲检纳入运维形式（External Blind Review as a Maintenance Form） | 2026-09-21 | `P61-EXTERNAL-BLIND-REVIEW-AS-MAINTENANCE.md` |
-| Implemented | 任务提交信息 `T-<id>` 强制性与实践脱节（Standard ↔ Practice ↔ Gate 三方不一致） | 2026-09-21 | `P62-TASK-COMMIT-TRACEABILITY.md` |
-| Implemented | 主链分支命名：非迭代需求形态（省略 `ipd` 段）未文档化 | 2026-09-21 | `P63-BRANCH-NAMING-NON-ITERATION.md` |
-| Implemented | spec 前置条件口径不一致（"Prepare completed" 无 SSOT、实际 0/12 变更具备 prepare 产物） | 2026-09-21 | `P64-SPEC-PRECONDITION-CONSISTENCY.md` |
-| Implemented | C2 格式 profile 的语义边界与校准（`lineSplit=120` vs `alignment=0`） | 2026-09-21 | `P65-C2-PROFILE-SEMANTICS.md` |
-| Implemented | code-review / change-impact 重复追问项目与分支（应按项目信息直接推断） | 2026-09-21 | `P66-CR-CHANGE-IMPACT-DERIVE.md` |
-| Proposed | 结构性坏味道：检测 / 映射 / 劣化门（不含自动重构执行） | 2026-09-23 | `P67-STRUCTURAL-SMELL-CAPABILITY.md` |
-| Proposed | 工作队列式交接（Work-Queue Handover）契约与模板 | 2026-09-23 | `P68-WORKQUEUE-HANDOVER.md` |
-| Implemented | AI 注释泔水治理（Comment Quality Gate） | 2026-09-23 | `P69-AI-COMMENT-SLOP-GATE.md` |
-| Implemented | `aic-workflow` Authoring Command | 2026-08-05 | `P7-WORKFLOW-AUTHOR-COMMAND.md` |
-| Implemented | AI 输出纪律（Output Discipline：回复文本 · 阶段形态 · 子代理契约） | 2026-09-23 | `P70-OUTPUT-DISCIPLINE.md` |
-| Approved | Experience Inbox（经验候选队列）+ 巡检确认提取 | 2026-09-24 | `P71-MEMORY-INBOX.md` |
-| Implemented | 受保护路径 + 破坏性操作默认拒绝（Protected Paths & Destructive Operations） | 2026-09-24 | `P72-PROTECTED-PATHS.md` |
-| Proposed | code-review 历史重入（选择项目 → 载入历史报告与分支 → 输入新需求） | 2026-09-24 | `P73-CODE-REVIEW-HISTORY-REENTRY.md` |
-| Approved | reports/ 目录分类治理（按类型建子目录 + 引用地址治理） | 2026-09-28 | `P74-REPORTS-DIRECTORY-GOVERNANCE.md` |
-| Proposed | runtime 模板体量治理（体量门禁 + 报告模板外提 + 契约下沉 base） | 2026-09-28 | `P75-RUNTIME-TEMPLATE-SIZE-GOVERNANCE.md` |
-| Implemented | Phase Contract（Phase 一等契约：第九段 + Activation 语义 + Declares 校验） | 2026-09-28 | `P76-PHASE-CONTRACT.md` |
-| Proposed | Hindsight 评估：Experience Knowledge Layer 候选定位与前置验证 | 2026-09-29 | `P77-HINDSIGHT-EVALUATION.md` |
-| Implemented | Secret 与 Prompt-Injection 门禁（AI 自动写入内容的入库防线） | 2026-09-29 | `P78-SECRET-INJECTION-GATE.md` |
-| Implemented | AIC Contract Evaluator V1（develop Phase 4 单点验证） | 2026-09-29 | `P79-CONTRACT-EVALUATOR-V1.md` |
+| Implemented | skill-optimizer 脚本拆分（消除 3 个超限文件 + 双入口重复） | 2026 | `P10-SKILL-OPTIMIZER-SPLIT.md` |
+| Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `P11-SKILL-OPTIMIZER-ABSORPTION.md` |
+| Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `P12-LANGCHAIN-REMOVAL.md` |
+| Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `P13-DEPENDENCY-CYCLE-CLEANUP.md` |
+| Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `P14-SNAPSHOT-GOVERNANCE.md` |
+| Implemented | 多-SKILL.md 输入防护（E3 缺陷修复） | 2026 | `P15-MULTISKILL-GUARD.md` |
+| Implemented | wizard 状态写入增加项目存在性校验（S2 根因修复） | 2026 | `P16-STATE-WRITE-GUARD.md` |
+| Implemented | java-maven 委派规范（D1 根治） | 2026 | `P17-MAVEN-DELEGATION-GOVERNANCE.md` |
+| Implemented | aic-apply / aic-explore 命令瘦身（thin-command 门禁） | 2026 | `P18-THIN-COMMAND-SLIMMING.md` |
+| Implemented | explore 与 explore-codebase 技能合并评估（D5） | 2026 | `P19-EXPLORE-SKILLS-RELATIONSHIP.md` |
+| Implemented | hotfix-test-doc 发布链护栏增强（校验误报 + 空单元格自动修复） | 2026 | `P20-HOTFIX-TEST-DOC-GUARDRAILS.md` |
+| Implemented | hotfix-test-doc 模板标题渲染缺陷修复与回填工具 | 2026 | `P21-HOTFIX-TEST-DOC-RENDER-FIX.md` |
+| Implemented | WSL 环境集成与初始化能力 | 2026 | `P22-WSL-ENVIRONMENT-INTEGRATION.md` |
+| Implemented | 跨平台（Linux/WSL + Windows）混合维护治理约定 | 2026 | `P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE.md` |
+| Implemented | Provider Wizard 契约测试夹具修复（win32 平台 check.py 回归） | 2026 | `P24-PROVIDER-CONTRACT-TEST-FIX.md` |
+| Implemented | 统一 Workflow 资产语法为 SKILL.md frontmatter 约定 | 2026 | `P25-WORKFLOW-FRONTMATTER-SYNTAX.md` |
+| Implemented | 开发主链分支创建规则（cc{date}_ipd_{desc}_{service}，暂定）+ 创建后不可变 | 2026 | `P26-MAIN-CHAIN-BRANCH-RULE.md` |
+| Implemented | Change ID 自动生成（规则 slug 派生优先，AI 可选后续） | 2026 | `P28-CHANGE-ID-GENERATION.md` |
+| Implemented | 机器层环境配置迁移至 ~/.config（跨平台原生，首启按系统生成） | 2026 | `P29-HOME-ENV-CONFIG.md` |
+| Implemented | 提示词渲染期解析根路径占位符（{workspace_root} 等，模板零改动） | 2026 | `P30-PROMPT-ROOT-PLACEHOLDERS.md` |
+| Implemented | standards/cool 公司规范迁出通用层（extensions + loader 可配置） | 2026 | `P31-STANDARDS-COOL-MIGRATION.md` |
+| Implemented | prepare 工作流子报告输出位置与 AGENTS.md 约定对齐 | 2026 | `P32-PREPARE-OUTPUTS-LOCATION.md` |
+| Implemented | 日常运行中发现变更时的上下文加载触发规则（Issue Capture） | 2026 | `P33-ISSUE-CAPTURE-CONTEXT-LOADING.md` |
+| Implemented | maintenance 状态纳入 ai-system 提交（拆分：系统级入 git / 机器级留本地） | 2026 | `P34-MAINTENANCE-STATE-INTO-GIT.md` |
+| Implemented | python 解释器鲁棒性（`python` shim 在 WSL 不可用，scripts/docs 用法不一） | 2026 | `P35-PYTHON-INTERPRETER-ROBUSTNESS.md` |
+| Implemented | 初始化脚本完善（--env-init 补齐目录骨架 + 引导指定代码仓库） | 2026 | `P36-SETUP-ENV-INIT-SCAFFOLD.md` |
+| Implemented | 工作流必填参数必要性评估（省掉不必要的必填项，提升用户使用效率） | 2026 | `P37-REQUIRED-INPUTS-TRIAGE.md` |
+| Implemented | 逐 aic 工作流用户交互审计（wizard 交互序列/确认节奏/呈现） | 2026 | `P38-WORKFLOW-INTERACTION-AUDIT.md` |
+| Implemented | extensions-lint 隐藏目录误判为扩展（--fix-missing-log 污染 .git/.githooks） | 2026 | `P39-EXTENSIONS-LINT-HIDDEN-DIRS.md` |
+| Implemented | OpenSpec-CN Change Name 字母开头约束与 workspace 命名惯例冲突 | 2026 | `P40-OPENSPEC-CHANGE-NAME-NAMING.md` |
+| Implemented | tr5 脚本健壮性批次（§1 语义 + 工时校验 + 服务名正则 + tr4_url 条件化） | 2026 | `P41-TR5-SECTION1-SEMANTICS.md` |
+| Proposed | 新增 tr5_template.md 一页纸骨架模板 | 2026 | `P42-TR5-TEMPLATE-SKELETON.md` |
+| Implemented | tr5 §0 数据槽位恒空（inline 正文解析缺失 → 发布页 §0 露引导占位符） | 2026 | `P43-TR5-SECTION0-INLINE-BODIES.md` |
+| Implemented | Worktree 约定完善（项目级隔离 + 生命周期管理） | 2026 | `P44-WORKTREE-CONVENTION.md` |
+| Implemented | 运行时语言门禁（completion-time language gate，方案 B 正式化） | 2026 | `P45-RUNTIME-LANGUAGE-GATE.md` |
+| Proposed | tr5 发布债收口 + review/verify 验证标记检查 | 2026 | `P46-TR5-DEBT-VALIDATION-MARKER.md` |
+| Implemented | develop 前置处理规则与产物目录约定 | 2026 | `P47-WORKFLOW-PRECONDITIONS-OUTPUTS.md` |
+| Implemented | 配置默认值治理（@Value 单一默认源 + 对象化路线） | 2026 | `P48-CONFIG-DEFAULT-SOURCING.md` |
+| Implemented | 返回值粒度可区分性 + 非必要不新增实体/方法 + 实现层复用核验（清单三落点） | 2026 | `P49-RETURN-GRANULARITY-REUSE-CHECKLIST.md` |
+| Implemented | 方法粒度双确认模型（开发主链前置方案确认 + 后置一致性确认） | 2026 | `P50-METHOD-GRANULARITY-DUAL-CONFIRMATION.md` |
+| Implemented | format-jdt-gate 增量差分语义（hunk × 改动行交集） | 2026 | `P51-JDT-GATE-INCREMENTAL-DIFF.md` |
+| Implemented | SOFA/PowerMock/jacoco 测试兼容性纪律 + 全量回归环境性基线登记 | 2026 | `P52-SOFA-POWERMOCK-TEST-CONVENTIONS.md` |
+| Implemented | 消除双重计划（implement Stage 2 复用已确认计划） | 2026 | `P54-DEDUP-PLANNING.md` |
+| Implemented | methodologies 整体移除（价值资产迁入 ai-system） | 2026 | `P55-METHODOLOGIES-REMOVAL.md` |
+| Implemented | SenSpec 价值吸收上链（证据等级/读取纪律/熔断/指针/图形规则） | 2026 | `P56-SENSPEC-VALUE-ABSORPTION.md` |
+| Implemented | scan 命令 service 级选择 + 字段收集死循环出口 | 2026 | `P57-SCAN-SERVICE-SELECTION.md` |
+| Implemented | projects/ 真实目录 + repositories 源按需 clone | 2026 | `P58-PROJECTS-REPOSITORIES-ONDELIVERY.md` |
+| Implemented | 模板层作者纪律（折行≠token 优化 + 归一比对） | 2026 | `P59-TEMPLATE-AUTHORING-DISCIPLINE.md` |
+| Implemented | Skill Size Reconciliation | 2026 | `P6-SKILL-SIZE-PROPOSAL.md` |
+| Implemented | 门禁自校验（Gate Self-Verification） | 2026 | `P60-GATE-SELF-VERIFICATION.md` |
+| Implemented | 外部盲检纳入运维形式（External Blind Review as a Maintenance Form） | 2026 | `P61-EXTERNAL-BLIND-REVIEW-AS-MAINTENANCE.md` |
+| Implemented | 任务提交信息 `T-<id>` 强制性与实践脱节（Standard ↔ Practice ↔ Gate 三方不一致） | 2026 | `P62-TASK-COMMIT-TRACEABILITY.md` |
+| Implemented | 主链分支命名：非迭代需求形态（省略 `ipd` 段）未文档化 | 2026 | `P63-BRANCH-NAMING-NON-ITERATION.md` |
+| Implemented | spec 前置条件口径不一致（"Prepare completed" 无 SSOT、实际 0/12 变更具备 prepare 产物） | 2026 | `P64-SPEC-PRECONDITION-CONSISTENCY.md` |
+| Implemented | C2 格式 profile 的语义边界与校准（`lineSplit=120` vs `alignment=0`） | 2026 | `P65-C2-PROFILE-SEMANTICS.md` |
+| Implemented | code-review / change-impact 重复追问项目与分支（应按项目信息直接推断） | 2026 | `P66-CR-CHANGE-IMPACT-DERIVE.md` |
+| Proposed | 结构性坏味道：检测 / 映射 / 劣化门（不含自动重构执行） | 2026 | `P67-STRUCTURAL-SMELL-CAPABILITY.md` |
+| Proposed | 工作队列式交接（Work-Queue Handover）契约与模板 | 2026 | `P68-WORKQUEUE-HANDOVER.md` |
+| Implemented | AI 注释泔水治理（Comment Quality Gate） | 2026 | `P69-AI-COMMENT-SLOP-GATE.md` |
+| Implemented | `aic-workflow` Authoring Command | 2026 | `P7-WORKFLOW-AUTHOR-COMMAND.md` |
+| Implemented | AI 输出纪律（Output Discipline：回复文本 · 阶段形态 · 子代理契约） | 2026 | `P70-OUTPUT-DISCIPLINE.md` |
+| Approved | Experience Inbox（经验候选队列）+ 巡检确认提取 | 2026 | `P71-MEMORY-INBOX.md` |
+| Implemented | 受保护路径 + 破坏性操作默认拒绝（Protected Paths & Destructive Operations） | 2026 | `P72-PROTECTED-PATHS.md` |
+| Proposed | code-review 历史重入（选择项目 → 载入历史报告与分支 → 输入新需求） | 2026 | `P73-CODE-REVIEW-HISTORY-REENTRY.md` |
+| Approved | reports/ 目录分类治理（按类型建子目录 + 引用地址治理） | 2026 | `P74-REPORTS-DIRECTORY-GOVERNANCE.md` |
+| Proposed | runtime 模板体量治理（体量门禁 + 报告模板外提 + 契约下沉 base） | 2026 | `P75-RUNTIME-TEMPLATE-SIZE-GOVERNANCE.md` |
+| Implemented | Phase Contract（Phase 一等契约：第九段 + Activation 语义 + Declares 校验） | 2026 | `P76-PHASE-CONTRACT.md` |
+| Proposed | Hindsight 评估：Experience Knowledge Layer 候选定位与前置验证 | 2026 | `P77-HINDSIGHT-EVALUATION.md` |
+| Implemented | Secret 与 Prompt-Injection 门禁（AI 自动写入内容的入库防线） | 2026 | `P78-SECRET-INJECTION-GATE.md` |
+| Implemented | AIC Contract Evaluator V1（develop Phase 4 单点验证） | 2026 | `P79-CONTRACT-EVALUATOR-V1.md` |
 | Implemented |  |  | `P79-D2-INTEGRATION-REVIEW.md` |
 | Implemented |  |  | `P79-V1-AUDIT.md` |
-| Implemented | `aic-command` Authoring Command | 2026-08-05 | `P8-COMMAND-AUTHOR.md` |
-| Proposed | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026-10-10 | `P81-COMMENT-LANGUAGE-GATE.md` |
-| Proposed | 变异验证纳入质量纪律（接线层零覆盖缺口） | 2026-10-13 | `P82-MUTATION-VERIFICATION-DISCIPLINE.md` |
-| Proposed | release 退出条件补报告覆盖门禁（每卡 review/verify 齐备性） | 2026-10-13 | `P83-RELEASE-REPORT-COVERAGE-GATE.md` |
-| Proposed | 归档 aic propose + verify 契约维度显式降级（已收敛，移除分档与迁移） | 2026-10-13 | `P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
-| Proposed | 规格校验工具抽象层（配置化 provider + 约束前置校验） | 2026-10-13 | `P85-SPEC-TOOL-ABSTRACTION-LAYER.md` |
-| Implemented | `aic-skill-launch` Skill Launcher | 2026-08-05 | `P9-SKILL-LAUNCHER.md` |
+| Implemented | `aic-command` Authoring Command | 2026 | `P8-COMMAND-AUTHOR.md` |
+| Proposed | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026 | `P81-COMMENT-LANGUAGE-GATE.md` |
+| Proposed | 变异验证纳入质量纪律（接线层零覆盖缺口） | 2026 | `P82-MUTATION-VERIFICATION-DISCIPLINE.md` |
+| Proposed | release 退出条件补报告覆盖门禁（每卡 review/verify 齐备性） | 2026 | `P83-RELEASE-REPORT-COVERAGE-GATE.md` |
+| Proposed | 归档 `aic propose` + `verify` 契约维度显式降级 | 2026 | `P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
+| Proposed | 规格校验工具抽象层（配置化 provider + 约束前置校验） | 2026 | `P85-SPEC-TOOL-ABSTRACTION-LAYER.md` |
+| Proposed | 归档 `knowledge` 工作流；`bootstrap` 拆分归档（保留 setup.py） | 2026 | `P86-ARCHIVE-KNOWLEDGE-BOOTSTRAP.md` |
+| Implemented | `aic-skill-launch` Skill Launcher | 2026 | `P9-SKILL-LAUNCHER.md` |
 
 ## 当前遗留（未关闭）
 
