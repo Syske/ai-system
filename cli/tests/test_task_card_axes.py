@@ -13,7 +13,7 @@ import sys
 import unittest
 from pathlib import Path
 
-REPO = Path("/home/syske/ws/ai-workspace/ai-system")
+REPO = Path(__file__).resolve().parents[2]
 TPL = REPO / "templates/prompts/tasks-template.md"
 SPLIT = REPO / "skills/task-splitter/workflow.md"
 IMPL_WF = REPO / "skills/implement/workflow.md"
