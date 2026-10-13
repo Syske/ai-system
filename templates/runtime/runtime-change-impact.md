@@ -174,7 +174,7 @@ Classify each affected artifact:
 
 When no Change ID is provided:
 
-- Note in the report that spec/task impact requires a Change ID (trace the change via aic-trace / prepare re-entry)
+- Note in the report that spec/task impact requires a Change ID (trace the change via aic-trace / prepare re-entry) <!-- @keep -->
 
 Generate:
 
@@ -232,7 +232,7 @@ Return:
 - Recommended Modification Plan
 - Spec/Task Impact Summary (when Change ID is provided)
 
-Present the next-action choices to the user in the system language:
+Present the next-action choices to the user in the system language: <!-- @keep -->
 
 | 情形 / Situation | 操作 / Action |
 |---|---|

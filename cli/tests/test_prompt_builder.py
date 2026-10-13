@@ -245,6 +245,28 @@ class TestFieldContract(unittest.TestCase):
         )
         self.assertIn("question the architecture", prompt)
 
+    def test_change_impact_conditional_and_completion_reach_prompt(self):
+        """P38 遗留 ②（change-impact）：条件分支与收尾交互必须到达提示词层。
+
+        两处曾静默失效：
+        - Phase 5 的**else 分支**（未提供 Change ID 时应在报告中说明并路由）
+          —— 骨架只取 Phase 首句（if 分支），else 分支连同其动作一并丢弃；
+          后果是 AI 会**静默跳过**该说明，报告里看不出 spec/task 影响为何为空。
+        - Completion 的「向用户呈现后续选项」—— 属工作流与用户的交互契约，
+          丢失后退化为「只dump 报告、不给下一步」。
+        """
+        prompt = self.builder.build("change-impact", {})
+        self.assertIn(
+            "requires a Change ID",
+            prompt,
+            "change-impact Phase 5 的 else 分支必须出现在骨架中",
+        )
+        self.assertIn(
+            "Present the next-action choices",
+            prompt,
+            "change-impact Completion 的后续选项交互必须出现在骨架中",
+        )
+
     def test_keep_marker_never_leaks_into_prompt(self):
         """@keep 是骨架化的控制标记，不得泄漏到面向 AI 的提示词里。
 

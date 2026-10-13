@@ -19,6 +19,44 @@ class WizardSteps:
         "release",
     }
 
+    def _step_back(self, step, fields):
+        """BACK must guarantee **net-negative** progress.
+
+        Fields listed in `_skip_fields` never render: the loop advances past
+        them with `step += 1` (P66 container derivation, re-entry prefills).
+        So a plain `step -= 1` that lands on one gains nothing and bounces
+        the user back onto the same screen — the wizard re-asks the same
+        field forever and the user can neither change the target workflow nor
+        the project (only kill the process).
+
+        Reproduced without a TTY by driving `_steps()` with an all-BACK
+        answer script: `change-impact` and `code-review` both looped on
+        `Code Reference` / `Target Theme` when a project was already selected
+        (the skip field sits immediately before the first asked field), while
+        the same script with **no** project exits cleanly at the top-level
+        BACK.
+
+        Walk back past suppressed fields until landing on a step that actually
+        renders, or past step 1 (project / target selection screens).
+        """
+
+        nxt = step - 1
+
+        while nxt > 1:
+
+            idx = nxt - 2
+
+            if (
+                idx < len(fields)
+                and fields[idx][0] in self._skip_fields
+            ):
+                nxt -= 1
+                continue
+
+            break
+
+        return max(nxt, 1)
+
     def _steps(self):
 
         project = None
@@ -206,7 +244,7 @@ class WizardSteps:
                 )
 
                 if result is BACK:
-                    step -= 1
+                    step = self._step_back(step, fields)
                     continue
 
                 if result is None and required:
@@ -328,7 +366,7 @@ class WizardSteps:
                 )
 
                 if result is BACK:
-                    step -= 1
+                    step = self._step_back(step, fields)
                     continue
 
                 output = result
@@ -353,7 +391,7 @@ class WizardSteps:
             )
 
             if result is BACK:
-                step -= 1
+                step = self._step_back(step, fields)
                 continue
 
             self._save_state(
