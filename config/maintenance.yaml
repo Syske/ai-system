@@ -33,9 +33,10 @@ last_findings:
   4 文件提案完全未列，根因含把 runtime-bootstrap.md 误判为孤立文件；实施已完全回退，见
   DIAGNOSIS-P86-REFERENCE-SURFACE-UNDERCOUNT.md），议题由 **P87**（Environment Context 供给归属校正）承接 ——
   「估算替代全量清单」缺陷族第 3 例（继 09-24 INCIDENT、10-12 M3 后）；缓解：P87 审阅须附全量 grep 原始输出。
-  M2（流程观察）：多会话并发操作同一仓——16:21 提案批次会话（P82–P86 立案 + 4 项缺陷修复）与 16:52 P87 登记
-  提交接续发生，本 run 的索引刷新行被 132529d 收编、归因完整无游离变更；并发写同批索引文件（PROPOSALS.md /
-  README.md / maintenance.yaml）存在丢失更新窗口，登记为流程注意项。
+  M2（流程观察，2026-10-13 交接勘误后）：上一会话收尾与本 run 起始时间重叠——该会话 16:21 日志为中途
+  检查点，其后继续 P86 证伪回退与 P87 登记（96cc255 / 132529d @ 16:52，交接书确认为同一会话，本报告初稿
+  误判为两会话已更正）；本 run 的索引刷新行被 132529d 收编、归因完整无游离变更；重叠窗口内并发写同批
+  索引文件（PROPOSALS.md / README.md / maintenance.yaml）存在丢失更新窗口，登记为流程注意项。
   10-12 M3（path-audit --repo-root 假验证）已由 570d9d8 修复闭环；16:21 会话另修 wizard BACK 导航死循环（6065030）、
   Reflection 禁令 14/14 不可见（7068902）、测试硬编码本机路径（e6133f0）。
   14 份开放提案处置建议已入报告（P87/P82/P83/P84/P85/P81 建议优先审阅；P86 建议 Superseded-by-P87；
