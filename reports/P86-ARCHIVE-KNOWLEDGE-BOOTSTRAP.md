@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Proposed**（⚠ 实施阶段证伪，**需重做后再实施** —— 见 `DIAGNOSIS-P86-REFERENCE-SURFACE-UNDERCOUNT.md`） |
 | Type | Structural（归档 2 工作流 + 13 处引用改写 + 测试处置 + 规范内联） |
 | Author | AI Maintainer |
 | Created | 2026-10-13 |
@@ -232,3 +232,18 @@ config/workflows/bootstrap.yaml        →  archived/config/workflows/bootstrap.
 | 2026-10-13 | **`knowledge` 归档（待本提案批准）** | 用户确认「记忆中没执行过」→ 本提案给出能力覆盖证据（§1.2）与引用面（§1.4）支撑 |
 
 **仍待裁定**：§5.5 的三项（测试用例处置 · `search` 定义来源 · `setup.py` 交叉引用）
+
+**⚠ 2026-10-13 实施阶段证伪 —— 本提案需重做**
+
+进入实施后全量复扫发现：**§1.4 与 §5.2 的核心前提不成立**，详见 `DIAGNOSIS-P86-REFERENCE-SURFACE-UNDERCOUNT.md`。
+
+| 缺陷 | 事实 |
+|---|---|
+| §1.4「仅 3 处悬空」 | **错**。`grep "Provided by Bootstrap Runtime" templates/runtime/` → **8 个 runtime 声明由 Bootstrap Runtime 提供 Environment Context**（spec/dev-setup/develop/verify/release/bugfix/review/prepare），且**无机器校验** |
+| §5.1 把 runtime 模板与 workflow 并列为普通 `git mv` | **定性错误** —— `runtime-bootstrap.md` 是在用依赖链的**上游**，归档是切断供给而非清理引用 |
+| §5.5-2「`update`/`search` 无定义可引，需按实践重构」 | **证伪**。五操作权威定义在 `config/i18n/zh.yaml:38`，且被向导字段 `Knowledge Operation`（`cli/services/wizard/fields.py:593`）消费。按提案「重构」会**覆盖已有权威定义** |
+| §5.2 引用面 13 项 | **低估 2.3 倍**（实为 8 文件约 30 行，4 个文件完全未列） |
+
+**根因（方法层）**：用单词搜索估算引用面。该口径对「以工作流名为数据值的表」「机器可读 frontmatter 边」「正典内操作定义」三类引用结构性失效。
+
+实施已按用户指令**完全回退**。**本提案在重做前不可实施。**
