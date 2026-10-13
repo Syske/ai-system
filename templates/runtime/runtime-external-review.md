@@ -168,6 +168,8 @@ durable report must not carry path references into non-committed run-time eviden
 
 Before declaring completion, execute Reflection according to governance/REFLECTION_RULES.md.
 
+Do NOT modify code during Reflection. <!-- @keep -->
+
 Evaluate:
 
 - Did the bundles stay hygienic (proof, not assumption)?

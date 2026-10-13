@@ -250,7 +250,6 @@ Evaluate:
 5. Anything incomplete?
 
 Record the Reflection Report in the Completion output.
-Do NOT modify code during Reflection.
 
 ---
 

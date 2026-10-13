@@ -267,6 +267,65 @@ class TestFieldContract(unittest.TestCase):
             "change-impact Completion 的后续选项交互必须出现在骨架中",
         )
 
+    def test_reflection_constraint_reaches_every_runnable_runtime(self):
+        """base 单点承载「Reflection 期间禁止改代码」→ 全部可运行 runtime 可见。
+
+        修复前实测：14 个模板各自复述这条约束，但骨架化后**全部不可见**
+        （骨架只取 Phase 标题 + 每阶段第一句要求，该行位于 Reflection 节）。
+        改为在 `runtime-base.md` 单点 @keep、清除 14 处重复复述后，
+        15 个继承 base 的模板经 `_merge_runtime_base` 自动获得；
+        `external-review` 不继承 base，自带一条 @keep。
+
+        判据用不区分大小写 —— base 是句中小写、模板原文是句首大写，
+        大小写敏感的探针会漏判（本次即踩过）。
+        """
+        import re
+        from pathlib import Path
+
+        probe = re.compile(r"do not modify code", re.I)
+        # 以 f.name（含后缀）比对；用 stem 比对会因后缀写法不一致而失效
+        not_runnable = {"runtime-base.md", "runtime-diagnostic-log.md"}
+        root = Path(__file__).resolve().parents[2] / "templates" / "runtime"
+
+        checked = missing = 0
+
+        for f in sorted(root.glob("runtime-*.md")):
+            if f.name in not_runnable:
+                continue
+            prompt = self.builder.build(
+                f.stem[len("runtime-"):], {}
+            )
+            checked += 1
+            if not probe.search(prompt):
+                missing += 1
+                self.fail(
+                    f"{f.stem}: Reflection 约束未到达提示词层 —— "
+                    f"该 runtime 收尾时看不到「禁止改代码」"
+                )
+
+        self.assertEqual(missing, 0)
+        self.assertGreaterEqual(checked, 15, "可运行 runtime 数量异常，检查路径")
+
+    def test_reflection_constraint_has_single_source(self):
+        """单一来源：约束只存在于 runtime-base（+ 不继承 base 的 external-review）。
+
+        防回归：14 处重复复述曾让「改这条规则要改 15 个文件」，
+        且与 templates/README.md Rule 1「不得为 token 折行」同源的冗余纪律冲突。
+        """
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2] / "templates" / "runtime"
+        carriers = [
+            f.name for f in sorted(root.glob("runtime-*.md"))
+            if "Do NOT modify code during Reflection"
+            in f.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(
+            sorted(carriers),
+            ["runtime-base.md", "runtime-external-review.md"],
+            f"约束的载体应收敛为 base + external-review，实际 {carriers}",
+        )
+
     def test_keep_marker_never_leaks_into_prompt(self):
         """@keep 是骨架化的控制标记，不得泄漏到面向 AI 的提示词里。
 

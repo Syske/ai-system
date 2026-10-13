@@ -465,6 +465,7 @@ xxx.feature.enabled=true
 
 # [modify] Timeout increased
 yyy.service.timeout=5000
+
 ---
 
 # [delete] Deprecated flag (will be removed)
@@ -614,7 +615,6 @@ Evaluate:
 5. Anything incomplete?
 
 Record the Reflection Report in the Completion output.
-Do NOT modify code during Reflection.
 
 ---
 

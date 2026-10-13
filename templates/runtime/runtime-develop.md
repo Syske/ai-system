@@ -357,8 +357,6 @@ Evaluate:
 5. Anything incomplete?
 
 Record the Reflection Report in the Completion output.
-Do NOT modify code during Reflection.
-
 ## Experience Candidates
 
 If this run produced a reusable lesson — a proven root cause, a confirmed
