@@ -17,10 +17,22 @@
 
 | 工作流 | 自述触发方式 | 实测 |
 |---|---|---|
-| `bootstrap` | `workflows/bootstrap.md:31-33`：「Triggered by the AI（per ADR-0009）—— `bootstrap.status == none` → AI 触发；`in-progress` → 恢复」 | **无任何代码读取 `.aic-state.yaml → bootstrap.status`**（全仓 grep 仅命中自身文档与注释）。且实测状态为 `{status: done, last_run: 2026-08-13}` → **触发条件永不成立** |
-| `knowledge` | `workflows/knowledge.md`：「lifecycle managed by AI **inside the maintenance cycle**（OPERATIONS 1.7）；may be invoked directly on demand but is not a standalone user menu entry」 | `OPERATIONS.md:176-180` 明写维护周期执行的是「the **maintenance-cycle subset** of the `knowledge` workflow operations」。即**从未由该工作流执行**；用户确认记忆中无执行记录 |
+| `bootstrap` | `workflows/bootstrap.md:31-33`：「Triggered by the AI（per ADR-0009）—— `bootstrap.status == none` → AI 触发；`in-progress` → 恢复」 | **① 无任何代码读取 `.aic-state.yaml → bootstrap.status`**（全仓 grep 仅命中自身文档与注释）→ AI 自动触发从未实现；**② 状态文件实测为 `bootstrap: {status: done, environment: local, last_run: 2026-08-13}`** → 触发条件永不成立；**③ 运行日志 0 份**（见下表） |
+| `knowledge` | `workflows/knowledge.md`：「lifecycle managed by AI **inside the maintenance cycle**（OPERATIONS 1.7）；may be invoked directly on demand but is not a standalone user menu entry」 | `OPERATIONS.md:176-180` 明写维护周期执行的是「the **maintenance-cycle subset** of the `knowledge` workflow operations」。即**从未由该工作流执行**；**运行日志 0 份**（见下表） |
 
 两者均在 `hidden_workflows` / `hidden_commands`，菜单不可见。
+
+**机器取证：运行日志分布**（`logs/` 共 **141 份**）
+
+| 前缀 | 份数 | | 前缀 | 份数 |
+|---|---|---|---|---|
+| `develop` | 22 | | `change-impact` | 8 |
+| `maintain` | 16 | | `dev-setup` | 5 |
+| `spec` | 11 | | `review` | 3 |
+| `prepare` | 11 | | `verify` | 2 |
+| **`bootstrap`** | **0** | | **`knowledge`** | **0** |
+
+> 注：状态文件真实路径是**工作区根**的 `workspaces/.aic-state.yaml`（**不在** `ai-system/workspaces/`）。取证时易误判为文件不存在。
 
 ### 1.2 能力已被别处覆盖（归档不会造成能力损失）
 
@@ -30,6 +42,10 @@
 | update | **`memory-capture` skill** | `skills/memory-capture/SKILL.md` + `governance/memory/MEMORY_GUIDELINES.md` |
 | search | 记忆库 + `CONTEXT_LOADING.md` 三档加载优先级 | — |
 | 环境初始化 | **`tools/setup.py --env-init`** | `cli/commands/aic-env-init.md:22` |
+
+**知识能力实际在跑，但由主链驱动**：`metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl` 记录知识条目的产生与分流，最近一次非空快照 `by_type = {change-impact: 5}`、12 份来源文件经逐份核实**全部是 `develop` / `review` / `change-impact` 的运行诊断日志**（文件首行分别为 `# change-impact 运行诊断…`、`# develop 运行诊断…`）。即**知识条目来自主链工作流，无一来自 `knowledge` 工作流** —— 归档不损失该能力。
+
+> ⚠ **命名陷阱（须处置，见 §5.5-4）**：`knowledge-runs.jsonl` 字面像「`knowledge` **工作流**的运行次数」，实为「**知识条目**产生数」（含 `generated`/`triaged`/`promoted`/`redirected`/`discarded` 五计数与 `by_type` 归因）。取证时极易误读为「knowledge 工作流跑过」。
 
 ### 1.3 但 `bootstrap` 的能力主体**必须保留**（实测纠正了「已被取代」的初判）
 
@@ -118,6 +134,8 @@
 
 ### 5.1 移动（`git mv`，6 项，历史保留）
 
+**沿用既有惯例**：`archived/` 已有 **106 个文件**，含 `archived/ARCHIVE.md`、`archived/config/workflows/{project,workspace}.yaml`、`archived/commands/aic-skill-{optimize,launch}.md` —— 归档不是新机制，是仓内既有形态。
+
 ```
 workflows/knowledge.md                  →  archived/workflows/knowledge.md
 workflows/bootstrap.md                 →  archived/workflows/bootstrap.md
@@ -165,6 +183,10 @@ config/workflows/bootstrap.yaml        →  archived/config/workflows/bootstrap.
 2. **`OPERATIONS §1.7` 中 `search` 的定义来源** —— `update` 可从 `memory-capture` + `MEMORY_GUIDELINES` 反推；**`search` 无对应实现可引**。
    - **AI 倾向**：按「记忆库检索 = 文件检索 + `CONTEXT_LOADING.md` 三档加载优先级」撰写，并在文内**标注为重构**（非原文照搬）
 3. `setup.py` 承接 Phase 2 语义后，是否需要在 `tools/README.md` 增加交叉引用（防再次悬空）
+4. **`knowledge-runs.jsonl` 命名处置** —— 该文件实为「知识条目产生数」而非「knowledge 工作流运行数」，字面误导（取证时已实际踩坑，见 §1.2）。
+   - 改名（如 `knowledge-entries.jsonl`）→ 需同步改 P71 引用方（`maintain` 步骤 2.6 / `tools/knowledge-metric.py` / 历史日志）
+   - 保留文件名 + 文件内标注口径 → 零改动，但误导持续存在
+   - **AI 倾向**：保留文件名并在文件内标注口径（改名会波及 P71 快照链，收益不抵成本）
 
 ---
 
@@ -189,7 +211,7 @@ config/workflows/bootstrap.yaml        →  archived/config/workflows/bootstrap.
 | R1 | 归档误判「零使用」 | 本提案的判据是**四项同时成立**（零执行记录 + 菜单不可见 + 能力被别处覆盖 + 引用面已核清），非仅凭零记录 |
 | R2 | **用户可见文案残留错误承诺** | V2 专项验证 —— 这是本次唯一的用户可见面，风险最高 |
 | R3 | `setup.py` 受损波及 `env-init` | V6 + 3 个既有测试；文件明确列入 §5.4 保留 |
-| R4 | **「零执行记录」作为判据本身不可靠** | 本轮已证伪：`proposal` 零日志却有 **80 份产出**（见 §1.2 与 P84 §0）。本提案**不以零记录作为充分判据**，四项判据并列 |
+| R4 | **「零执行记录」作为判据本身不可靠** | 本轮已证伪：`proposal` 零日志却有 **80 份产出**（见 §1.2 与 P84 §0）。本提案**不以零记录作为充分判据**，四项判据并列。**本次补强**：`knowledge`/`bootstrap` 的「零记录」已由机器取证坐实（141 份日志中命中 0），不再依赖用户记忆 |
 | R5 | `search` 操作定义凭重构撰写 → 与原意偏离 | §5.5-2 要求**在文内标注为重构**，并保留待裁定状态 |
 | R6 | 归档后索引遗漏导致资产「消失」 | `archived/` + 归档索引（含替代路径与使用检测列）双登记；`git mv` 保留历史 |
 
