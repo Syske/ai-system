@@ -58,9 +58,9 @@ diagnosing runtime defects.
 Cold start (once per environment, AI-triggered per ADR-0009):
 
 ```text
-bootstrap     # AI triggers on first use / environment loss; state in
-              # workspaces/.aic-state.yaml → bootstrap.status; not re-run
-              # per session (cli/main.py resolves env automatically)
+bootstrap     # AI-invoked on demand: documents Environment Context
+              # composition; provisioning is aic env-init (P87);
+              # bootstrap.status retired; not re-run per session
 ```
 
 Change lifecycle main chain:
@@ -130,7 +130,8 @@ Every workflow file must contain these sections, in this order:
    carries the readable narrative. `workflow.outputs.base` is the artifact root —
    main-chain workflows use `workspaces/<project-id>/` (workspace-anchored), standalone
    one-off workflows use `outputs/{domain}/{yyMMdd}-{descriptor}/` (outputs-convention);
-   internal/maintenance workflows (analysis / bootstrap / knowledge) omit it.
+   internal/maintenance workflows (analysis / knowledge) and the bootstrap
+   runtime workflow omit it.
 
 1. Purpose — one responsibility, one sentence
 2. Runtime — runtime template path

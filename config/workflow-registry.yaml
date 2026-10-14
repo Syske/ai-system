@@ -1,7 +1,5 @@
 version: 1
 
-default: bootstrap
-
 workflows:
   bootstrap: config/workflows/bootstrap.yaml
   dev-setup: config/workflows/dev-setup.yaml

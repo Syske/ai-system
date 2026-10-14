@@ -29,7 +29,7 @@ Standards are loaded according to loaders/standards-loader.md.
 
 ## Runtime Responsibilities
 
-Development Runtime coordinates the complete implementation lifecycle.
+Develop Runtime coordinates the complete implementation lifecycle.
 
 Responsibilities:
 
@@ -44,9 +44,10 @@ Responsibilities:
 
 ## Runtime Context
 
-Provided by Bootstrap Runtime:
-
-- Environment Context (repository_root, workspaces_root)
+Environment Context (repository_root, workspaces_root) — computed by
+`cli/services/environment.py` (`paths()`), rendered by the PromptBuilder;
+composition documented in runtime-bootstrap.md (Environment Context
+Composition).
 
 Provided by Dev Setup Runtime:
 
@@ -64,7 +65,7 @@ Provided by Runtime Base:
 - Loaded Frameworks
 - Karpathy Guidelines (mandatory engineering principles)
 
-Resolved by Development Runtime:
+Resolved by Develop Runtime:
 
 - Task
 - Related Modules

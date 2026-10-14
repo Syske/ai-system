@@ -15,24 +15,22 @@ workflow:
       name: "Derive Base Paths"
     - id: "3"
       name: "Build Environment Context"
-    - id: "4"
-      name: "Persist"
-    - id: "5"
-      name: "Initialize Workspace"
 ---
 # Workflow: Bootstrap
 
 ## Purpose
 
-Bootstrap the environment on first use or after environment loss: provision
-missing config, derive base paths, and mark the environment ready.
+Document the Environment Context composition and point first use /
+environment loss to the provisioning entry. It does not provision.
 
-Triggered by the AI (per ADR-0009) — not a user menu entry:
-- `bootstrap.status == none` in workspaces/.aic-state.yaml → first use, AI triggers
-- `bootstrap.status == in-progress` → previous run interrupted, AI resumes
-- `bootstrap.status == done` → ready; every session resolves the Environment
-  Context automatically at entry (cli/main.py), bootstrap is NOT re-run
-- Environment config missing/corrupted → AI re-triggers to provision
+Invoked by the AI on demand (per ADR-0009) — not a user menu entry. No
+state-driven trigger: `bootstrap.status` in workspaces/.aic-state.yaml is
+retired — no code reads or writes it; existing workspaces keep the field
+untouched (P87 §5.5).
+
+Every session resolves the Environment Context automatically at entry
+(cli/main.py); provisioning is `aic env-init` (backed by tools/setup.py)
+— bootstrap is NOT re-run to provision.
 
 Once ready, the workflow is complete; downstream workflows consume the
 Environment Context as a precondition.

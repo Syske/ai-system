@@ -67,7 +67,7 @@ Optional:
 
 Load only:
 
-- Environment Context (from Bootstrap)
+- Environment Context (computed by cli/services/environment.py; see runtime-bootstrap.md Environment Context Composition)
 - Preparation Report, Architecture Summary, Impact Report (from Prepare)
 - Existing Specifications and Contracts within the change scope
 

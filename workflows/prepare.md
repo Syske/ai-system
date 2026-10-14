@@ -47,7 +47,7 @@ The configured Phase contract MUST match the Runtime Phase structure.
 
 ## Preconditions
 
-- Bootstrap completed (Environment Context available)
+- Environment Context available (computed by cli/services/environment.py at session entry)
 - Change Request available
 
 ## Inputs
@@ -69,7 +69,7 @@ Optional:
 
 Load only:
 
-- Environment Context (from Bootstrap)
+- Environment Context (computed by cli/services/environment.py; see runtime-bootstrap.md Environment Context Composition)
 - Change Request materials
 - Target repositories identified by the Change Request (structure and entry points only)
 - Project Context and Workspace Context, if a previous Dev Setup exists

@@ -17,10 +17,10 @@ Runtime Base itself is bound by:
 Examples:
 
 - Dev Setup Runtime
-- Specification Runtime
-- Development Runtime
+- Spec Runtime
+- Develop Runtime
 - Review Runtime
-- Verification Runtime
+- Verify Runtime
 
 ---
 

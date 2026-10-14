@@ -33,7 +33,7 @@ class WizardSelection:
 
             lines.append(
                 f"{_e('⚠️ ')}config/environments/{self.environment_name}.yaml "
-                "missing — bootstrap will run tools/setup.py to provision it"
+                "missing — run `aic env-init` to provision it (backed by tools/setup.py)"
             )
 
         if self.project is not None or project:

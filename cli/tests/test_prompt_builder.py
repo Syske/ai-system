@@ -130,7 +130,7 @@ class TestFieldContract(unittest.TestCase):
 
         env_mod.paths = boom
         try:
-            prompt = self.builder.build("bootstrap", {})
+            prompt = self.builder.build("env-init", {})
             self.assertIn("config/environments", prompt)
         finally:
             env_mod.paths = orig

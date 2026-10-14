@@ -8,9 +8,12 @@ Extends:
 
 # Purpose
 
-Load environment configuration and derive all base paths.
+Document the environment context that all downstream runtimes consume: what it
+contains and where each field is computed.
 
-Bootstrap Runtime prepares the environment context that all downstream runtimes depend on.
+Bootstrap Runtime describes the environment context composition (see
+`cli/services/environment.py` `paths()` — computed per session and rendered by
+the PromptBuilder). It does not produce or persist it.
 
 Bootstrap Runtime does not manage workspace state, resolve project configuration, or implement business logic.
 
@@ -33,17 +36,19 @@ Standards are loaded according to loaders/standards-loader.md.
 
 # Responsibilities
 
-The Bootstrap Runtime is responsible for:
+The Bootstrap Runtime **documents** the environment context that downstream
+runtimes declare as consumed. It does not produce it.
 
-- Provision Environment (run tools/setup.py when configuration is missing)
-- Load Environment Configuration
-- Derive Workspace Root
-- Derive Repository Root
-- Derive Workspaces Root
-- Derive Methodologies Root
-- Initialize Workspace Directory
-- Build Environment Context
-- Persist Environment State
+- Describe the Environment Context composition and the computing party of each
+  field (`cli/services/environment.py` `paths()`; resolved at session entry by
+  `cli/main.py`, rendered by the PromptBuilder)
+- Describe the environment configuration layout (machine layer authoritative,
+  workspace layer optional/legacy override)
+- Point first-use users to the real provisioning entry (`aic env-init`,
+  backed by `tools/setup.py`)
+
+Bootstrap Runtime does not manage workspace state, resolve project
+configuration, or implement business logic.
 
 ---
 
@@ -54,17 +59,33 @@ The Bootstrap Runtime is responsible for:
 - Runtime Configuration
 - Operating Rules
 
-## Resolved by Bootstrap Runtime
+## Environment Context Composition
 
-- Environment Name
-- Workspace Root
-- Repository Root
-- Workspaces Root
-- AI System Root
-- Methodologies Root
-- Workspace ID
-- Workspace Path
-- Project ID
+All fields are computed by `cli/services/environment.py` (`paths()`), resolved
+at session entry, and rendered into runtime prompts by the PromptBuilder.
+This runtime documents the composition; it does not produce it.
+
+| Field | Source |
+|---|---|
+| environment | environment name (resolver parameter, default `local`) |
+| workspace_root | `workspace.root` (machine layer first), else derived from the default directory layout |
+| repository_root | `workspace.repository_root`, else `{workspace_root}/projects` |
+| workspaces_root | `{workspace_root}/workspaces` |
+| ai_system_root | `layers.ai_system.path`, else the ai-system directory |
+| skills_root | `layers.skills.path`, else `{workspace_root}/extensions` |
+| company_standards_root | `layers.company_standards.path`, else `{workspace_root}/extensions/company-standards` |
+| outputs_root | `workspace.outputs_root`, else `{workspace_root}/outputs` |
+
+Full derivation logic: `cli/services/environment.py` (`paths()`) — the single
+source of truth.
+
+Notes:
+
+- `bootstrap.status` in `workspaces/.aic-state.yaml` is retired: no code reads
+  or writes it, and existing workspaces keep the field untouched for
+  compatibility (P87 §5.5).
+- Workspace Metadata (workspace ID / path) is carried by
+  `workspaces/.aic-state.yaml`, not produced here.
 
 ---
 
@@ -81,7 +102,8 @@ Resolve:
 
 If environment configuration is missing:
 
-1. Guide the user to run `python3 tools/setup.py [--environment {environment}]`:
+1. Guide the user to run `aic env-init [--environment {environment}]` (backed by
+   `tools/setup.py`):
    - Generates the machine layer `~/.config/ai-system/env.yaml` (authoritative)
      + the optional workspace layer `config/environments/{environment}.yaml`
    - Scaffolds workspace base directories (workspaces/ projects/ repositories/ extensions/)
@@ -101,107 +123,37 @@ Report missing environment configuration.
 
 # Phase 2 — Derive Base Paths
 
-Derive all base paths from the environment configuration and bootstrap location.
+Base paths are derived by `cli/services/environment.py` (`paths()`); this
+runtime documents the configuration sources. Field-level derivation: see
+Environment Context Composition (above).
 
 Config source order (merged by `cli/services/environment.py`):
 
 ```
 machine layer   ~/.config/ai-system/env.yaml   # auto-generated on first run, preferred; user-editable (e.g. WSL paths)
 workspace layer config/environments/{env}.yaml  # workspace-shared items (bugfix.mode etc.) + legacy compat
-fallback        auto-derived (see below)                # layout paths need no config
+fallback        auto-derived layout defaults            # layout paths need no config
 ```
-
-Derivation:
-
-```
-workspace_root    = {machine layer → workspace.root} or {local.yaml → workspace.root} or {ai-system directory parent}
-repository_root   = {local.yaml → workspace.repository_root}
-repositories_root = {workspace_root}/repositories
-workspaces_root      = {workspace_root}/workspaces
-ai_system_root       = {workspace_root}/ai-system
-```
-
-Do not hardcode absolute paths.
-
-Paths are derived once and shared across all downstream runtimes.
-
----
 
 ---
 
 # Phase 3 — Build Environment Context
 
-Generate:
-
-```yaml
-environment:
-  name: local
-  workspace_root:
-  repository_root:
-  repositories_root:
-  workspaces_root:
-  ai_system_root:
-```
-
----
-
-# Phase 4 — Persist
-
-Store:
-
-- environment_context
-
-Location:
-
-```
-ai-system/config/environments/context.yaml
-```
-
-Note: environments/context.yaml should be added to .gitignore. The authoritative
-bootstrap status lives in `workspaces/.aic-state.yaml` (`bootstrap.status`, see
-workflows/bootstrap.md Preconditions); context.yaml is the Environment Context
-cache resolved per session, not the state of record.
-
----
-
-# Phase 5 — Initialize Workspace
-
-Create workspace directory:
-
-```
-{workspaces_root}/{workspace_name}/
-```
-
-Workspace name is derived from the environment name or provided input.
-
-Initialize:
-
-- Workspace ID
-- Workspace Status (initialized)
-- Workspace Metadata
-
-The workspace metadata includes:
-
-```yaml
-workspace:
-  id: {workspace_name}
-  status: initialized
-  path: "{workspaces_root}/{workspace_name}"
-  environment: {environment_name}
-```
-
-Do not bind project context or resolve repositories here.
-
-Project binding and repository resolution belong to Dev Setup Runtime.
+The environment context is computed at session entry by
+`cli/services/environment.py` (`paths()`) and rendered into runtime prompts by
+the PromptBuilder — this runtime describes it, it does not build or persist it.
+Field composition: see Environment Context Composition (above).
 
 ---
 
 # Outputs
 
-Generate:
+None. This runtime produces no artifacts.
 
-- Environment Context (workspace_root, repository_root, workspaces_root, ai_system_root)
-- Workspace Metadata (initialized, no project binding)
+The Environment Context is computed per session by
+`cli/services/environment.py` (`paths()`) — see Environment Context
+Composition above. Workspace state (workspace ID / status / metadata) is
+carried by `workspaces/.aic-state.yaml`.
 
 # Reflection
 
@@ -224,21 +176,11 @@ Return:
 
 ## Environment Context
 
-Contains:
+The composition documented above (see Environment Context Composition).
+No workspace state is returned by this runtime: Workspace ID / Path / Metadata
+live in `workspaces/.aic-state.yaml`.
 
-- Workspace Root
-- Repository Root
-- Methodologies Root
-- Workspaces Root
-- AI System Root
-- Workspace ID
-- Workspace Path
-- Workspace Status
-
-The Environment Context can be consumed by:
+The composition is consumed by:
 
 - Dev Setup Runtime
 - All downstream runtimes
-
-
-

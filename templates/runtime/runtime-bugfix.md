@@ -52,9 +52,10 @@ The Runtime is responsible for:
 
 # Runtime Context
 
-Provided by Bootstrap Runtime:
-
-- Environment Context (repository_root, workspaces_root)
+Environment Context (repository_root, workspaces_root) — computed by
+`cli/services/environment.py` (`paths()`), rendered by the PromptBuilder;
+composition documented in runtime-bootstrap.md (Environment Context
+Composition).
 
 Provided by Dev Setup Runtime:
 

@@ -61,10 +61,13 @@ The Dev Setup Runtime is responsible for:
 - Loaded Skills
 - Loaded Frameworks
 
-## Provided by Bootstrap Runtime
+Environment Context (workspace_root, repository_root, workspaces_root) —
+computed by `cli/services/environment.py` (`paths()`), rendered by the
+PromptBuilder; composition documented in runtime-bootstrap.md (Environment
+Context Composition).
 
-- Environment Context (workspace_root, repository_root, workspaces_root)
-- Workspace Metadata (workspace ID, workspace path)
+Workspace Metadata (workspace ID, workspace path) — carried by
+`workspaces/.aic-state.yaml`, not produced by a runtime.
 
 ## Provided by Spec Runtime
 
@@ -331,7 +334,7 @@ Bind:
 
 Do not analyze specification content.
 
-Specification processing belongs to Specification Runtime.
+Specification processing belongs to Spec Runtime.
 
 ---
 
@@ -489,7 +492,7 @@ Contains:
 
 The Project Context and Workspace Context can be consumed by:
 
-- Development Runtime
+- Develop Runtime
 - Review Runtime
-- Verification Runtime
+- Verify Runtime
 - Release Runtime

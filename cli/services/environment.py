@@ -11,8 +11,8 @@ is normal**; do not put machine-level keys here — and note that being inside t
 makes it reachable by a repository-level cleanup (2026-09-24 incident).
 
 Merge order: machine layer wins over the workspace layer; the default directory layout is derived
-when neither provides a key. Mirrors runtime-bootstrap.md Phase 2 so the CLI and the bootstrap
-runtime share one source of truth.
+when neither provides a key. runtime-bootstrap.md documents the composition of these paths; this
+module computes them (P87: the runtime describes, the code implements).
 """
 
 import os

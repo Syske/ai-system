@@ -29,11 +29,11 @@ Workflow contracts live in `workflows/` (see `workflows/README.md` for the selec
 
 ## 1.1 Cold Start (once per environment)
 
-```text
-bootstrap
-```
-
-Produces Environment Context and initializes the workspace.
+Provisioning on first use is `aic env-init` (backed by `tools/setup.py`).
+Environment Context (all base paths) is computed at session entry by
+`cli/services/environment.py` (`paths()`); its composition is documented
+in `templates/runtime/runtime-bootstrap.md` — a documentation-only
+runtime, not a provisioning step (P87).
 
 ---
 

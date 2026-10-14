@@ -10,9 +10,9 @@ Extends:
 
 Coordinate the complete Specification lifecycle.
 
-The Specification Runtime never implements business code.
+The Spec Runtime never implements business code.
 
-The Specification Runtime coordinates Skills and Frameworks to produce implementation-ready Specifications.
+The Spec Runtime coordinates Skills and Frameworks to produce implementation-ready Specifications.
 
 ---
 
@@ -48,9 +48,10 @@ The Runtime is responsible for:
 
 # Runtime Context
 
-Provided by Bootstrap Runtime:
-
-- Environment Context (repository_root, workspaces_root)
+Environment Context (repository_root, workspaces_root) — computed by
+`cli/services/environment.py` (`paths()`), rendered by the PromptBuilder;
+composition documented in runtime-bootstrap.md (Environment Context
+Composition).
 
 Provided by Prepare Runtime:
 
@@ -67,7 +68,7 @@ Provided by Runtime Base:
 - Loaded Skills
 - Loaded Frameworks
 
-Resolved by Specification Runtime:
+Resolved by Spec Runtime:
 
 - Requirement
 - Existing Specifications
@@ -477,7 +478,7 @@ Dev Setup Runtime
 
 Then:
 
-Development Runtime
+Develop Runtime
 
 Otherwise:
 

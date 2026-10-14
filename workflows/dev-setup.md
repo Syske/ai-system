@@ -50,7 +50,7 @@ The configured Phase contract MUST match the Runtime Phase structure.
 
 ## Preconditions
 
-- Bootstrap completed (Environment Context and Workspace Metadata available)
+- Environment Context available (computed by cli/services/environment.py at session entry); Workspace Metadata carried by workspaces/.aic-state.yaml
 - Task Card exists for the given Task ID (produced by spec)
 
 ## Inputs
@@ -69,7 +69,7 @@ Optional:
 
 Load only:
 
-- Environment Context and Workspace Metadata (from Bootstrap)
+- Environment Context (computed by cli/services/environment.py; see runtime-bootstrap.md); Workspace Metadata (workspaces/.aic-state.yaml)
 - workspaces/{project_id}/ project configuration
 - {workspace_root}/repositories/{service_id}.yaml for each project service
 - Specification Reference (identity only, not content)
