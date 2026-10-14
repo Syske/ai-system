@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Approved**（方向 A + 全部裁定落定，2026-10-13；实施待续——清单见 §8） |
 | Type | Structural（文档归属校正 + 死代码清理 + 新增架构门禁） |
 | Author | AI Maintainer |
 | Created | 2026-10-13 |
@@ -170,19 +170,30 @@ $ grep -rn "Provided by Bootstrap Runtime" templates/runtime/ | wc -l
 | 2 | `cli/services/wizard/selection.py:36` | **用户可见**文案「bootstrap will run tools/setup.py」→ 改指 `aic env-init`（唯一的对用户错误承诺） |
 | 3 | `cli/tests/test_prompt_builder.py:133` | 构建 bootstrap 提示词的用例改指 `env-init`（实测 `build("env-init")` 含 `config/environments`，覆盖不丢） |
 
+### 5.7 Dry-run 枚举扩展（N1–N5，2026-10-13 四形态取数新增，用户裁定全纳入）
+
+| # | 位置 | 事实 | 变更 |
+|---|---|---|---|
+| N1 | `config/workflow-registry.yaml:3` | `default: bootstrap` **孤儿键**——两个消费者（`prompt_builder.py` / `wizard/selection.py`）均只读 `["workflows"]`，无代码读 default；语义误导（默认指向 hidden 且触发已死的流程） | 删除该键 |
+| N2 | `OPERATIONS.md` §1.1（:28-33） | "Cold Start (bootstrap) … **Produces Environment Context** and initializes the workspace" —— 归属冒领的正典层残留 | 改述为「bootstrap 描述 Environment Context 的构成与计算方；供给由 `environment.paths()` / `aic env-init` 承担」 |
+| N3 | `workflows/bootstrap.md:31-34` · `workflows/README.md:61-62` · `config/menu.yaml:19` 注释 | `bootstrap.status` 状态驱动触发的自述——P86 已证**无任何代码读该字段**，死机制描述 | 触发描述改为「AI 按需调用（ADR-0009）；状态字段已退役（P87 §5.5）」 |
+| N4 | `workflows/README.md:133` | "internal/maintenance workflows (analysis / bootstrap / knowledge)" —— bootstrap 与 analysis/knowledge 并列为内部维护流程 | 措辞校正（bootstrap 为环境说明性 runtime，非维护环节） |
+| N5 | `templates/runtime/runtime-verify.md:68` | `Provided by Specification Runtime`——`runtime-specification.md` **不存在**（他处均称 Spec Runtime），C1 类现存违规 | 统一为 `Provided by Spec Runtime` |
+
 ---
 
 ## 6. Validation Plan
 
 | # | 项 | 判据 |
 |---|---|---|
-| V1 | 归属校正完整 | `grep -rn "Provided by Bootstrap Runtime" templates/runtime/` → **0**；`grep -rn "(from Bootstrap)" workflows/` → **0** |
+| V1 | 归属校正完整 | `grep -rn "Provided by Bootstrap Runtime" templates/runtime/` → **0**；`grep -rn "(from Bootstrap)" workflows/` → **0**；`grep -rn "Bootstrap completed" workflows/` → **0** |
 | V2 | **门禁有效性（Failure-Proof）** | 故意把某 runtime 声明改成 `Provided by NotARuntime` → `check.py` **FAIL** 且报 C1；改指已归档 runtime → FAIL 且报 C2；两处还原后 PASS |
 | V3 | 供给方字段一致 | C3 全绿：`environment.paths()` 返回键 ⊇ 所有 runtime 声明的 Environment Context 字段 |
 | V4 | 用户文案无错误承诺 | wizard 在环境缺失时展示的文案指向真实可用入口，且 `aic env-init --env-init` 实跑通过 |
 | V5 | 零功能回归 | 全量单测 OK；`tools/setup.py --env-init` 行为不变（3 个 `test_home_env.py` 用例全绿） |
 | V6 | 门禁总绿 | `check.py` PASS / `repo-lint` / `path-audit` / `language-gate` / `proposal-audit` |
-| V7 | 反向验证不误伤 | 故意删掉某 runtime 的 `Resolved by` 段 → C3 FAIL（证明不是空转） |
+| V7 | 反向验证不误伤 | 故意在某 runtime 声明行加入 `paths()` 不存在的字段 → C3 FAIL（证明不是空转；§5.3 重写后 `Resolved by` 段不复存在，V7 改按 C3 的字段形态验证） |
+| V8 | 扩展项归零 | `grep -n "default: bootstrap" config/workflow-registry.yaml` → **0**（N1）；`grep -rn "Specification Runtime" templates/runtime/` → **0**（N5）；OPERATIONS/workflows·README/menu 的 N2–N4 措辞逐一目检 |
 
 ---
 
@@ -190,12 +201,12 @@ $ grep -rn "Provided by Bootstrap Runtime" templates/runtime/ | wc -l
 
 | # | 风险 | 缓解 |
 |---|---|---|
-| R1 | **C3 误伤** —— 字段命名在 runtime 文档与代码间不完全一致 | C3 落地前先跑一次**只读扫描**摸底；若噪声高则降级为 WARN（遵外部实践的 warning → enforcing 分阶段） |
+| R1 | **C3 误伤** —— 字段命名在 runtime 文档与代码间不完全一致 | **已摸底（2026-10-13）**：`paths()` 8 键覆盖全部声明字段，零噪声 → 定级 ERROR（裁定③），降级预案保留在案不启用 |
 | R2 | 门禁成为**新的形式主义** | 遵外部实践：失败信息写明规则**为何存在**；且 V2/V7 双向证明门禁真的会失败（防「全绿即空转」） |
 | R3 | 校正文档但不碰代码，可能掩盖真实缺陷 | 本提案**只校正归属**，若 §1.1 查实过程中发现 Environment Context 供给真缺（如某字段无人计算），**转为独立提案**，不在本提案内顺手补 |
 | R4 | 与 P86 的关系留悬 | 本提案 §Supersedes 已声明取代 P86 议题；P86 状态维持 Proposed 但标注需重做，二者不并行实施 |
 | R5 | 触碰 8 个 runtime + 3 个 workflow + 3 个受保护路径文件 | 属受保护路径变更，执行前按 `AI_OPERATING_RULES` 三步条款出 dry-run 清单并确认（**P86 的教训：清单必须按四形态枚举取数，不得用单词搜索**） |
-| R6 | 只删 Phase 后 runtime 变薄，与 P75（runtime 体量治理）交叉 | P75 尚未实施；本提案完成后其统计口径需排除已重定位的 runtime，或与 P75 合并评估 |
+| R6 | 只删 Phase 后 runtime 变薄，与 P75（runtime 体量治理）交叉 | **已裁定（2026-10-13）不合并**：P87 独立实施；P75 自行适配——`runtime-bootstrap.md` 不在其 5 个超 10K 名单内，交叉面小 |
 
 ---
 
@@ -203,7 +214,7 @@ $ grep -rn "Provided by Bootstrap Runtime" templates/runtime/ | wc -l
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| User (AI Maintainer operator) | **Pending** | 2026-10-13 |
+| User (AI Maintainer operator) | **Approved**（方向 A + 全部待裁定项已裁；实施待续，见 §8） | 2026-10-13 |
 
 **裁定记录**
 
@@ -211,11 +222,50 @@ $ grep -rn "Provided by Bootstrap Runtime" templates/runtime/ | wc -l
 |---|---|---|
 | 2026-10-13 | **P86 重新梳理，改为能力议题** | 用户裁定方向 A；研究后发现能力从不在 runtime 内，遂定位为「归属校正 + 死代码清理 + 新增门禁」（§4） |
 | 2026-10-13 | **`runtime-bootstrap.md` 只删 Phase、保留文件** | 用户裁定：避免 B 的层级倒置与 C 的反向依赖；runtime 层描述需求，代码层负责实现（§5.3） |
+| 2026-10-13 | **C1/C2/C3 三条全 ERROR** | C3 摸底已完成（本 run 只读扫描）：`environment.paths()` 返回 8 键覆盖全部消费方声明的 Environment Context 字段（7 处 `repository_root, workspaces_root` + dev-setup 的 `workspace_root`），**零噪声**；C3 判定限定在 Environment Context 声明行（dev-setup 的 Workspace Metadata 由 `.aic-state.yaml` 承载，不属其判定范围）；R1 的降级预案不启用 |
+| 2026-10-13 | **`bootstrap.status` 状态记录留在重写段内** | 去向说明写在重写后的 `runtime-bootstrap.md` Runtime Context 段（「已停止读写、保留兼容」一行）；`DIAGNOSIS-P86` 维持方法缺陷诊断单一职责，不加记 |
+| 2026-10-13 | **与 P75 不合并，P87 独立实施** | P75 自行适配（R6 消解：`runtime-bootstrap.md` 不在 P75 的 5 个超 10K 名单内，交叉面小；P75 实施前自会重新盘点体量数据） |
+| 2026-10-13 | **dry-run 新发现 N1–N5 四项全纳入**（N5 为枚举时新增） | 四形态枚举取数（遵 P86 教训）发现 5 处 §5 未列残留，用户裁定全部纳入本提案一并处理（§5.7）；dry-run 清单已经用户确认，实施可按 §5 + §5.7 直接执行 |
 
 **仍待裁定**
 
-| # | 项 |
-|---|---|
-| 1 | C1–C3 是否全部 ERROR 级；C3 是否需先只读扫描摸底后定级（见 R1） |
-| 2 | `bootstrap.status` 孤儿字段：§5.5 建议仅停止引用、不清理 —— 是否需同时在 `DIAGNOSIS-P86` 中记录其状态 |
+（无 —— 截至 2026-10-13 收尾，全部裁定完毕；实施清单见 §8）
+
+---
+
+## 8. Implementation Checklist（2026-10-13 梳理收尾时登记，待实施）
+
+> 本节由 2026-10-13 巡检/裁定会话写入：四形态枚举已完成、dry-run 清单已经用户确认、
+> 三项待裁定事项全部落定。次会话按本清单直接实施，**无需重新取数**。
+
+### 8.1 四形态枚举结果（dry-run 取证，已完成）
+
+- **F1 归属声明**：8 处 `Provided by Bootstrap Runtime`（spec:51 / develop:47 / verify:50 / release:51 / bugfix:55 / review:51 / prepare:51 / dev-setup:64）+ workflow precondition 5 行（prepare.md:50,72 · spec.md:70 · dev-setup.md:53,72 —— `:50/:53` 为 "Bootstrap completed" 措辞）。
+- **F2 机器可读边**：`config/workflows/bootstrap.yaml`（name/workflow/runtime，保留）；`menu.yaml:19` hidden 条目（保留，注释属 N3）；**`workflow-registry.yaml:3 default: bootstrap` 为孤儿键**（N1）。
+- **F3 正典定义**：`governance/memory/ai-system/workflow-chain.md`（append-only 历史裁定，不改）；`OPERATIONS.md §1.1` 冒领句（N2）；`workflows/bootstrap.md:31-34` + `workflows/README.md:61-62` 死触发描述（N3）。
+- **F4 消费者**：`environment.py:14` docstring · `wizard/selection.py:36-38` 用户文案 · `test_prompt_builder.py:133`（均 §5.6 已列）；i18n 0 命中；`tools/README.md:26` 为动词用法（排除）。
+- **其余 `Provided by X Runtime` 盘点**（C1/C2 的守备范围）：`Runtime Base`（base 特例，C2 豁免）· `Prepare` · `Spec` · `Dev Setup`（均合法）；**`runtime-verify.md:68 "Provided by Specification Runtime"`——`runtime-specification.md` 不存在，C1 现存违规**（N5）。
+
+### 8.2 关键设计事实（实施依据）
+
+- `environment.paths()` 返回 8 键：`environment / workspace_root / repository_root / workspaces_root / ai_system_root / skills_root / company_standards_root / outputs_root`（`cli/services/environment.py:242-259`）。
+- 注册表两个消费者（`prompt_builder.py:110` / `selection.py:169`）均只读 `["workflows"]`，顶层 `default` 键无读者 → N1 删除安全。
+- C3 实现取 V3 形态：解析 runtime 声明行的 `Environment Context (a, b)` 字段表 ⊆ `paths()` return dict 的字面键（文本解析 `environment.py` 的 return 块）；供给方 `Resolved by` 段落形态在 §5.3 重写后不复存在，原 C3 表述（provider 段落列举核对）不再适用。
+- C2 对 `Base` 豁免（`runtime-base.md` 是共同底座、非 workflow runtime，不在注册表）；工作流 runtime（如 Bootstrap/Prepare/Spec/Dev Setup）必须在 `config/workflow-registry.yaml` 的 workflows 键内。
+- 检查器命名 `tools/checks/runtime_attribution.py`，接入 `tools/checks/__init__.py` 的 run_all；失败信息按 R2 写明规则存在理由（例：「Environment Context 由 `environment.paths()` 计算、`PromptBuilder` 渲染；runtime 不得冒领为供给方」）。
+- 诚实边界：本次漂移（Bootstrap 在册且文件存在）通过 C1/C2 —— 两门禁守结构（悬空/未注册），C3 守字段一致性；本次实例靠内容校正修复，门禁防复发。
+
+### 8.3 实施顺序（建议，含小步提交切分）
+
+| # | 步骤 | 涉及 |
+|---|---|---|
+| 1 | `runtime_attribution.py`（C1/C2/C3 全 ERROR）+ `__init__.py` 接线 + 单测（含失效证明：伪 runtime 名→C1、伪未注册名→C2、伪字段→C3） | §5.4 |
+| 2 | N1：删 `workflow-registry.yaml:3` 孤儿 default 键 | §5.7 |
+| 3 | §5.3 重定位 `runtime-bootstrap.md`：删 Phase 4（:148-166）/ Phase 5（:167-198）；重写 Responsibilities（:36-47）；`Resolved by Bootstrap Runtime`（:57-70）→ 「Environment Context Composition」表（字段×计算方，与 paths() 8 键对齐）；Outputs 段冒领行同步校正；加 `bootstrap.status` 退役注记（裁定②落点） | §5.3 |
+| 4 | §5.1：8 处消费方声明 → 「Environment Context (字段) — 由 `cli/services/environment.py`（`paths()`）计算、`PromptBuilder` 渲染；字段表见 runtime-bootstrap.md § Environment Context Composition」；dev-setup 的 Workspace Metadata 行 → 指向 `.aic-state.yaml`；**N5：verify:68 `Specification Runtime` → `Spec Runtime`** | §5.1 + N5 |
+| 5 | §5.2：3 个 workflow 共 5 行 precondition 同步 | §5.2 |
+| 6 | §5.6 三处关联清理（docstring / wizard 文案→`aic env-init` / 测试→`build("env-init")`） | §5.6 |
+| 7 | N2：OPERATIONS §1.1 冒领句；N3：`workflows/bootstrap.md:31-34` + `workflows/README.md:61-62` + `menu.yaml:19` 注释；N4：`workflows/README.md:133` | §5.7 |
+| 8 | 验证 V1–V8（V1 扩展：`(from Bootstrap)` 与 `Bootstrap completed` 措辞均 0 残留；新增 V8：`grep -rn "Provided by Specification Runtime"` → 0）+ 全量 check.py + 单测 + language-gate + proposal-audit | §6 |
+| 9 | 收尾：P87 → Implemented、PROPOSALS.md / reports/README.md 登记、诊断日志 | — |
 | 3 | 本提案与 P75（runtime 体量治理）的合并评估（R6） |
