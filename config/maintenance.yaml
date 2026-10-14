@@ -18,16 +18,40 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-13
+last_run: 2026-10-14
 mode: on-demand
-next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（2026-10-13 为 on-demand 专项，不重置周检节奏）
+next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（10-13 / 10-14 均为 on-demand 专项，不重置周检节奏）
 last_findings:
+- >-
+  on-demand 专项巡检（2026-10-14，用户指定范围：收尾 10-13 遗留项 + 异常检查）：零 blocker / 零 error。
+  quick-check OK（findings 0）· repo-lint 39-0-0-220（WARN 持平）· path-audit 0 broken · workflow-command-audit
+  0-0-0 · proposal-audit 0 gate err / 0 gate warn / 13 开放提案 / 4 open action items · language-gate PASS。
+  maintain-delta CHANGED（自 10-12 快照起 16 提交 / 33 文件，区域 cli, config, reports, templates, tools）
+  → 全量子集代跑全绿：check.py PASS · 全量单测 1190 OK。指标五项与 10-13 逐字节持平。
+  M1：**P87 §5.4 实施批在途未收尾**——步骤 2–7 已落于工作树（22 文件修改），未提交、无运行日志，
+  步骤 8（全量验证）/ 步骤 9（收尾登记）未执行；本 run 代跑只读验证全绿（含 V1/V8 grep 归零；
+  门禁首跑另捕获 4 处手工枚举漏网，含新登记 N6），判定为「验证前的健康中间态」，无阻塞项；
+  收尾归属见报告 §四建议 7。M2：并发会话重叠再现（P87 实施会话最后写入 10:25:40，与本 run 重叠
+  窗口内静默 ≥18 分钟）；沿用 10-13 纪律：避让其实改行（maintenance.yaml 未提交措辞校正已保全）、
+  写入后复查归属。L1：runtime-bootstrap.md 重写后残留 3 处内部不一致（Phase 2 双套推导 /
+  Phase 3 Generate 措辞 / Phase 1 裸 setup.py 指路），属 §8.3「保留」段，建议收尾时顺带核对。
+  10-13 §四六项承接：P86 口径冲突待明确（10-13 建议 Superseded-by-P87 vs P87 §R4 维持
+  Proposed+需重做，择一）；P71 状态同步 / P74 S2 授权 / P42+P46 tr5 收口未执行未裁定（老化 49/43 天）；
+  P87 grep 审阅纪律已兑现；10-19 周检 cli 与 templates 域子集本 run 已覆盖大部，可减负为增量复核。
+  13 份开放提案处置建议已入报告附表。P71 知识生命周期五计数 0/0/0/0/0（Inbox
+  governance/memory/drafts/ 为空，合法结果，未引用任何候选为知识）；运行分母自 10-13 快照新增 1
+  （change-impact-20261013-181250，成功），快照已追加 knowledge-runs.jsonl（watermark 20260929-170742
+  不变，files 原样保留）。logs recycle：10-13 扫描后新增/更新日志无 ≥2 次复现且未捕获的观察。
+  撰写期观察：报告/last_findings 新文本曾触发 1 次 path-audit broken（两段式目录 token 无法解析；
+  PATH_RE 捕获两段式、不捕获多段式）→ 已改述复位——域列表撰写避用两段式目录 token。
+  本次零修复动作（检查先行；全部建议项待用户裁定）。报告 reports/MAINTENANCE-2026-10-14.md，
+  索引已登记 reports/README.md。next_maintenance 保持 2026-10-19（on-demand 不重置周检节奏）。
 - >-
   on-demand 专项巡检（2026-10-13，用户指定范围：未完成提案盘面 + 近期运维历史）：零 blocker / 零 error。
   quick-check OK（findings 0）· repo-lint 39-0-0-220（WARN 持平，Rule 2 存量由 P81 承载）· path-audit 0 broken ·
   proposal-audit 0 gate err / 0 gate warn / 14 开放提案 / 4 open action items · language-gate PASS。
-  maintain-delta CHANGED（自 10-12 起 10 提交 / 27 文件，cli/config/reports/templates）→ 按建议跑 proposal-audit
-  子集；其余子集由当日 16:21 提案批次会话 check.py PASS 覆盖，其后仅 2 个 docs-only 提交，cli/templates 域变更
+  maintain-delta CHANGED（自 10-12 起 10 提交 / 27 文件，区域 cli, config, reports, templates）→ 按建议跑 proposal-audit
+  子集；其余子集由当日 16:21 提案批次会话 check.py PASS 覆盖，其后仅 2 个 docs-only 提交，cli 与 templates 域变更
   留给 10-19 周检全量复核。指标五项与 10-12 逐字节持平。
   M1：**P86 实施阶段证伪**（引用面估算方法失效——提案列 13 项引用改写，实施前全量复扫实为 8 文件约 30 行、
   4 文件提案完全未列，根因含把 runtime-bootstrap.md 误判为孤立文件；实施已完全回退，见
