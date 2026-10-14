@@ -97,6 +97,7 @@
 | Proposed | Registry Governance V1（方案 B：正典清单 + 按类型契约 + 只读校验闭环） | 2026 | `proposals/P89-REGISTRY-GOVERNANCE-V1.md` |
 | Implemented | `aic-skill-launch` Skill Launcher | 2026 | `proposals/P9-SKILL-LAUNCHER.md` |
 | Proposed | Workspace 锚定与范围纪律（explore 定位契约 · 范围声明渲染 · 菜单对称过滤 · 术语统一） | 2026 | `proposals/P90-WORKSPACE-ANCHOR-SCOPE-DISCIPLINE.md` |
+| Proposed | Issue 记录指针统一参照系（ai-workspace 根 · 代码证据 checkout 定位） | 2026 | `proposals/P91-ISSUE-POINTER-REFERENCE-FRAME.md` |
 
 ## 当前遗留（未关闭）
 
