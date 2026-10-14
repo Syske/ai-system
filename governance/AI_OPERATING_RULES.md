@@ -283,14 +283,17 @@ Urgent new requests during an active task are L3 by default.
 
 ## Issue Capture (when a run discovers a change worth recording)
 
-During routine runs (prepare/develop/spec/review/verify), when the AI discovers a
-change worth recording (doc drift, contract inconsistency, a new gap, etc.), it must
-load the rules just-in-time before recording — to avoid ad-hoc, non-conforming
-proposals that raise cleanup cost for the maintenance audit.
+Issue Capture is a **cross-workflow capability** (not a workflow / phase; P88,
+2026-10-14). During routine runs (prepare/develop/spec/review/verify/change-impact),
+when the AI discovers a change worth recording — doc drift, contract inconsistency,
+a new gap, **a defect outside the current task** — it must load the rules
+just-in-time before recording, to avoid ad-hoc, non-conforming proposals that
+raise cleanup cost for the maintenance audit.
 
-- **Load trigger**: before recording any proposal, JIT-load
-  `governance/policies/proposal-policy.md` + `OPERATIONS.md §12` (once, only at that
-  moment; never into runtime-base as a resident dependency — respect CONTEXT_LOADING).
+- **Load trigger**: before recording anything, JIT-load the matching policy —
+  proposals: `governance/policies/proposal-policy.md` + `OPERATIONS.md §12`;
+  issues: `governance/policies/issue-policy.md` (once, only at that moment; never
+  into runtime-base as a resident dependency — respect CONTEXT_LOADING).
 - **Sizing triage** (threshold aligned with the `maintain` command minor-fix bypass;
   details in proposal-policy §1):
   - Single-point doc-drift / typo / broken link / text alignment → fix in place after
@@ -298,12 +301,18 @@ proposals that raise cleanup cost for the maintenance audit.
     section (**do NOT file a P-proposal**).
   - Touches structure / contract / multiple files / standards / new capability → file a
     P-proposal per proposal-policy §1.
-- **Indexing**: after filing, register immediately in `reports/PROPOSALS.md` + the
-  matching table in `reports/README.md`.
+  - Defect outside the current task with verifiable evidence (code/test/tooling gap,
+    contract inconsistency, …) → register an issue per issue-policy (**not a
+    P-proposal** unless it requires a design decision).
+- **Indexing**: proposals — register immediately in `reports/PROPOSALS.md` + the
+  matching table in `reports/README.md`; issues — the entry in `reports/ISSUES.md`
+  is the record itself (registry = record).
 
-> The single source of truth for this trigger is this section; template / lifecycle /
-> gate / triage-threshold details live in proposal-policy and are not restated here
-> (Single Source of Truth).
+> The single source of truth for this trigger is this section. Capture covers
+> recognition / evidence / dedup / registration only — fixing, verification, and
+> closure belong to later runs; capture never expands the current task's scope.
+> Template / lifecycle / gate / authorization details live in proposal-policy and
+> issue-policy and are not restated here (Single Source of Truth).
 
 ---
 

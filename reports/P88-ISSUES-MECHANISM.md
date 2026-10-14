@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Structural（AIR 条款改写 + 新 policy + 注册表 + 门禁白名单与审计输出；不新增 workflow / runtime / command） |
 | Author | AI Maintainer |
 | Created | 2026-10-14 |
@@ -105,8 +105,8 @@ Option C。六个核心设计点：
 3. **status × disposition 正交**（对标 Jira，同构于 Gate V1）：
    - `status`：open → triaged → fixing → fixed；旁路终态 `wontfix` / `duplicate`（defer 保持 triaged，复核时重评）。
    - `disposition`：fix-now / dispatch / defer / accept-risk；open 态为 `-`，triaged 起必填。
-   - 最小数据模型（10 字段）：id / title / status / disposition / source / evidence / target / boundary / acceptance / gate_baseline。条目形态：一文件内逐条小节（`ISSUE-<YYYYMMDD>-<NN>` 标题 + 字段表）。
-4. **登记默认自动、闸门放在修复动作**：捕获零决策（GTD）；`status → fixing`（领取修复）须用户确认或巡检分诊——防"登记即开工"的隐性范围扩张。（对用户框架"创建/处理/关闭须确认"的一处落点微调，见 Review Log 待裁定③）
+   - 最小数据模型（10 字段）：id / title / status / disposition / source / evidence / target / boundary / acceptance / gate_baseline。**`source` = 来源**（触发工作流 + 运行/报告指针）；**`target` = 归属**（问题所属项目 / 服务 / 组件或其他明确对象；无法确定归属时**不得编造**——裁定②）。条目形态：一文件内逐条小节（`ISSUE-<YYYYMMDD>-<NN>` 标题 + 字段表）。
+4. **登记默认自动、闸门放在修复动作**：捕获零决策（GTD）；`status → fixing`（领取修复）须用户确认或巡检分诊——防"登记即开工"的隐性范围扩张。（裁定③：附条件自动登记——授权五条件决策表见 Review Log，落地进 issue-policy；**自动登记 ≠ 自动修复授权**）
 5. **票据 = 条目本身**：条目自包含（症状 / 证据 / 复现 / 验收 / 范围边界 / 门禁基线），载体（subagent / 新会话 / `aic bugfix`）自由选择——"避免污染当前会话"由**载体可换**实现，不新增 workflow。
 6. **闭合纪律（承接 §1.2 起草期发现）**：status → fixed 必须回写引用（修复提交 / 报告指针），防"已修未闭合"的记录腐烂；不做自动过期、不自动关闭。
 7. **边界（一句话版，完整表入 policy）**：与 Gate Result——登记不改变判定、不自动建 Issue；与 Task Card / OpenSpec——Issue 不是任务/变更，需设计决策者升格走 P 提案，不自动转换；与 Finding——finding 会话内、无证据即弃，升格须满足 Issue 字段完整性；与 Experience Candidates——经验 ≠ 缺陷（经验 → memory inbox；缺陷 → ISSUES.md），两者不互转。
@@ -169,7 +169,7 @@ Option C。六个核心设计点：
 |---|---|---|
 | R1 | 许愿池噪声（登记门槛松 → 修复产能被稀释） | 捕获零决策但 triage 必给 disposition；accept-risk / defer 是合法出口，不追求清零 |
 | R2 | 腐烂（登记无消费） | 消费面 = maintain 巡检 + proposal-audit 未关闭计数；E5 先例即教训 |
-| R3 | 命名冲突：AIR 已有「Issue Capture」（P33 语义 = 变更分流） | 收编（该节升为分流总入口，语义对齐，既有引用零漂移）；待裁定① |
+| R3 | 命名冲突：AIR 已有「Issue Capture」（P33 语义 = 变更分流） | 收编（该节升为分流总入口，语义对齐，既有引用零漂移）；裁定①：采纳 |
 | R4 | 与 Gate V1 边界模糊 | Issue 状态与 Gate Result 零交叉；不引入"gate failed → 自动建 Issue"（同构于 P79 附八的失败语义分离纪律） |
 | R5 | 与 P74 S2（reports 子目录迁移）的关系 | ISSUES.md 与 README / PROPOSALS 并列的索引文件，S1 豁免；S2 实施时随索引一并迁移，不阻塞 |
 | R6 | 未 pilot 即扩面（把"可提出"原则当"已验证"） | 观察范围限定 review + develop；计数分工作流读 |
@@ -180,14 +180,71 @@ Option C。六个核心设计点：
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| User (AI Maintainer operator) | **Pending** | 2026-10-14 |
+| User (AI Maintainer operator) | **Approved**（附条件，四项裁定见下） | 2026-10-14 |
 
-**待裁定（4 项）**
+**裁定记录（2026-10-14）**
 
-① **命名收编**：AIR 现有「Issue Capture」节（P33）与技术词撞名——建议**收编**（该节升为分流总入口，保留节名，既有引用零漂移）。备选：更名（会牵动既有引用）。
+- **① 命名收编——采纳**：`Issue Capture` 定为 AIR 的**跨工作流能力**（非独立工作流 / 阶段）；develop / review / verify / change-impact 等均可触发；统一负责问题识别、证据整理、去重与登记；修复 / 验证 / 关闭由后续工作流负责；Capture 不自动扩大当前任务实现范围。
+- **② 注册表归属——采纳（单一 Issue Registry + `target`）**：单一逻辑记录集合（非 SQL 数据库），不按工作流分表；Registry 能力定义与 Issue 记录分离；**来源**由独立 `source` 字段承载（工作流 + 运行/报告指针），**归属**由 `target` 承载（问题所属项目 / 服务 / 组件或其他明确对象）；类型与格式在 issue-policy 冻结；**无法确定归属时不得编造目标值**。边界：不迁移现有 Gate Registry、不把 Issue 记录混入 Gate 配置、不引入 SQLite。
+- **③ 创建授权——附条件采纳**：按下方**授权决策表**执行；**自动登记不授予自动修复权限**；阻断性缺陷（当前任务正确性 / 发布安全）仍按现有契约处理，不得以登记替代修复或验证。关键定性：**自动登记是受约束的记录操作，不是 Agent 自主决定后续工作的授权**。
+- **④ proposal-audit——报告增强（批准）**：增加未关闭计数（按状态列出清单）；数据源 = 现有索引与既定状态字段；**程序机械计算，非 AI 估算**；不因数量 > 0 判失败；**不把提案计数与 Issue 数量、Gate 结果或问题严重程度混为一谈**；属可观测性增强，**非新增治理门禁**。
 
-② **注册表归属**：建议单表 `reports/ISSUES.md` + `target` 字段（承载"哪个工作流消费"）；否决按工作流分表（跨工作流漂移时搬家成本高）。
+**授权决策表（裁定③；落地进 issue-policy）**
 
-③ **创建授权默认**：建议与用户框架有一处落点差异——**登记默认自动**（AI 运行中直接登记，不打断）；**修复动作设闸**（status → fixing 须确认）。理由：捕获零决策防"不知该不该记所以不记"；修复是真实资源承诺。**须用户裁定**。
+| 条件 | 登记动作 | 修复授权 |
+|---|---|---|
+| 证据充分、未发现重复、符合授权策略 | 自动登记 | 不自动授权 |
+| 发现疑似重复（含无法机械确认的相似） | 关联或转人工确认 | 不自动授权 |
+| 证据不足，或归属不明 | 保留草案（不写注册表） | 不自动授权 |
+| 当前任务存在阻断性缺陷 | 可登记；并按现有契约处理 | 按原工作流阻断规则执行 |
+| 一般旁支问题（off-scope） | 符合条件时自动登记 | 保持当前任务边界 |
 
-④ **pilot 随带 proposal-audit 未关闭计数**：建议随带（提示性输出，非 KPI、不产生 ERROR）。
+> 去重语义（裁定③附款）：不得因"未找到完全相同标题"即认定不存在；**无法机械确认的相似问题，允许关联或转人工确认**——不为自动化而制造重复记录。
+
+**实施顺序（裁定，五步）**：① 冻结最小记录契约（`target` 语义 / 来源字段 / 授权规则）→ ② 最小持久化与统一登记入口（含去重 / 校验 / 失败诊断）→ ③ 接入首批 3 条 → ④ 接入 develop / review 等 Issue Capture 入口 → ⑤ 扩展 proposal-audit 计数并验证不改变既有门禁判定。
+
+**边界（三不等）**：Issue Capture ≠ 修复授权；Issue Registry ≠ 现有能力注册表；未关闭计数 ≠ 新增门禁。
+
+---
+
+## Implementation Record (2026-10-14)
+
+Applied per approval (OPERATIONS §12 → Implement → Validate)。按 Review Log 裁定的五步顺序实施，五步全部落地。
+
+**① 冻结最小记录契约 —— `governance/policies/issue-policy.md`（新增，全英文以过 repo-lint Rule 3）**
+
+- §2 Record Contract (frozen 2026-10-14)：10 字段规则表；`source` = 来源（工作流 + 运行/报告指针）、`target` = 归属（`project:/service:/component:/docs:/tooling:/other:` + 名称，**归属不明不编造**）；条目头 `## ISSUE-<YYYYMMDD>-<NN> — <symptom>` 机器可解析；格式 / 状态 / 处置词表变更 = 契约变更（走 P 提案）。
+- §3 status × disposition 正交；Repair gate（登记 ≠ 修复授权）；Closing discipline（fixed 须回写修复引用）；无自动过期、无自动关闭。
+- §4 授权决策表（裁定③五条件）+ 去重语义（不可机械确认的相似 → 关联或转人工）+ 阻断性缺陷条款。
+- §5 登记规程五步（Draft / Dedup / Validate / Write / Failure diagnostics，失败不静默丢弃草案）；§6 边界表（八个相邻机制）；§8 Enforcement（白名单 / 计数 / 人工复核）。
+
+**② 最小持久化与统一登记入口**
+
+- `reports/ISSUES.md`（新增）：注册表本体 + 契约指引 + 状态/处置图例（registry = record，不按工作流分表）。
+- `tools/checks/reports_scope.py` + `cli/tests/test_reports_scope.py`：`EXEMPT_FILES` 加 `ISSUES.md` + 负例同步；`governance/policies/proposal-policy.md`：§1.1 分流表补 Issue 车道、§6.1 豁免名单 two → three、§6 Rules 3 同步。
+- `governance/README.md`：Policies 表登记 `issue-policy.md`（顺带补齐既存缺失的 `proposal-policy.md` / `phase-contract.md` 索引行）。
+
+**③ 接入首批 3 条（登记前逐条复核）**
+
+- `ISSUE-20261014-01`（test_home_env 裸跑失败；`tooling: cli/tests`）· `-02`（runtime-verify 无捕获面；`component:`）· `-03`（runtime-develop 无 off-scope 条款；`component:`）；全部 `status: open` / `disposition: -`（分诊留 maintain，登记不自授处置权）。
+
+**④ 接入工作流 Issue Capture 入口 —— `governance/AI_OPERATING_RULES.md`「Issue Capture」节改写**
+
+- 升为跨工作流能力定义（裁定①）；JIT 加载分车道（proposals → proposal-policy + OPERATIONS §12；issues → issue-policy）；Sizing triage 增第三车道（off-scope 缺陷 → Issue 登记）；Indexing 分车道；SSOT 注记补「只负责识别/证据/去重/登记，不扩大当前任务范围」。节标题未变 → 全仓既有引用零漂移。
+
+**⑤ proposal-audit 计数（裁定④：报告增强，非门禁）**
+
+- `tools/proposal-audit.py`：`scan_issues()` + `ISSUE_CLOSED_STATUSES`（fixed/wontfix/duplicate）；输出新增「ISSUES NOT CLOSED (n)」段（by status 汇总）+「PROPOSALS NOT CLOSED」by status 行；`--json` 增 `issues` 键；README 索引检查豁免元组 + `ISSUES.md`。
+- 退出判定段（`leftover = any(` 之后）零 Issue 引用；`check_proposal_audit`（check.py）仅按名消费 errors/warnings/proposals/open_items → 计数不改变任何 Gate 判定。
+- `cli/tests/test_proposal_audit_issues.py`（新增 11 例）：解析 / 终态集合 / 缺失注册表 / 真实注册表 / 源码级钉住退出判定段；`tools/README.md` 描述行同步。
+
+**Validation（2026-10-14 实测）**
+
+- `python3 tools/check.py` → **PASS**（0 error；2 WARN 均为既有 open proposals / open action items，与本机制无关）。
+- `python3 tools/proposal-audit.py` → 0 ERROR / 0 WARN；`ISSUES NOT CLOSED (3)`（by status: open=3）；exit 1 仍只由既有 leftover 提案 / 开放项触发（与改动前同因同码）；`--json` 含 `issues` 键（3 条）。
+- 全量单测 `python3 -m unittest discover -s cli/tests` → **Ran 1201 / OK (skipped=1)**；新增测试 `test_reports_scope` 11/11、`test_proposal_audit_issues` 11/11。
+- Failure-Proof（变异，双向 cmp 逐字节还原）：① `EXEMPT_FILES` 移除 `ISSUES.md` → `test_reports_scope` FAILED (failures=2，报文即 `ISSUES.md: does not match any report category`) → 还原后 OK；② 退出判定段临时接线 `if open_issues: return 1` → 钉住测试 FAILED (failures=1，`test_exit_segment_never_references_issue_data`) → 还原后 OK；③ 机械计数：临时将 `ISSUE-20261014-01` 置 fixed → `--json` 计数随之变化（1 fixed / 2 open）→ 还原一致。
+- 首批 3 条证据复核（实施日复跑）：E1 裸跑 `Ran 13 / FAILED (errors=1)`、`PYTHONPATH=tools` → `OK 13/13`；E2 / E3 grep 零命中——三条登记事实全部成立。
+- 起草期发现的 L1 索引缺陷（`reports/README.md` P79 两处过时文字 / P84 重复行 / P78 行粘连）按 §1.1 车道就地修正，不占登记表位。
+
+**后续（非本次实施范围）**：首批 3 条的分诊（disposition 赋值）与 §5.2 pilot 观察属 maintain / review 后续运行职责。

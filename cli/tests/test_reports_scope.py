@@ -90,6 +90,7 @@ class TestS1UncategorisedEntry(ReportsScopeFixture):
     def test_index_files_exempt(self):
         self.add_file("README.md")
         self.add_file("PROPOSALS.md")
+        self.add_file("ISSUES.md")
         c = self.run_gate()
         self.assertEqual(c.errors, [], c.errors)
 

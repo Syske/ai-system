@@ -36,6 +36,9 @@ Quality gates, policies, naming conventions, and review standards for the AI rep
 | `policies/skill-lifecycle.md` | Skill lifecycle stages (Draft → Proposed → Active → Deprecated → Archived) |
 | `policies/security-policy.md` | Security practices and review gates |
 | `policies/report-write-guard.md` | Check-before-write for report artifacts (consumed by review/verify runtimes) |
+| `policies/proposal-policy.md` | Proposal format, lifecycle, external-practice research (§1.2), reports index & ownership discipline (§6) |
+| `policies/phase-contract.md` | Phase machine contract — identity / activation / dependency / declares (P76) |
+| `policies/issue-policy.md` | Issue record contract — registry, status×disposition, registration authorization, dedup (P88) |
 
 ## Adding Governance Documents
 

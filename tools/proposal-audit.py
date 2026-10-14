@@ -8,6 +8,10 @@ Scans ai-system/reports/ for:
 2. Open action items: `- [ ]` checkboxes in MAINTENANCE-* / P* files (live
    leftover sources), excluding historical analysis/migration checklist
    templates.
+3. Issues registry (reports/ISSUES.md): mechanically counts unclosed issues by
+   status per governance/policies/issue-policy.md (P88 ruling ④, 2026-10-14).
+   Report-only — the count never participates in the exit verdict and is not
+   comparable with proposal counts / gate results / severity.
 
 Gate failures (ERROR) break check.py; leftover proposals / open items are
 WARN for the maintenance report.
@@ -80,6 +84,22 @@ CREATED_LINE = re.compile(r"^\|\s*Created\s*\|\s*(\d{4})-(\d{2})-(\d{2})", re.MU
 # 生效日：此前的存量提案不追溯（proposal-policy §1.2.5）。
 EXTERNAL_REF_EFFECTIVE = (2026, 10, 13)
 
+# P88 Issue 注册表（issue-policy §2/§3，2026-10-14）：未关闭计数与清单是
+# 报告增强（裁定④），**非门禁** —— 数量 >0 不影响 exit 判定，也刻意不与
+# 提案计数 / Gate 结果 / 严重程度做任何比较。
+# 条目头 `## ISSUE-<YYYYMMDD>-<NN> — <symptom>`；状态取条目内 `| Status | x |` 行。
+ISSUE_HEAD = re.compile(
+    r"^## (ISSUE-\d{8}-\d{2})\s*(?:[—-]\s*(.*))?$",
+    re.MULTILINE
+)
+ISSUE_STATUS_LINE = re.compile(
+    r"^\|\s*Status\s*\|\s*([^|]+?)\s*\|",
+    re.MULTILINE
+)
+
+# 终态集合（issue-policy §3 状态机）：fixed / wontfix / duplicate 为已关闭。
+ISSUE_CLOSED_STATUSES = {"fixed", "wontfix", "duplicate"}
+
 
 def _has_external_ref(text):
     """True when a §3.1 heading exists and its body is non-empty."""
@@ -102,6 +122,43 @@ def _status(text):
     m = STATUS_LINE.search(text)
 
     return m.group(1).strip() if m else None
+
+
+def scan_issues(path=None):
+    """机械解析 Issue 注册表（默认 reports/ISSUES.md），返回 {id, title, status}。
+
+    纯解析：不做去重、不判处置、不参与任何 Gate 判定（issue-policy §8）；
+    status 为 None 表示条目缺 Status 字段，按未关闭列出（以 '?' 呈现）。
+    """
+
+    registry = (ROOT / "reports" / "ISSUES.md") if path is None else Path(path)
+
+    if not registry.exists():
+        return []
+
+    text = registry.read_text(encoding="utf-8", errors="ignore")
+
+    heads = list(ISSUE_HEAD.finditer(text))
+
+    issues = []
+
+    for i, m in enumerate(heads):
+
+        body = (
+            text[m.end():heads[i + 1].start()]
+            if i + 1 < len(heads)
+            else text[m.end():]
+        )
+
+        sm = ISSUE_STATUS_LINE.search(body)
+
+        issues.append({
+            "id": m.group(1),
+            "title": (m.group(2) or "").strip(),
+            "status": sm.group(1).strip().lower() if sm else None,
+        })
+
+    return issues
 
 
 def audit():
@@ -206,12 +263,12 @@ def audit():
             })
 
     # 报告索引纪律（proposal-policy §6）：reports/ 下每个报告 .md 必须登记
-    # 到 reports/README.md；索引文件本身豁免。
+    # 到 reports/README.md；索引文件本身豁免（README / PROPOSALS / ISSUES）。
     index_path = reports / "README.md"
     if index_path.exists():
         index_text = index_path.read_text(encoding="utf-8", errors="ignore")
         for p in sorted(reports.glob("*.md")):
-            if p.name in ("README.md", "PROPOSALS.md"):
+            if p.name in ("README.md", "PROPOSALS.md", "ISSUES.md"):
                 continue
             if p.name not in index_text:
                 warnings.append(
@@ -222,6 +279,7 @@ def audit():
     return {
         "proposals": proposals,
         "open_items": open_items,
+        "issues": scan_issues(),
         "errors": errors,
         "warnings": warnings,
     }
@@ -334,6 +392,7 @@ def main():
 
     proposals = result["proposals"]
     open_items = result["open_items"]
+    issues = result["issues"]
     errors = result["errors"]
     warnings = result["warnings"]
 
@@ -360,12 +419,22 @@ def main():
 
     print()
 
-    print(f"PROPOSALS NOT CLOSED ({sum(1 for p in proposals if p['status'].lower() not in CLOSED_STATUSES)}):")
+    open_proposals = [
+        p for p in proposals
+        if p["status"].lower() not in CLOSED_STATUSES
+    ]
 
-    for p in proposals:
+    print(f"PROPOSALS NOT CLOSED ({len(open_proposals)}):")
 
-        if p["status"].lower() not in CLOSED_STATUSES:
-            print(f"  {p['file']}: status={p['status']}")
+    for p in open_proposals:
+        print(f"  {p['file']}: status={p['status']}")
+
+    if open_proposals:
+        counts = {}
+        for p in open_proposals:
+            counts[p["status"]] = counts.get(p["status"], 0) + 1
+        print("  by status: " + ", ".join(
+            f"{s}={counts[s]}" for s in sorted(counts)))
 
     print()
 
@@ -376,6 +445,29 @@ def main():
 
     if len(open_items) > 15:
         print(f"  ... +{len(open_items) - 15} more")
+
+    print()
+
+    # P88 裁定④（2026-10-14）：Issue 未关闭计数 —— 报告增强，非门禁。
+    # 机械计算（scan_issues），数量 >0 不判失败；与提案计数/Gate 结果互不引用。
+    open_issues = [
+        i for i in issues
+        if i["status"] not in ISSUE_CLOSED_STATUSES
+    ]
+
+    print(f"ISSUES NOT CLOSED ({len(open_issues)}):")
+
+    if open_issues:
+        for i in open_issues:
+            print(f"  {i['id']}: status={i['status'] or '?'}  {i['title']}")
+        counts = {}
+        for i in open_issues:
+            key = i["status"] or "?"
+            counts[key] = counts.get(key, 0) + 1
+        print("  by status: " + ", ".join(
+            f"{k}={counts[k]}" for k in sorted(counts)))
+    else:
+        print("  (none)")
 
     print()
 

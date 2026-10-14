@@ -36,7 +36,7 @@ _REPORTS = ROOT / "reports"
 _REGISTRY = ROOT / "config" / "workflow-registry.yaml"
 
 # Standing index files, exempt from the category pattern check.
-EXEMPT_FILES = {"README.md", "PROPOSALS.md"}
+EXEMPT_FILES = {"README.md", "PROPOSALS.md", "ISSUES.md"}
 
 # Category patterns (proposal-policy §6.1). Order matters only for the hint.
 CATEGORY_PATTERNS = (

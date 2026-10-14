@@ -59,11 +59,13 @@ Applied per approval (OPERATIONS §12 → Implement → Validate):
 
 When a routine run discovers a change worth recording, triage by impact surface
 (trigger rule: see the **Issue Capture** section in `AI_OPERATING_RULES` — before
-recording, JIT-load this file + OPERATIONS §12).
+recording, JIT-load per lane: proposals load this file + OPERATIONS §12; issues
+load `issue-policy.md`).
 
 | Category | Criterion | Handling |
 |---|---|---|
 | In-place minor fix (L1, **no P-proposal**) | Single-point doc-drift / typo / broken link / text alignment; does NOT touch structure/contract/multiple files/standards/new capability | Fix in place after confirmation + record in diagnostic-log + the maintenance report "Fix Actions" section |
+| Issue (per `issue-policy.md`, **no P-proposal** unless a design decision is required) | Defect outside the current task with verifiable evidence (code/test/tooling gap, contract inconsistency); independent of the current task's scope | Register in `reports/ISSUES.md` per issue-policy — a record-only operation, never a repair authorization |
 | Proposal (via §12) | Touches structure / contract / multiple files / standards / new capability | File a P-proposal per §1 template + register in PROPOSALS.md/README |
 
 > Same threshold as the `maintain` command minor-fix bypass; this section is the
@@ -192,8 +194,8 @@ must be registered to prevent action items from going adrift:
    (date / topic / file / leftover action items).
 2. For reports with leftover action items, update that column in the index once
    closed.
-3. The index files themselves (`reports/README.md`, `PROPOSALS.md`) are not
-   registered.
+3. The index files themselves (`reports/README.md`, `PROPOSALS.md`,
+   `ISSUES.md`) are not registered.
 4. `tools/proposal-audit.py` verifies: a `.md` file under `reports/` that is not
    referenced by the README index → WARN.
 
@@ -235,8 +237,9 @@ determines the naming pattern, which the gate
 | `analysis` | `analysis-<date>-<topic>/` (directory) | `analysis-2026-08-01-structure-governance/` |
 | `skill-sources` | `skill-source-<date>-<skill>/` (directory) | `skill-source-2026-08-17-wayfinder/` |
 
-Plus two standing index files exempt from the pattern check: `README.md` and
-`PROPOSALS.md`.
+Plus three standing index files exempt from the pattern check: `README.md`,
+`PROPOSALS.md`, and `ISSUES.md` (the last is the issue registry — its record
+contract lives in `issue-policy.md`).
 
 > The `decisions` and `standards` categories were added when the gate first ran
 > against the real repository (2026-09-29) and found 8 legitimate reports
