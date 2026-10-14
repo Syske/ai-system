@@ -26,6 +26,9 @@ Validates:
     expressions, pass_criterion references, declared artifacts (P76)
 17. reports/ ownership: every entry matches a declared category pattern;
     business artifacts rejected (P74)
+18. Issue pointer frame: reports/ISSUES.md source/evidence pointers resolve
+    under the unified ai-workspace root frame; code evidence locators are
+    verified in the declared repository's checkout (P91)
 
 The check logic lives in `tools/checks/` submodules; this file keeps the
 documented command entrypoint stable.

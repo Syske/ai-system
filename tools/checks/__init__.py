@@ -3,6 +3,7 @@
 from .base import Checker, ROOT
 from .adr import check_adr
 from .bugfix_modes import check_bugfix_modes
+from .issue_pointers import check_issue_pointers
 from .phase_contract import check_phase_contract
 from .reports_scope import check_reports_scope
 from .secret_scan import check_secret_scan
@@ -73,6 +74,7 @@ def run_all():
     check_bugfix_modes(c)
     check_phase_contract(c)
     check_reports_scope(c)
+    check_issue_pointers(c)
     check_secret_scan(c)
 
     print(

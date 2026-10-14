@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** |
+| Status | **Implemented** |
 | Type | Contract（issue-policy §2 record-contract 的 source/evidence 书写规则增补 + 只读检测对接；不改注册表结构 / 状态机 / 词表；不触碰冻结语义） |
 | Author | AI Maintainer |
 | Created | 2026-10-14 |
@@ -100,14 +100,14 @@
 
 ## 5. Proposed Changes
 
-**立案批不修改已冻结的 `issue-policy` 本体、不修改任何检测器；契约批（本批，2026-10-14 获批后）将 §9 定稿条文并入 `issue-policy`（拟变更 1–3）；检测实现（4）随实施批落地**：
+**立案批不修改已冻结的 `issue-policy` 本体、不修改任何检测器；契约批已将 §9 定稿条文并入 `issue-policy`（拟变更 1–3）；检测实现（4）随实施批落地（2026-10-14 完成，见 Implementation Record）**：
 
 | # | 变更 | 落点 | 批次 / 状态 |
 |---|---|---|---|
 | 1 | §2 表格 `source` / `evidence` 两行 Rule 增补：统一参照系句 + 代码证据 checkout 定位句 | `governance/policies/issue-policy.md` | **已实施（契约批）** |
 | 2 | §5 Validate 第 3 步增补：「按统一参照系可机械解析；代码证据定位信息完整」 | 同上 | **已实施（契约批）** |
 | 3 | §8 Enforcement 表新增一行：source/evidence 指针解析（分级输出）挂只读检测 | 同上 | **已实施（契约批）** |
-| 4 | 检测实现：新增 `tools/checks/` 领域子模块（暂名 `issue_pointers.py`）并在 `run_all()` 登记；含 ③④ 层 Git 校验；不变更 `path-audit.py` 输出契约、不新增 pre-commit 闸（Q2 裁定见 §8） | `tools/checks/` | 实施批（前置已满足：§9 定稿并获批） |
+| 4 | 检测实现：新增 `tools/checks/` 领域子模块（`issue_pointers.py`）并在 `run_all()` 登记；含 ③④ 层 Git 校验；不变更 `path-audit.py` 输出契约、不新增 pre-commit 闸（Q2 裁定见 §8） | `tools/checks/` | **已实施（实施批）**——`tools/checks/issue_pointers.py` + `cli/tests/test_issue_pointers.py`（22 例） |
 | 5 | 既有条目迁移：01～04 按①②③补写（一次性；不设 grandfather） | `reports/ISSUES.md` | **随立案批执行**（见注册表迁移提交） |
 
 ### 5.1 明确不做
@@ -130,7 +130,7 @@
 1. §9 条文按用户审批定稿（四态区分 / Git 验证边界 / 未覆盖独立统计 / Q4 命令边界），并入 `issue-policy` 增补（§5 拟变更 1–3）。
 2. 门禁：`check.py` / `proposal-audit` / `path-audit` 复跑（文件化退出码）；`proposal-audit --refresh-index` 同步 `PROPOSALS.md`。
 
-**实施批（本契约批后执行）**：
+**实施批（已完成，2026-10-14；结果见 Implementation Record）**：
 
 1. 四层检测实现并按③输出三分 + 未覆盖 / 无法判定独立计数（不映射 error / warn；§9.1(d)）；**五类样例覆盖**：完备定位（仓库 + 提交号 → 有效）/ 过渡定位（仓库 + worktree + 分支 → warn）/ 定位不足（缺仓库标识 → warn）/ 无指针 evidence（未覆盖计数）/ **明确违反契约（帧错误 / 路径不存在 / 提交不可验证 → error）且 ≥1 明确违反失败案例**。
 2. 存量不炸：迁移已完成（立案批），检测上线以 0 新增 ERROR 为准入。
@@ -218,7 +218,7 @@
 | **明确违反**（不允许形式 / 提交无法验证） | — | — | error |
 
 - **Git 验证边界（用户裁定，2026-10-14）**：`git cat-file -e` 只能证明指定对象能在**所检查的 Git 对象库**中解析，不能单独证明该提交就是证据实际对应的版本。因此检测器必须验证提交标识**所声明的仓库归属**：在**所声明仓库的 checkout 上下文**内执行验证，**不得只在当前 checkout 中执行一次命令就判通过**。
-- **仓库归属核验**：在解析到的 checkout 内执行 `git rev-parse --absolute-git-common-dir`，该路径指示的仓库目录名必须与声明仓库一致；所声明仓库为 `ai-system`（注册表自身所在仓库）时 checkout 即检测根（注册表所在 checkout），无需另行搜索。
+- **仓库归属核验**：在解析到的 checkout 内执行 `git rev-parse --path-format=absolute --git-common-dir`（实施期勘误：`--absolute-git-common-dir` 非合法选项，git 会将其原样回显），该路径指示的仓库目录名必须与声明仓库一致；所声明仓库为 `ai-system`（注册表自身所在仓库）时 checkout 即检测根（注册表所在 checkout），无需另行搜索。
 - **checkout 解析顺序**：(1) 记录声明的 worktree 路径（按根帧解析）；(2) `projects/<仓库>`；(3) `workspaces/*/worktrees/<仓库>-*` 形态。均不可得（或工作区环境不可核验）→ 计入「无法判定」独立计数，不判 error。
 - 记录声明多个仓库时：提交号在任一**所声明仓库**的 checkout 内可解析且归属核验通过，即视为通过。
 - 「分支存在」不证明证据对应版本——分支单独不构成完备定位（备选口径「仓库 + 分支」为完备形态未被采纳，随本契约审批最终裁定）。
@@ -282,3 +282,26 @@
 3. checkout 定位完备写法：**已定稿**——完备定位 = 仓库 + 提交号（§9.1(b) 四态）；Git 验证边界见 §9.1(b)。
 4. 命令与指针的边界：**已裁定**（Q4）——四条最小边界 + 操作化候选定义见 §9.3。
 5. 检测上线时机：**已裁定**（Q5）——独立实施、后续按需登记；见 §8.4；实施随本提案实施批（§5 拟变更 4）。
+
+---
+
+## Implementation Record (2026-10-14)
+
+Applied per approval（OPERATIONS §12 → Implement → Validate）。实施闸门五条已满足（Q1–Q5 裁定落册 / Q4 边界入 §9.3 / §9.1 定稿 / §9.2 定稿 / §6 五类样例覆盖）；独立实施，不重开 P89（§8.4）。
+
+**交付物**
+
+- `tools/checks/issue_pointers.py`（新增）：执行 §9.1 四态判定 + §9.3(b) 识别口径（检测面 = `source` / `evidence` 字段反引号串）。完备定位 = 仓库 + 提交号，在**所声明仓库的 checkout 上下文**内验证（`git cat-file -e <sha>^{commit}`；归属核验 = `git rev-parse --path-format=absolute --git-common-dir` 目录名 == 声明仓库名；checkout 解析顺序 = 记录声明 worktree → `projects/<repo>` → `workspaces/*/worktrees/<repo>-*`）；过渡 / 不足 → warn；内部帧 / 路径不存在（含声明 worktree） / 提交不可验证 → error；未覆盖 / 无法判定为独立诊断计数（INFO 行输出，不进入 Checker 通道）。
+- `tools/checks/__init__.py` + `tools/check.py`：注册为 check.py 第 18 项（沿用线性聚合，无新框架）。
+- `cli/tests/test_issue_pointers.py`（新增 22 例）：五类样例（完备 / 过渡 / 不足 / 无指针 evidence / 明确违反）+ Q4 命令边界 + 仓库归属围栏 + 真实注册表守卫（errors=0 · warns=0 · records 与标题计数一致 · uncovered=1 · unverifiable=0）+ 聚合注册守卫。
+- 契约随契约批落地（`issue-policy` §2 / §5 / §8 增补）；实现逐条对应 §9 条文，未引入条文外判定（边界 1）。
+
+**Validation（2026-10-14 实测）**
+
+- `python3 -m unittest cli/tests/test_issue_pointers.py` → **Ran 22 / OK**。
+- `python3 tools/check.py` → **PASS**（0 error；2 WARN 为既有基线）；INFO：`records=4 fields=8 covered=7 uncovered=1 unverifiable=0`（01 的 Evidence 为纯命令输出 → 未覆盖，符合 §9.1(d)）。
+- Failure-Proof（变异必被捕获；逐字节还原后复绿）：① 禁用提交验证 → 捕获（`test_missing_commit_in_existing_repo_is_violation`）；② 跳过仓库归属过滤 → 捕获（`TestRepoOwnership`：提交仅在 acme worktree 存在、声明仓库 other 时不再报错）；③ 命令内非前缀 token 计入路径候选（两层围栏同时移除）→ 捕获（计数漂移）；④ 过渡定位不告警 → 捕获。
+- 存量不炸：真实注册表 0 error / 0 warn（准入达成）。
+- 开发期自捕获两处实现缺陷（修复后才有本记录）：① 标注毗邻切片误含反引号边界（`start(1)` / `end(1)` → 前 / 后词全失配）→ 改用整匹配坐标；② `--absolute-git-common-dir` 非合法选项（git 原样回显 → 归属核验恒 False、提交验证全落「无法判定」）→ 改用 `--path-format=absolute --git-common-dir`，§9.1(b) 示例命令已同步勘误；两者均会被真实注册表守卫（warns=0 / unverifiable=0）击穿。
+
+**本批未做（边界）**：不新增 pre-commit 闸（§8.2）；不扩为命令输出语义分析器（§9.1(d)）；不改注册表结构 / 状态机 / 处置词表 / `target` 词表（§5.1）；不重开 P89（§8.4）。
