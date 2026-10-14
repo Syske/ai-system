@@ -94,6 +94,7 @@
 | Proposed | 归档 `knowledge` 工作流；`bootstrap` 拆分归档（保留 setup.py） | 2026 | `P86-ARCHIVE-KNOWLEDGE-BOOTSTRAP.md` |
 | Implemented | Environment Context 供给归属校正（替代 P86 的归档议题） | 2026 | `P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` |
 | Implemented | Issues 机制（跨工作流问题捕获与派发的最小契约） | 2026 | `P88-ISSUES-MECHANISM.md` |
+| Proposed | Registry Governance V1（方案 B：正典清单 + 按类型契约 + 只读校验闭环） | 2026 | `P89-REGISTRY-GOVERNANCE-V1.md` |
 | Implemented | `aic-skill-launch` Skill Launcher | 2026 | `P9-SKILL-LAUNCHER.md` |
 
 ## 当前遗留（未关闭）
