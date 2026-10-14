@@ -77,7 +77,7 @@
 | Implemented | Experience Inbox（经验候选队列）+ 巡检确认提取 | 2026 | `proposals/P71-MEMORY-INBOX.md` |
 | Implemented | 受保护路径 + 破坏性操作默认拒绝（Protected Paths & Destructive Operations） | 2026 | `proposals/P72-PROTECTED-PATHS.md` |
 | Proposed | code-review 历史重入（选择项目 → 载入历史报告与分支 → 输入新需求） | 2026 | `proposals/P73-CODE-REVIEW-HISTORY-REENTRY.md` |
-| Approved | reports/ 目录分类治理（按类型建子目录 + 引用地址治理） | 2026 | `proposals/P74-REPORTS-DIRECTORY-GOVERNANCE.md` |
+| Implemented | reports/ 目录分类治理（按类型建子目录 + 引用地址治理） | 2026 | `proposals/P74-REPORTS-DIRECTORY-GOVERNANCE.md` |
 | Proposed | runtime 模板体量治理（体量门禁 + 报告模板外提 + 契约下沉 base） | 2026 | `proposals/P75-RUNTIME-TEMPLATE-SIZE-GOVERNANCE.md` |
 | Implemented | Phase Contract（Phase 一等契约：第九段 + Activation 语义 + Declares 校验） | 2026 | `proposals/P76-PHASE-CONTRACT.md` |
 | Proposed | Hindsight 评估：Experience Knowledge Layer 候选定位与前置验证 | 2026 | `proposals/P77-HINDSIGHT-EVALUATION.md` |
@@ -96,6 +96,7 @@
 | Implemented | Issues 机制（跨工作流问题捕获与派发的最小契约） | 2026 | `proposals/P88-ISSUES-MECHANISM.md` |
 | Proposed | Registry Governance V1（方案 B：正典清单 + 按类型契约 + 只读校验闭环） | 2026 | `proposals/P89-REGISTRY-GOVERNANCE-V1.md` |
 | Implemented | `aic-skill-launch` Skill Launcher | 2026 | `proposals/P9-SKILL-LAUNCHER.md` |
+| Proposed | Workspace 锚定与范围纪律（explore 定位契约 · 范围声明渲染 · 菜单对称过滤 · 术语统一） | 2026 | `proposals/P90-WORKSPACE-ANCHOR-SCOPE-DISCIPLINE.md` |
 
 ## 当前遗留（未关闭）
 
