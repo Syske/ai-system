@@ -70,8 +70,8 @@ The ten fields:
 | `title` | One-line symptom | Heading text after the em dash; concise |
 | `status` | Workflow position | `open` / `triaged` / `fixing` / `fixed` / `wontfix` / `duplicate` |
 | `disposition` | Triage result | `-` while `open`; then `fix-now` / `dispatch` / `defer` / `accept-risk` |
-| `source` | Where it was found | Workflow + run pointer (report / log / commit) |
-| `evidence` | Verifiable facts | file:line, command + observed output, report pointer. **No evidence, no record** |
+| `source` | Where it was found | Workflow + run pointer (report / log / commit). Pointers follow the **unified reference frame** (P91): written from the ai-workspace root, keeping the top-level prefix (`ai-system/`, `workspaces/`, `outputs/`, `logs/` …) |
+| `evidence` | Verifiable facts | file:line, command + observed output, report pointer. **No evidence, no record**. Same unified frame as `source`; **code evidence must identify its repository + checkout locator** — the complete form is repository + commit (P91 §9.1) |
 | `target` | What it belongs to | Concrete object: `project:` / `service:` / `component:` / `docs:` / `tooling:` / `other:` + name. **Never fabricate** — if ownership cannot be determined, do not register (keep the draft) |
 | `boundary` | Fix scope fence | What the fix must not touch |
 | `acceptance` | Closure condition | Observable condition that counts as fixed |
@@ -128,7 +128,10 @@ is additional and is never a substitute for fixing or verification.
 2. **Dedup** — search `reports/ISSUES.md` (titles, evidence pointers, target):
    exact match → link; suspected → link or escalate; none → continue.
 3. **Validate** — all fields present and legal; `id` unique; `source` /
-   `evidence` point at real artifacts; `target` concrete, not fabricated.
+   `evidence` point at real artifacts and resolve under the unified reference
+   frame; **code evidence carries a complete locator** (P91 §9.1 — repository
+   + commit as the complete form; graded output: valid / insufficient / violation);
+   `target` concrete, not fabricated.
 4. **Write** — append the entry to `reports/ISSUES.md`; note the registration
    in the run's diagnostic log.
 5. **Failure diagnostics** — a failed step must not silently drop the draft:
@@ -164,6 +167,7 @@ is additional and is never a substitute for fixing or verification.
 |---|---|---|
 | `reports/ISSUES.md` is a standing index file, exempt from the reports ownership-pattern gate | `tools/checks/reports_scope.py` | structural |
 | Unclosed-issue count (mechanical, per-status list) | `tools/proposal-audit.py` output | report enhancement — no gate verdict changes |
+| `source` / `evidence` pointer frame and locator completeness in `reports/ISSUES.md` — graded (valid / insufficient / violation); uncovered / undecidable are separate diagnostic counts | read-only check aggregated by `tools/check.py` (P91) | structural |
 | Registration / closure discipline | maintain review | manual policy review |
 
 ## 9. Reference
@@ -173,3 +177,6 @@ is additional and is never a substitute for fixing or verification.
   index & ownership discipline
 - `OPERATIONS.md` §12 — Change Management (escalation path)
 - `reports/proposals/P88-ISSUES-MECHANISM.md` — design rulings (2026-10-14)
+- `reports/proposals/P91-ISSUE-POINTER-REFERENCE-FRAME.md` — pointer reference
+  frame ruling (2026-10-14; §9 frozen judgment rules: four states, Git
+  verification boundary, command boundary, uncovered/undecidable counts)
