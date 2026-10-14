@@ -8,7 +8,7 @@
 
 诚实边界：本检测只能**事后发现**，无法阻止命令本身（git 无 pre-clean 钩子）。
 预防靠三层：位置（运行时态在仓库外）+ Always-Load 规则（默认拒绝）+ 本检测。
-事故依据：reports/INCIDENT-2026-09-24-ignored-state-wipe.md
+事故依据：reports/incidents/INCIDENT-2026-09-24-ignored-state-wipe.md
 """
 
 import os

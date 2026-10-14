@@ -12,7 +12,7 @@ declares*. It does **not** answer *how* — that is the Runtime's Markdown.
 | Type | Policy (machine contract spec) |
 | Authority | SSOT for Phase Contract |
 | Gate | `tools/checks/phase_contract.py` (check.py item 16) |
-| Reference | `reports/P76-PHASE-CONTRACT.md` (proposal + decision record) |
+| Reference | `reports/proposals/P76-PHASE-CONTRACT.md` (proposal + decision record) |
 | Related | `governance/policies/proposal-policy.md` (proposal governance) · `rfc/ADR-0006-workflow.md` (Workflow-First) · `rfc/RFC-0003` (size gate) |
 
 ---
@@ -226,7 +226,7 @@ This section is **uniform across all workflows** — no per-workflow exception,
 and the 100-line limit is not relaxed to make room for it.
 
 The rendered contract is injected into the prompt at execution time (see
-`reports/P76-PHASE-CONTRACT.md` §5.3 for the render step; pending in S2).
+`reports/proposals/P76-PHASE-CONTRACT.md` §5.3 for the render step; pending in S2).
 
 ---
 

@@ -6,8 +6,7 @@ asserts the gate fires. A gate that cannot be proven to fail may silently
 stop working — this repository has hit that class of defect three times in
 2026-09 alone:
 
-- `proposal-audit` globbing `P*.md` instead of `rglob` (P74 §5.2-7)
-- `path-audit` not checking references inside `reports/` (P74 §1.2 F4)
+- P74 S2 regressions: proposal-audit must retain nested proposals, and path-audit must check local Markdown references inside `reports/`
 - `check_outputs_consistency` returning early when `rt_items` is empty
 
 Covers:

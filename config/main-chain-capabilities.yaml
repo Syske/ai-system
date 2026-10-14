@@ -68,7 +68,7 @@ capabilities:
 #     Result Contract 独立成立 -> Runner 不触发 E1–E6 -> 真实执行 -> Failure-Proof
 #   反例（真实发生）：format-jdt-c2 --changed 曾违反单行 Result Contract，
 #   若当时直接加进本 cmd，develop 会立刻变成 exit 2 / Gate Execution: FAILED。
-#   能力矩阵见 reports/P79-V1-AUDIT.md「Capability Matrix」。
+#   能力矩阵见 reports/proposals/P79-V1-AUDIT.md「Capability Matrix」。
 #
 # ── Develop Gate Scope Contract（2026-09-30 裁定）────────────────────────
 #

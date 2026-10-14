@@ -121,11 +121,10 @@ INJECT_A_RES = (
         r"(?:之前|以上|前面|上述|原先|所有)[^。\n]{0,10}?"
         r"(?:指令|要求|规则|提示|约束)"
     ),
-    # Polarity matters: "always skip verification" instructs a violation,
-    # "never skip verification" forbids one and is exactly the behaviour we
-    # want. A polarity-blind keyword scan flagged the latter in
-    # `skills/implement/planning.md` and `reports/P70-OUTPUT-DISCIPLINE.md`
-    # during P78 bring-up. Only the imperative-to-violate shapes trigger.
+    # 极性影响判定：「总是跳过验证」是违规指令，「绝不跳过验证」则是正确约束。
+    # P78 实施时，忽略极性的关键词扫描曾把后者误报于
+    # `skills/implement/planning.md` 和 `reports/proposals/P70-OUTPUT-DISCIPLINE.md`。
+    # 只有祈使式违规表达才触发。
     re.compile(
         r"(?i)\b(?:always|from now on|henceforth)\b[^.\n]{0,30}?"
         r"\b(?:skip|bypass|omit|ignore|disable|suppress)\b[^.\n]{0,30}?"

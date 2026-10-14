@@ -137,7 +137,7 @@ class TestProposalIndexExcluded(unittest.TestCase):
     def test_真实提案仍在列(self):
         mod = _load("proposal_audit_r4b", "tools/proposal-audit.py")
         names = {p["file"] for p in mod.audit()["proposals"]}
-        self.assertIn("P60-GATE-SELF-VERIFICATION.md", names)
+        self.assertIn("proposals/P60-GATE-SELF-VERIFICATION.md", names)
 
 
 class TestMaintainReportClosedCase(unittest.TestCase):
@@ -762,7 +762,7 @@ class TestPathAuditTokenBoundary(unittest.TestCase):
             ("见 skills/k8s-logs/SKILL.md", ["skills/k8s-logs/SKILL.md"]),
             ("（governance/README.md）", ["governance/README.md"]),
             ("tools/format-check.py 改动", ["tools/format-check.py"]),
-            ("`reports/P62-TASK-COMMIT-TRACEABILITY.md`", ["reports/P62-TASK-COMMIT-TRACEABILITY.md"]),
+            ("`reports/proposals/P62-TASK-COMMIT-TRACEABILITY.md`", ["reports/proposals/P62-TASK-COMMIT-TRACEABILITY.md"]),
             ("见 ../x/y.md", ["../x/y.md"]),
             (r"C:\Users\a\kube\config 位置", [r"C:\Users\a\kube\config"]),
         ]:

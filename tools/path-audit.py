@@ -189,6 +189,49 @@ def collect_files(root: Path):
     ]
 
 
+# reports/ 内的 Markdown 链接以源文档为基准；P74 S2 将其纳入路径审计。
+REPORT_LINK_RE = re.compile(
+    r"(?<!!)\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)"
+)
+
+
+def reports_markdown_link_errors(root: Path):
+    """Return (target, source) pairs for broken local Markdown links in reports/."""
+    reports = root / "reports"
+    if not reports.is_dir():
+        return []
+
+    errors = []
+    for source in sorted(reports.rglob("*.md")):
+        text = source.read_text(encoding="utf-8", errors="replace")
+        fence = None
+        for line_no, line in enumerate(text.splitlines(), 1):
+            stripped = line.lstrip()
+            if stripped.startswith(("```", "~~~")):
+                marker = stripped[:3]
+                fence = None if fence == marker else marker
+                continue
+            if fence:
+                continue
+
+            for match in REPORT_LINK_RE.finditer(line):
+                target = match.group(1).strip("<>")
+                if target.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                path_part = target.split("#", 1)[0].split("?", 1)[0]
+                if not path_part or any(ch in path_part for ch in "{}*$"):
+                    continue
+                if path_part.startswith("/"):
+                    resolved = root / path_part.lstrip("/")
+                elif path_part.startswith("reports/"):
+                    resolved = root / path_part
+                else:
+                    resolved = source.parent / path_part
+                if not resolved.exists():
+                    rel = source.relative_to(root).as_posix()
+                    errors.append((f"{rel}:{line_no} -> {target}", rel))
+    return errors
+
 def resolve_root(arg: str):
     """Resolve the audit root. Fails loudly on a bad path (never silently
     fall back to the ai-system default — a silent fallback produces a
@@ -321,6 +364,10 @@ def main():
                 if is_runtime_reference(tok):
                     continue
                 missing.setdefault(tok, set()).add(rel)
+
+    for target, source in reports_markdown_link_errors(root):
+        checked += 1
+        missing.setdefault(target, set()).add(source)
 
     debt = {t: s for t, s in missing.items() if t in KNOWN_PLACEHOLDER_DEBT}
     broken = {t: s for t, s in missing.items() if t not in KNOWN_PLACEHOLDER_DEBT}

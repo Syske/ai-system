@@ -19,7 +19,7 @@ Assess an external third-party skill source (e.g. a skill repository on GitHub),
 
 2. **Inventory skills**: list all skill directories (dirs containing `SKILL.md`/`skill.md`), recording each skill's name and description.
 
-3. **Classify**: classify each skill by reference value into three tiers (following the classification framework in `reports/THIRD-PARTY-SKILL-ASSESSMENT-2026-08-01.md`):
+3. **Classify**: classify each skill by reference value into three tiers (following the classification framework in `reports/assessments/THIRD-PARTY-SKILL-ASSESSMENT-2026-08-01.md`):
    - **High value**: fills a real gap; methodology can be absorbed directly
    - **Medium value**: methodology borrowable, not a direct copy
    - **Low/no value**: platform-specific / personal writing / already internalized / depends on external tools / deprecated

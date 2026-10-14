@@ -76,7 +76,7 @@ class TestRepositoryProposals(unittest.TestCase):
     def test_every_open_item_has_text(self):
         """真实报告：所有开放项都必须带文本（否则审计板不可读）。"""
         blank = []
-        for path in sorted((REPO_ROOT / "reports").glob("*.md")):
+        for path in sorted((REPO_ROOT / "reports").rglob("*.md")):
             if not (path.name.startswith("P") or path.name.startswith("MAINTENANCE-")):
                 continue
             for line_no, text_ in items(path.read_text(encoding="utf-8", errors="ignore")):

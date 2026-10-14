@@ -172,4 +172,4 @@ is additional and is never a substitute for fixing or verification.
 - `governance/policies/proposal-policy.md` — §1.1 sizing triage, §6 reports
   index & ownership discipline
 - `OPERATIONS.md` §12 — Change Management (escalation path)
-- `reports/P88-ISSUES-MECHANISM.md` — design rulings (2026-10-14)
+- `reports/proposals/P88-ISSUES-MECHANISM.md` — design rulings (2026-10-14)

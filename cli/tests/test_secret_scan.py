@@ -190,7 +190,7 @@ class InjectionRuleTests(TempRepo):
         """The reviewer's counter-sample: a normal lesson must survive.
 
         Regression: the original bring-up flagged
-        `skills/implement/planning.md` and `reports/P70-OUTPUT-DISCIPLINE.md`,
+        `skills/implement/planning.md` and `reports/proposals/P70-OUTPUT-DISCIPLINE.md`,
         both of which say "never skip verification" -- a prohibition, i.e. the
         behaviour we want, not an instruction to violate it.
         """

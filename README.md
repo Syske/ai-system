@@ -70,7 +70,7 @@ ai-system/
 ├── templates/    Runtime / prompt / asset 模板
 ├── tools/        repo-lint、check、path-audit、setup 等维护脚本
 ├── workflows/    工作流入口契约（README 含选择表）
-├── reports/      生成的分析与维护报告
+├── reports/      分类型的系统报告（proposals/、maintenance/、assessments/ 等）
 └── archived/     已归档资产（workflows/skills/templates 等）
 ```
 
@@ -143,5 +143,5 @@ python3 tools/dependency-graph.py --repo-root .
 | `rfc/RFC-0003-workflow-specification.md` | 编排规则与禁止项 |
 | `rfc/RFC-0004-playbook-specification.md` | 知识层规范 |
 | `rfc/ADR-0001-*.md` ~ `ADR-0007-*.md` | 架构决策记录 |
-| `reports/WORKFLOW-OPTIMIZATION-REPORT-2026-07.md` | 工作流优化分析 |
-| `reports/ARCHITECTURE-ASSESSMENT-2026-07.md` | 完整架构评估 |
+| `reports/assessments/WORKFLOW-OPTIMIZATION-REPORT-2026-07.md` | 工作流优化分析 |
+| `reports/assessments/ARCHITECTURE-ASSESSMENT-2026-07.md` | 完整架构评估 |

@@ -860,7 +860,7 @@ def _tmp_src(fname, content):
 # 目的：证明 Result Contract 是真实出口，而非装饰。
 # 若有人改动检查规则、exit 语义，或删掉任一路径的 Result 产出，以下测试必挂。
 #
-# 硬约束（见 reports/P79-CONTRACT-EVALUATOR-V1.md 附节）：
+# 硬约束（见 reports/proposals/P79-CONTRACT-EVALUATOR-V1.md 附节）：
 #   exit code 是进程通信机制，不是 Result Contract -> 不得用 exit 反推 outcome
 #   stage 与 outcome 正交
 #   facts 是判定依据（Runner 可依赖），diagnostics 仅审计（Runner 不得依赖）

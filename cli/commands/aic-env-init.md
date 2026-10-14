@@ -60,7 +60,7 @@ auto-derived — parent of `ai-system/`, never hardcode).
   git-ignored, so a repo-level cleanup can delete it. Its absence is a
   normal state and is **not** an uninitialized-environment condition —
   `aic` checks the machine layer only for the first-run prompt
-  (2026-09-28 fix, see `reports/MAINTENANCE-2026-09-28.md`).
+  (2026-09-28 fix, see `reports/maintenance/MAINTENANCE-2026-09-28.md`).
 - Workspace-scoped keys (`bugfix.mode`, `layers`) stay in the workspace
   `config/environments/{env}.yaml` — do not move them to the home config
   (cross-platform drift).

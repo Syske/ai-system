@@ -207,11 +207,12 @@ def main():
         print(content)
         return 0
 
-    target = REPORTS / f"MAINTENANCE-{args.date}.md"
+    target = REPORTS / "maintenance" / f"MAINTENANCE-{args.date}.md"
     if target.exists():
         print(f"exists, not overwriting: {target}")
         return 0
 
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
     print(f"generated skeleton: {target}（AI 填写巡检发现/一致性/修复清单节）")
     return 0

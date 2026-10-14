@@ -48,7 +48,7 @@ last_findings:
   不变，files 原样保留）。logs recycle：10-13 扫描后新增/更新日志无 ≥2 次复现且未捕获的观察。
   撰写期观察：报告/last_findings 新文本曾触发 1 次 path-audit broken（两段式目录 token 无法解析；
   PATH_RE 捕获两段式、不捕获多段式）→ 已改述复位——域列表撰写避用两段式目录 token。
-  本次零修复动作（检查先行；全部建议项待用户裁定）。报告 reports/MAINTENANCE-2026-10-14.md，
+  本次零修复动作（检查先行；全部建议项待用户裁定）。报告 reports/maintenance/MAINTENANCE-2026-10-14.md，
   索引已登记 reports/README.md。next_maintenance 保持 2026-10-19（on-demand 不重置周检节奏）。
 - >-
   on-demand 专项巡检（2026-10-13，用户指定范围：未完成提案盘面 + 近期运维历史）：零 blocker / 零 error。
@@ -74,7 +74,7 @@ last_findings:
   运行分母自 10-12 快照新增 1（change-impact-20261013-102853，成功），快照已追加 knowledge-runs.jsonl
   （watermark 20260929-170742 不变，files 原样保留）。logs recycle：10-12 扫描后新增 7 份日志，无 ≥2 次
   复现且未捕获的观察（状态路径陷阱、P86 方法缺陷均已有文档载体）。
-  本次零修复动作（检查先行；全部建议项待用户裁定）。报告 reports/MAINTENANCE-2026-10-13.md，
+  本次零修复动作（检查先行；全部建议项待用户裁定）。报告 reports/maintenance/MAINTENANCE-2026-10-13.md，
   索引已登记 reports/README.md。next_maintenance 保持 2026-10-19。
 - >-
   weekly 周检（2026-10-12，计划内按期）：零 blocker / 零 error。quick-check verdict OK（findings 0）·
@@ -97,7 +97,7 @@ last_findings:
   metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl（files 原样保留）。logs recycle 扫描：无新增
   ≥2 次复现的未捕获观察，5 条 change-impact 候选已于 0b1583a 全部晋升并提交，**无新增捕获/machine-config/提案待立**。
   本次零修复动作、零新增结构建议（无「轻微可确认修复项」；M1/M2 均属留债/存量，按 OPERATIONS 11 仅建议不擅改）。
-  报告 reports/MAINTENANCE-2026-10-12.md，索引已登记 reports/README.md。下次巡检 2026-10-19。
+  报告 reports/maintenance/MAINTENANCE-2026-10-12.md，索引已登记 reports/README.md。下次巡检 2026-10-19。
 - >-
   **M3 追加（2026-10-12 收尾阶段新发现，非计划内巡检项）** —— 为撰写对外推荐材料核对产物时触发：
   **tools/path-audit.py 静默忽略 --repo-root 参数**。根因：第 5 行写死 AIS = Path(__file__).resolve().
@@ -554,7 +554,7 @@ last_findings:
   skill-optimizer 已于 2026-08-17 归档 · 全仓零条真实 push/pull 运行记录 · 本机三个凭据
   路径均不存在 · 5 次提交首提后全是审计驱动加固），用户裁决 archive；技能 39→38，
   契约测试随技能移入 `archived/skills/skill-sync/tests/`，报告见
-  reports/VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md 与 archived/ARCHIVE.md。
+  reports/decisions/VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md 与 archived/ARCHIVE.md。
   **本轮新发现（待 R3 文档批次）** —— k8s-logs 未登记于 skills/README.md；On-Demand 节
   **R4 二批（S3/S1/S4 已修，`b19049c`，均运行验证）** —— S3 k8s_helper 由 `.status.phase`
   改为 effective_status（waiting.reason + lastState.terminated 仅故障原因，产出 Running(CrashLoopBackOff)），
@@ -646,7 +646,7 @@ last_findings:
   反例记明：09-23 那条记忆走的正是设计路径 → 不推翻直写能力。待裁定 A 维持现状 / B 用户原案 /
   **C tracked inbox + 巡检 triage（推荐）** / D 只加提交纪律与分层三问。
   **事故 + P72 立案（2026-09-24）** —— 一条 git clean -fdx 清空了仓库内未跟踪/被忽略状态
-  （约 200 份运行日志不可恢复；版本化资产零损失）。根因链见 reports/INCIDENT-2026-09-24-ignored-state-wipe.md：
+  （约 200 份运行日志不可恢复；版本化资产零损失）。根因链见 reports/incidents/INCIDENT-2026-09-24-ignored-state-wipe.md：
   直接原因 = 提交信息用 -m 传入了带反引号的文本 → shell 命令替换；放大因素 = 运行时态位于仓库内且被 gitignore。
   已做（fix 类，非新能力）：logs 与 metrics 迁至工作区层（仓库外）· 两处断链修复 · 日志目录重建。
   新增能力护栏已按流程立案 P72（受保护路径 + 破坏性操作默认拒绝；不做快照），待裁定六项。

@@ -387,7 +387,7 @@ never as a side effect of another command.
 `git commit -m` — the shell substitutes it. Use `git commit -F -` with a **quoted-delimiter**
 heredoc (`<<'MSGEOF'`). Root cause of the 2026-09-24 incident: `-m "… `git clean -fdx` …"` executed
 that command and wiped ~200 machine-local run records
-(`reports/INCIDENT-2026-09-24-ignored-state-wipe.md`).
+(`reports/incidents/INCIDENT-2026-09-24-ignored-state-wipe.md`).
 
 Detection: `tools/checks/protected_paths.py` (wired into `check.py`) — a missing/deleted protected
 path is an **error**, runtime state found inside the repo is a **warning**. Detection is

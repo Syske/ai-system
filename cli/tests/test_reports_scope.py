@@ -1,26 +1,5 @@
 #!/usr/bin/env python3
-"""reports/ ownership gate tests (P74 S1, check.py item 17).
-
-The gate exists because a business artifact once entered `reports/` and no gate
-complained: `proposal-policy` §6 required a report to be *registered*, never to
-*belong* there. The artifact was indexed, so every existing check passed.
-
-Every check ships with a **negative test** — a fixture that violates it and
-asserts the gate fires. A gate never observed to fail may be silently broken
-(see `governance/policies/quality-gates.md`
-§ "Writing a Gate That Can Be Proven to Fail").
-
-Covers:
-- S1 an entry matching no category → ERROR
-- S2 a workflow's business output directory → ERROR with the right destination
-- S3 a directory outside the two directory categories → ERROR
-- every legitimate category passes (including the lowercase / prefix variants)
-- a leading workflow name alone is NOT the signal (`analysis-*` is a category)
-- the real repository has zero findings
-
-Run:
-    python -m unittest cli.tests.test_reports_scope
-"""
+"""P74 report ownership and category-directory contract tests."""
 
 import sys
 import tempfile
@@ -39,157 +18,103 @@ workflows:
   prepare: config/workflows/prepare.yaml
   bugfix: config/workflows/bugfix.yaml
   analysis: config/workflows/analysis.yaml
-  spec: config/workflows/spec.yaml
 """
 
 
 class ReportsScopeFixture(unittest.TestCase):
-    """A throwaway repo root with an empty reports/ and a small registry."""
-
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
         self.root = Path(self._td.name)
         (self.root / "reports").mkdir()
-        cfg = self.root / "config"
-        cfg.mkdir()
-        (cfg / "workflow-registry.yaml").write_text(
-            REGISTRY, encoding="utf-8"
-        )
+        (self.root / "config").mkdir()
+        (self.root / "config" / "workflow-registry.yaml").write_text(
+            REGISTRY, encoding="utf-8")
 
     def tearDown(self):
         self._td.cleanup()
 
     def run_gate(self):
-        c = Checker()
-        check_reports_scope(c, root=self.root)
-        return c
+        checker = Checker()
+        check_reports_scope(checker, root=self.root)
+        return checker
 
-    def add_file(self, name):
-        (self.root / "reports" / name).write_text("x", encoding="utf-8")
+    def write(self, rel, content="# report\n"):
+        path = self.root / "reports" / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
 
-    def add_dir(self, name):
-        (self.root / "reports" / name).mkdir()
-
-
-class TestS1UncategorisedEntry(ReportsScopeFixture):
-    def test_unmatched_file_errors(self):
-        self.add_file("some-random-notes.md")
-        c = self.run_gate()
-        self.assertTrue(
-            any("some-random-notes.md" in e for e in c.errors), c.errors
-        )
-
-    def test_business_prepare_directory_errors(self):
-        """The 2026-09-28 incident, reproduced."""
-        self.add_dir("prepare-beecount-2608")
-        c = self.run_gate()
-        self.assertEqual(len(c.errors), 1, c.errors)
-        self.assertIn("outputs/prepare/", c.errors[0])
-        self.assertIn("beecount", c.errors[0])
-
-    def test_index_files_exempt(self):
-        self.add_file("README.md")
-        self.add_file("PROPOSALS.md")
-        self.add_file("ISSUES.md")
-        c = self.run_gate()
-        self.assertEqual(c.errors, [], c.errors)
+    def mkdir(self, rel):
+        path = self.root / "reports" / rel
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
 
-class TestS2WorkflowOutputHeuristic(ReportsScopeFixture):
-    def test_workflow_name_alone_is_not_a_signal(self):
-        """`analysis-*` is both a category and a workflow name."""
-        self.add_dir("analysis-2026-08-01-structure-governance")
-        c = self.run_gate()
-        self.assertEqual(c.errors, [], c.errors)
+class TestTopLevelOwnership(ReportsScopeFixture):
+    def test_index_files_stay_at_top_level(self):
+        for name in ("README.md", "PROPOSALS.md", "ISSUES.md"):
+            self.write(name)
+        self.assertEqual(self.run_gate().errors, [])
 
-    def test_workflow_plus_project_suffix_errors(self):
-        self.add_dir("bugfix-invoice-npe")
-        c = self.run_gate()
-        self.assertTrue(
-            any("outputs/bugfix/" in e for e in c.errors), c.errors
-        )
+    def test_report_file_must_be_inside_category_directory(self):
+        self.write("P90-EXAMPLE.md")
+        checker = self.run_gate()
+        self.assertTrue(any("reports/proposals/" in e for e in checker.errors), checker.errors)
 
-    def test_unregistered_lead_token_is_not_a_workflow_output(self):
-        self.add_dir("zzz-not-a-workflow-x")
-        c = self.run_gate()
-        # still an error, but as S3 (directory outside the two categories),
-        # not as a workflow-output claim
-        self.assertTrue(
-            all("outputs/zzz-not-a-workflow-x/" not in e for e in c.errors),
-            c.errors,
-        )
+    def test_business_output_directory_is_rejected_with_destination(self):
+        self.mkdir("prepare-beecount-2608")
+        checker = self.run_gate()
+        self.assertTrue(any("outputs/prepare/" in e for e in checker.errors), checker.errors)
+
+    def test_unknown_top_level_category_is_rejected(self):
+        self.mkdir("random-collection")
+        checker = self.run_gate()
+        self.assertTrue(any("not a declared report category" in e for e in checker.errors))
 
 
-class TestS3DirectoryCategories(ReportsScopeFixture):
-    def test_analysis_directory_passes(self):
-        self.add_dir("analysis-2026-08-03-structure-workflows")
-        c = self.run_gate()
-        self.assertEqual(c.errors, [], c.errors)
+class TestCategoryContents(ReportsScopeFixture):
+    def test_category_files_are_accepted(self):
+        examples = {
+            "proposals/P90-EXAMPLE.md": "# proposal\n",
+            "proposals/EXAMPLE-PROPOSAL.md": "# proposal\n",
+            "maintenance/MAINTENANCE-2026-10-14.md": "# maintenance\n",
+            "assessments/ARCHITECTURE-ASSESSMENT-2026-07.md": "# assessment\n",
+            "incidents/INCIDENT-2026-09-24-example.md": "# incident\n",
+            "migrations/MIGRATION-PLAN-v2.md": "# migration\n",
+            "decisions/VALUE-BURDEN-DECISION-example.md": "# decision\n",
+            "standards/EXTENSION-STANDARDS.md": "# standards\n",
+        }
+        for rel, text in examples.items():
+            self.write(rel, text)
+        checker = self.run_gate()
+        self.assertEqual(checker.errors, [], checker.errors)
 
-    def test_skill_source_directory_passes(self):
-        self.add_dir("skill-source-2026-08-17-wayfinder")
-        c = self.run_gate()
-        self.assertEqual(c.errors, [], c.errors)
+    def test_analysis_and_skill_source_directories_are_accepted(self):
+        self.write("analysis/analysis-2026-08-01-topic/analysis-report.md")
+        self.write("skill-sources/skill-source-2026-08-17-wayfinder/skill-source-report.md")
+        checker = self.run_gate()
+        self.assertEqual(checker.errors, [], checker.errors)
 
-    def test_other_directory_errors(self):
-        """A directory that is neither a category nor a workflow's output.
+    def test_misfiled_report_inside_category_is_rejected(self):
+        self.write("proposals/MAINTENANCE-2026-10-14.md")
+        checker = self.run_gate()
+        self.assertTrue(any("category 'proposals'" in e for e in checker.errors), checker.errors)
 
-        Uses `prepare-single` deliberately: a leading workflow name whose
-        remainder carries no second hyphen, so S2's project-suffix heuristic
-        does not match either. This is the only shape where S3 is the sole
-        reporter — with `random-collection`, S1 also fires and S3 would be
-        redundant.
-        """
-        self.add_dir("prepare-single")
-        c = self.run_gate()
-        self.assertEqual(len(c.errors), 1, c.errors)
-        self.assertIn("prepare-single", c.errors[0])
-        self.assertIn("analysis-<date>-<topic>/", c.errors[0])
+    def test_nested_dirs_are_not_allowed_in_flat_categories(self):
+        self.write("proposals/archive/P90-EXAMPLE.md")
+        checker = self.run_gate()
+        self.assertTrue(any("proposals/archive" in e for e in checker.errors), checker.errors)
 
-
-class TestLegitimateCategories(ReportsScopeFixture):
-    """Every category in proposal-policy §6.1 must be accepted."""
-
-    def test_all_categories_pass(self):
-        for name in (
-            # proposals
-            "P76-PHASE-CONTRACT.md",
-            "SPOTLESS-FORMAT-GATE-PROPOSAL.md",
-            # maintenance
-            "MAINTENANCE-2026-09-28.md",
-            "MAINTENANCE-2026-08-24-workflows.md",
-            "DAILY-2026-08-08.md",
-            "EXTENSIONS-MAINTENANCE-2026-08-13.md",
-            # assessments (incl. lowercase variants)
-            "ARCHITECTURE-ASSESSMENT-2026-07.md",
-            "architecture-review-2026-07.md",
-            "ADR-0009-COMPLIANCE-DIAGNOSIS-2026-08-13.md",
-            "GAP-ASSESSMENT-2026-08-08-context.md",
-            "wayfinder-value-reevaluation-2026-09-17.md",
-            "WORKFLOW-OPTIMIZATION-REPORT-2026-07.md",
-            "R4-HANDOVER-2026-09-23.md",
-            "CACHE-OPTIMIZATION-2026-08-13.md",
-            # incidents / migrations
-            "INCIDENT-2026-09-24-ignored-state-wipe.md",
-            "MIGRATION-PLAN-v2.md",
-            # decisions / standards
-            "VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md",
-            "EXTENSION-STANDARDS.md",
-        ):
-            with self.subTest(entry=name):
-                self.setUp()
-                self.add_file(name)
-                c = self.run_gate()
-                self.assertEqual(c.errors, [], f"{name}: {c.errors}")
-                self.tearDown()
+    def test_non_markdown_nested_assets_are_rejected(self):
+        path = self.mkdir("analysis/analysis-2026-08-01-topic") / "chart.png"
+        path.write_bytes(b"png")
+        checker = self.run_gate()
+        self.assertTrue(any("Markdown files only" in e for e in checker.errors), checker.errors)
 
     def test_real_repo_is_clean(self):
-        """Real repository currently satisfies the ownership rules."""
-        c = Checker()
-        check_reports_scope(c, root=REPO_ROOT)
-        self.assertEqual(
-            c.errors, [], f"真实仓库不应有归属错误: {c.errors}"
-        )
+        checker = Checker()
+        check_reports_scope(checker, root=REPO_ROOT)
+        self.assertEqual(checker.errors, [], checker.errors)
 
 
 if __name__ == "__main__":

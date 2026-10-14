@@ -143,8 +143,8 @@ ai-system/              是 Provider 专属的执行代码 / SDK / 配置 / 缓�
 
 ## 相关文档
 
-- [Repository Architecture Report v2](../reports/REPOSITORY-ARCHITECTURE-REPORT-v2.md)
-- [Migration Plan v2](../reports/MIGRATION-PLAN-v2.md)
+- [Repository Architecture Report v2](../reports/assessments/REPOSITORY-ARCHITECTURE-REPORT-v2.md)
+- [Migration Plan v2](../reports/migrations/MIGRATION-PLAN-v2.md)
 
 ---
 

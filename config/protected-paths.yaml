@@ -8,7 +8,7 @@
 # missing: error|warn —— 缺失时的强度。CI/新机器上"机器本地"项可能本就不存在 → warn；
 # 仓库内本体缺失必属异常 → error。
 #
-# 事故依据：reports/INCIDENT-2026-09-24-ignored-state-wipe.md
+# 事故依据：reports/incidents/INCIDENT-2026-09-24-ignored-state-wipe.md
 
 version: 1
 

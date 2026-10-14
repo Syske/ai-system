@@ -27,7 +27,7 @@ def _env_uninitialized():
 
     workspace 层 config/environments/{env}.yaml 是**可选兜底**（仓库内、被
     gitignore、仓库级清理会删），其缺失不构成「未初始化」——否则每次 aic
-    都会误报（2026-09-28 巡检发现）。见 reports/P29-HOME-ENV-CONFIG.md。
+    都会误报（2026-09-28 巡检发现）。见 reports/proposals/P29-HOME-ENV-CONFIG.md。
     """
     return not _config_files()[1].exists()
 

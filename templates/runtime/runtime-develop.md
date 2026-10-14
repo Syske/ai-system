@@ -287,7 +287,7 @@ Formatting gate (Stage 6 Validation):
     Item-level guidance: skill `comment-cleaner`.
   - `format-jdt-c2` checks against `tools/jdt-format-gate/eclipse-format.xml`
     (IDEA-style-family-derived profile, 375 settings, calibrated) and guarantees consistency
-    *with that JDT profile* — see `reports/P65-C2-PROFILE-SEMANTICS.md`. `--changed` incremental
+    *with that JDT profile* — see `reports/proposals/P65-C2-PROFILE-SEMANTICS.md`. `--changed` incremental
     (P51) is git-status driven: JDT hunks intersecting new lines are blocked, baseline hunks are
     exempt. Argument-table semantics differ from IDEA (see that report).
   - `checkstyle-gate` is **V1 excluded** (`enabled: false` in the Registry): it has no Gate

@@ -13,7 +13,7 @@
 |---|---|
 | Status | open |
 | Disposition | - |
-| Source | develop（P87 实施运行；`reports/P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` 实施记录「实施期发现」） |
+| Source | develop（P87 实施运行；`reports/proposals/P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` 实施记录「实施期发现」） |
 | Evidence | 裸跑 `python3 -m unittest discover -s cli/tests -p 'test_home_env.py'` → `Ran 13 tests` / `FAILED (errors=1)`，`ModuleNotFoundError: No module named 'runtime_state'`；同命令加 `PYTHONPATH=tools` → `Ran 13 tests` / `OK`（2026-10-14 实测复现，P88 §1.2 E1） |
 | Target | `tooling: cli/tests` |
 | Boundary | 仅补测试自身的导入引导（path bootstrap）；不改 `tools/setup.py` / `cli/services/` 生产代码、不改门禁行为 |
@@ -28,7 +28,7 @@
 |---|---|
 | Status | open |
 | Disposition | - |
-| Source | P88 起草（`reports/P88-ISSUES-MECHANISM.md` §1.2 E2） |
+| Source | P88 起草（`reports/proposals/P88-ISSUES-MECHANISM.md` §1.2 E2） |
 | Evidence | `grep -nE 'finding\|issue\|follow-up' templates/runtime/runtime-verify.md` 零命中（2026-10-14 复核）——验证运行中发现的 off-scope 缺陷无登记出口 |
 | Target | `component: templates/runtime/runtime-verify.md` |
 | Boundary | V1 不改任何 runtime 模板（P88 §5.2 / §5.3）；引入捕获面须走独立提案 |
@@ -43,7 +43,7 @@
 |---|---|
 | Status | open |
 | Disposition | - |
-| Source | P88 起草（`reports/P88-ISSUES-MECHANISM.md` §1.2 E3） |
+| Source | P88 起草（`reports/proposals/P88-ISSUES-MECHANISM.md` §1.2 E3） |
 | Evidence | `grep -ni 'issue' templates/runtime/runtime-develop.md` 零命中；`off-scope / offscope / out of scope` 零命中（2026-10-14 复核） |
 | Target | `component: templates/runtime/runtime-develop.md` |
 | Boundary | 同 ISSUE-20261014-02（V1 不改 runtime 模板） |

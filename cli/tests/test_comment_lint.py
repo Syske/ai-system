@@ -759,7 +759,7 @@ class TestFixSafety(unittest.TestCase):
 # 若有人改动判定规则、exit 语义、stage/outcome 绑定，或删掉任一路径的
 # Result 产出，以下测试必挂。
 #
-# 硬约束（见 reports/P79-CONTRACT-EVALUATOR-V1.md 附一/附四）：
+# 硬约束（见 reports/proposals/P79-CONTRACT-EVALUATOR-V1.md 附一/附四）：
 #   exit code 是进程通信机制，不是 Result Contract -> 不得用 exit 反推 outcome
 #   stage 与 outcome 正交
 #   facts 是判定依据（Runner 可依赖），diagnostics 仅审计

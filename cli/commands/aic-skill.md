@@ -13,7 +13,7 @@ Single mode:
 
 (The former `optimize` mode ran the skill-optimizer meta-tool; that skill was
 archived 2026-08-17 under the Value-Burden Check — see
-`reports/VALUE-BURDEN-DECISION-skill-optimizer-2026-08-17.md`. The mode is
+`reports/decisions/VALUE-BURDEN-DECISION-skill-optimizer-2026-08-17.md`. The mode is
 removed; this command is launch-only.)
 
 **Inputs**: Mode (optional; `launch`); Agent (optional); Skill (optional); Task (launch mode).

@@ -50,7 +50,7 @@ literals (any bare Maven CLI word such as a goal, flag, or the `-pl`/
 
 This convention is enforced by `tools/repo-lint.py`
 (`check_prohibited_content`), which flags any bare Maven CLI word in a
-non-`java-maven` Skill. See `reports/P17-MAVEN-DELEGATION-GOVERNANCE.md`.
+non-`java-maven` Skill. See `reports/proposals/P17-MAVEN-DELEGATION-GOVERNANCE.md`.
 
 ## RFC-0003: Workflow Specification
 

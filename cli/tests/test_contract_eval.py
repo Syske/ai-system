@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract Evaluator V1 tests (P79 §9.1, `reports/P79-CONTRACT-EVALUATOR-V1.md`).
+"""Contract Evaluator V1 tests (P79 §9.1, `reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`).
 
 Three of these tests exist to fail if a load-bearing property regresses, and
 each is written so that it would pass anyway under a weaker implementation:

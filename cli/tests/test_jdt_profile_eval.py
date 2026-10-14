@@ -2,7 +2,7 @@
 """Tests for `tools/jdt-profile-eval.py`（P65 Option B 评估器）。
 
 仅测纯函数（profile 覆盖、统计解析、超长行扫描）——java 干跑本身属环境依赖，
-不在此处断言；实跑结果记于 reports/P65-C2-PROFILE-SEMANTICS.md。
+不在此处断言；实跑结果记于 reports/proposals/P65-C2-PROFILE-SEMANTICS.md。
 
 Run:
     python -m unittest cli.tests.test_jdt_profile_eval

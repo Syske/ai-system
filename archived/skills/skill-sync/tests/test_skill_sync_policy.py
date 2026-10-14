@@ -6,7 +6,7 @@ pull/push 各自复制同一份策略。策略已抽为 `scripts/sync-policy.js`
 校验其行为（无 node 时跳过）。
 
 【2026-09-23 归档随行】本文件原在 `cli/tests/`；skill-sync 经 Value-Burden 裁决归档
-（见 `reports/VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md`），测试随技能一并移入
+（见 `reports/decisions/VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md`），测试随技能一并移入
 `archived/skills/skill-sync/tests/`（先例：skill-optimizer 的 `scripts/tests/`）。
 因此**不再被 `python -m unittest discover -s cli/tests` 收集**，仅在恢复该技能时使用；
 下方路径常量已随位置修正，可直接 `python -m unittest <本文件>` 单跑。

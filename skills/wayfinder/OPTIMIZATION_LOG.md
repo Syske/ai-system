@@ -32,7 +32,7 @@
 - 验证结果: **零案例 → 未通过试用**
 - 影响评估: wayfinder 对本系统 = 低频高价值；方法论要素大多已被 grilling / task-splitter /
   确认纪律覆盖，独有价值仅「跨会话持久决策图」；无真实雾区案例支撑升格（详见
-  reports/wayfinder-value-reevaluation-2026-09-17.md）
+  reports/assessments/wayfinder-value-reevaluation-2026-09-17.md）
 - 处置（第一次判定）: 撤销 main-chain-capabilities.yaml 三处 TRIAL 注入（prepare/spec/develop）；
   skill 保留 On-Demand（aic 技能菜单可达，不再绑定主链）
 - 处置（最终 2026-09-17 修订，用户决策）: 经第三方仓库复核 + 日常工作价值分析 + 阶段适配评估

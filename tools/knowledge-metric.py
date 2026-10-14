@@ -193,7 +193,7 @@ def main(argv=None):
 
     print_report(per_machine, per_type)
     print("\nP71 §5.8 release conditions for P77 §6 are in "
-          "reports/P77-HINDSIGHT-EVALUATION.md §13.5. Conditions 1-2 and 4 are "
+          "reports/proposals/P77-HINDSIGHT-EVALUATION.md §13.5. Conditions 1-2 and 4 are "
           "readable from this table; condition 3 (a canonical entry actually "
           "reused) has no data source by design and must be recorded by hand.")
     return 0

@@ -100,7 +100,8 @@ class TestMaintainReport(unittest.TestCase):
         # 目标已存在 → 不覆盖
         self.report.REPORTS = Path(self._tmp.name) / "reports"
         self.report.REPORTS.mkdir(parents=True)
-        target = self.report.REPORTS / "MAINTENANCE-2099-01-01.md"
+        target = self.report.REPORTS / "maintenance" / "MAINTENANCE-2099-01-01.md"
+        target.parent.mkdir(parents=True)
         target.write_text("existing", encoding="utf-8")
 
         sys.argv = ["maintain-report.py", "--date", "2099-01-01"]
@@ -117,7 +118,7 @@ class TestMaintainReport(unittest.TestCase):
         sys.argv = ["maintain-report.py", "--date", "2099-01-02"]
         rc = self.report.main()
         self.assertEqual(rc, 0)
-        target = self.report.REPORTS / "MAINTENANCE-2099-01-02.md"
+        target = self.report.REPORTS / "maintenance" / "MAINTENANCE-2099-01-02.md"
         self.assertTrue(target.exists())
         self.assertIn("工具校验结果", target.read_text(encoding="utf-8"))
 

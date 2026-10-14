@@ -170,7 +170,7 @@ def audit():
     errors = []
     warnings = []
 
-    for p in sorted(reports.glob("P*.md")):
+    for p in sorted(reports.rglob("P*.md")):
 
         if p.name == "PROPOSALS.md":
             continue
@@ -181,14 +181,14 @@ def audit():
 
         if status is None:
 
-            errors.append(f"{p.name}: missing Status field")
+            errors.append(f"{p.relative_to(reports).as_posix()}: missing Status field")
 
             continue
 
         if status.lower() not in VALID_STATUSES:
 
             errors.append(
-                f"{p.name}: invalid Status '{status}'"
+                f"{p.relative_to(reports).as_posix()}: invalid Status '{status}'"
             )
 
         review = REVIEW_LOG.search(text)
@@ -210,7 +210,7 @@ def audit():
 
             if not _has_external_ref(text):
                 warnings.append(
-                    f"{p.name}: filed on/after {EXTERNAL_REF_EFFECTIVE[0]}-"
+                    f"{p.relative_to(reports).as_posix()}: filed on/after {EXTERNAL_REF_EFFECTIVE[0]}-"
                     f"{EXTERNAL_REF_EFFECTIVE[1]:02d}-{EXTERNAL_REF_EFFECTIVE[2]:02d} "
                     f"but no §3.1 external-practice reference "
                     f"(proposal-policy §1.2; if genuinely none applies, "
@@ -222,7 +222,7 @@ def audit():
             and not has_review_approved
         ):
             warnings.append(
-                f"{p.name}: Status Approved but Review Log has no Approved"
+                f"{p.relative_to(reports).as_posix()}: Status Approved but Review Log has no Approved"
             )
 
         if (
@@ -230,17 +230,17 @@ def audit():
             and not has_impl
         ):
             errors.append(
-                f"{p.name}: Status Implemented but no Implementation Record"
+                f"{p.relative_to(reports).as_posix()}: Status Implemented but no Implementation Record"
             )
 
         proposals.append({
-            "file": p.name,
+            "file": p.relative_to(reports).as_posix(),
             "status": status,
         })
 
     open_items = []
 
-    for p in sorted(reports.glob("*.md")):
+    for p in sorted(reports.rglob("*.md")):
 
         if not (
             p.name.startswith("MAINTENANCE-")
@@ -257,7 +257,7 @@ def audit():
         for m in OPEN_TODO.finditer(text):
 
             open_items.append({
-                "file": p.name,
+                "file": p.relative_to(reports).as_posix(),
                 "line": text[:m.start()].count("\n") + 1,
                 "item": m.group("text").strip(),
             })
@@ -267,12 +267,30 @@ def audit():
     index_path = reports / "README.md"
     if index_path.exists():
         index_text = index_path.read_text(encoding="utf-8", errors="ignore")
-        for p in sorted(reports.glob("*.md")):
-            if p.name in ("README.md", "PROPOSALS.md", "ISSUES.md"):
-                continue
-            if p.name not in index_text:
+        index_entries = []
+        for category in ("analysis", "skill-sources"):
+            directory = reports / category
+            if directory.is_dir():
+                index_entries.extend(
+                    child.relative_to(reports).as_posix()
+                    for child in sorted(directory.iterdir())
+                    if child.is_dir()
+                )
+        for category in (
+            "proposals", "maintenance", "assessments", "incidents",
+            "migrations", "decisions", "standards",
+        ):
+            directory = reports / category
+            if directory.is_dir():
+                index_entries.extend(
+                    child.relative_to(reports).as_posix()
+                    for child in sorted(directory.iterdir())
+                    if child.is_file() and child.suffix.lower() == ".md"
+                )
+        for rel in index_entries:
+            if rel not in index_text:
                 warnings.append(
-                    f"{p.name}: not registered in reports/README.md index "
+                    f"{rel}: not registered in reports/README.md index "
                     f"(proposal-policy §6)"
                 )
 
@@ -292,7 +310,7 @@ def refresh_index():
 
     rows = []
 
-    for p in sorted(reports.glob("P*.md")):
+    for p in sorted(reports.rglob("P*.md")):
 
         if p.name == "PROPOSALS.md":
             continue
@@ -311,7 +329,7 @@ def refresh_index():
         if tm:
             title = tm.group(1).strip()
 
-        rows.append((status, title, created, p.name))
+        rows.append((status, title, created, p.relative_to(reports).as_posix()))
 
     header = (
         "| 状态 | 提案 | 创建 | 文件 |\n"

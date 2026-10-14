@@ -133,7 +133,7 @@ burden → archive candidate per governance/AI_OPERATING_RULES.md (Value-Burden 
 skill-optimizer (default optimize prompt), so archiving only skill-optimizer would leave
 a half-dead "shell with no engine".
 
-See `reports/VALUE-BURDEN-DECISION-skill-optimizer-2026-08-17.md`.
+See `reports/decisions/VALUE-BURDEN-DECISION-skill-optimizer-2026-08-17.md`.
 
 ### Moved Files
 
@@ -186,7 +186,7 @@ SKILL.md 61）经 Value-Burden Check 复核后无价值实证：唯一调用方 
 Deprecate → 1 个月宽限期 → Archived 序列适用于「有替代品 / 能力过时」；本次走 Value-Burden
 路线，与 2026-08-17 先例一致（直接归档，不设宽限）。
 
-See `reports/VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md`.
+See `reports/decisions/VALUE-BURDEN-DECISION-skill-sync-2026-09-23.md`.
 
 ### Moved Files
 

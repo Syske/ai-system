@@ -60,7 +60,7 @@ python3 tools/repo-metrics.py --repo-root . --snapshot <workspace>/metrics/basel
 ## 7. Update the Optimization Report (if applicable)
 
 If the new Skill significantly changes the repository structure, update
-`reports/REPOSITORY-OPTIMIZATION-REPORT.md` or create a new architecture
+`reports/assessments/REPOSITORY-OPTIMIZATION-REPORT.md` or create a new architecture
 review document in `reports/`.
 
 ---

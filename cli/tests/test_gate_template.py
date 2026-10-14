@@ -204,7 +204,7 @@ class TestFrozenDocVocabularyMatchesInterpreter(unittest.TestCase):
 
     ## 为什么只守词汇表，不守 cmd 文本
 
-    `reports/P79-CONTRACT-EVALUATOR-V1.md` 附七 §0 是一张**冻结时点快照**，
+    `reports/proposals/P79-CONTRACT-EVALUATOR-V1.md` 附七 §0 是一张**冻结时点快照**，
     里面的具体 cmd 文本已经漂移过两次（gate 改名、`--changed` Adoption）。
     那属于**正常演进** —— cmd 文本本就该随裁定变化。
 
@@ -219,7 +219,7 @@ class TestFrozenDocVocabularyMatchesInterpreter(unittest.TestCase):
     要么被正常演进淹没。
     """
 
-    DOC = REPO / "reports/P79-CONTRACT-EVALUATOR-V1.md"
+    DOC = REPO / "reports/proposals/P79-CONTRACT-EVALUATOR-V1.md"
 
     def test_placeholders_match(self):
         doc = self.DOC.read_text(encoding="utf-8")
