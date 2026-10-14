@@ -92,7 +92,7 @@
 | Proposed | 归档 `aic propose` + `verify` 契约维度显式降级 | 2026 | `P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
 | Proposed | 规格校验工具抽象层（配置化 provider + 约束前置校验） | 2026 | `P85-SPEC-TOOL-ABSTRACTION-LAYER.md` |
 | Proposed | 归档 `knowledge` 工作流；`bootstrap` 拆分归档（保留 setup.py） | 2026 | `P86-ARCHIVE-KNOWLEDGE-BOOTSTRAP.md` |
-| Approved | Environment Context 供给归属校正（替代 P86 的归档议题） | 2026 | `P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` |
+| Implemented | Environment Context 供给归属校正（替代 P86 的归档议题） | 2026 | `P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` |
 | Implemented | `aic-skill-launch` Skill Launcher | 2026 | `P9-SKILL-LAUNCHER.md` |
 
 ## 当前遗留（未关闭）

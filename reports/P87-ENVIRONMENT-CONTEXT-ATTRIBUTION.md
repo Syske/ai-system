@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved**（方向 A + 全部裁定落定，2026-10-13；实施待续——清单见 §8） |
+| Status | **Implemented**（2026-10-14：步骤 1–7 由 zcode 会话实施；步骤 8–9 验证与收尾由 maintain 会话完成——V1–V8 全绿，实施批 `0022b9e`） |
 | Type | Structural（文档归属校正 + 死代码清理 + 新增架构门禁） |
 | Author | AI Maintainer |
 | Created | 2026-10-13 |
@@ -215,6 +215,8 @@ $ grep -rn "Provided by Bootstrap Runtime" templates/runtime/ | wc -l
 | Reviewer | Decision | Date |
 |---|---|---|
 | User (AI Maintainer operator) | **Approved**（方向 A + 全部待裁定项已裁；实施待续，见 §8） | 2026-10-13 |
+| Implementer (zcode session) | 步骤 1–7 实施（§5.1–5.7 + N1–N6）；步骤 8–9 未执行、批未提交（10-14 维护 run M1 发现；步骤 1 = `b6f8525`） | 2026-10-14 |
+| Implementer (maintain session) | 步骤 8–9 收尾：L1 三处修正 + V1–V8 全绿 + 实施批 `0022b9e` + 状态登记（运行日志 `p87-closeout-20261014-114759`） | 2026-10-14 |
 
 **裁定记录**
 
@@ -269,3 +271,37 @@ $ grep -rn "Provided by Bootstrap Runtime" templates/runtime/ | wc -l
 | 8 | 验证 V1–V8（V1 扩展：`(from Bootstrap)` 与 `Bootstrap completed` 措辞均 0 残留；新增 V8：`grep -rn "Provided by Specification Runtime"` → 0）+ 全量 check.py + 单测 + language-gate + proposal-audit | §6 |
 | 9 | 收尾：P87 → Implemented、PROPOSALS.md / reports/README.md 登记、诊断日志 | — |
 | 3 | 本提案与 P75（runtime 体量治理）的合并评估（R6） |
+
+---
+
+## Implementation Record (2026-10-14) — 步骤 1–7 实施 + 步骤 8–9 收尾
+
+§5.1–5.7 与 N1–N6 全部落地；V1–V8 全绿。实施分工：步骤 1（门禁 C1/C2/C3 + 11 单测）`b6f8525`；步骤 2–7 由 zcode 会话完成并落于工作树（未提交，步骤 8–9 未执行——10-14 维护 run M1 发现）；步骤 8–9（L1 三处修正 + 失效证明 + 提交 + 状态登记）由 maintain 会话完成，实施批 `0022b9e`（21 文件，+140/−191）。
+
+### 交付物（实施批 `0022b9e`）
+
+| 范围 | 内容 |
+|---|---|
+| §5.1 | 8 处 runtime 消费方声明改归因（computed by `cli/services/environment.py` `paths()`，rendered by the PromptBuilder）；dev-setup 的 Workspace Metadata 改指 `workspaces/.aic-state.yaml` |
+| §5.2 | dev-setup / prepare / spec 共 5 行 precondition / load 同步 |
+| §5.3 | `runtime-bootstrap.md` 重定位：删 Phase 4/5；Responsibilities 改描述职责；新增 Environment Context Composition 表（对齐 `paths()` 8 键）；Phase 1–3 内部一致性修正（L1：`aic env-init` 指路 / 去与表重复的旧推导 / 去 Generate 冒领措辞 / 尾部空行） |
+| §5.5 | `bootstrap.status` 退役注记（runtime Notes + `workflows/bootstrap.md`） |
+| §5.6 | `environment.py` docstring / wizard 文案（`aic env-init`）/ `test_prompt_builder.py` 改指 |
+| §5.7 | N1 孤儿 `default` 键删除；N2 OPERATIONS §1.1；N3 三处注释；N4 README 表述；N5/N6 命名漂移（→ Spec / Develop / Verify） |
+
+### 验证（步骤 8，判据 §6）
+
+| # | 结果 | 证据 |
+|---|---|---|
+| V1 | PASS | 三组 grep 归零（`Provided by Bootstrap Runtime` / `(from Bootstrap)` / `Bootstrap completed`） |
+| V2 | PASS | 夹具态 `check.py` FAIL 4 errors：`NotARuntime`→C1 · `Diagnostic Log Runtime`→C2 · `Workspace Runtime`→C1 · 还原后 PASS（md5 校验）。**偏差记录**：判据「改指已归档 runtime → C2」的现实对应为「模板存在但不在注册表」形态（`Diagnostic Log Runtime` 实测触发 C2）；物理归档名因模板已移入 `archived/` 报 C1——门禁 Fail-loud 两者均达成 |
+| V3 | PASS | C3 全绿（声明字段 ⊆ `paths()` 8 键） |
+| V4 | PASS | wizard 文案与 `aic env-init` 入口一致；backend 隔离实跑完整通过（`--non-interactive`）+ 真实态在 headless 交互点 fail-loud（非静默） |
+| V5 | PASS | 全量单测 1190 OK；`test_home_env` 13/13（`PYTHONPATH=tools` 口径） |
+| V6 | PASS | check.py PASS；repo-lint 0-0-220 · path-audit 0 broken · language-gate PASS · proposal-audit（本段补齐后无 Implemented 缺记录错误）· workflow-command-audit 0-0-0 |
+| V7 | PASS | `nonexistent_root` → C3 FAIL（非空转）；还原后 C3 归零 |
+| V8 | PASS | `default: bootstrap`=0 · `Specification Runtime`（templates/runtime）=0 · N2–N4 逐项目检 |
+
+### 实施期发现（观察项，未修）
+
+- `test_home_env` 单跑失败（`ModuleNotFoundError: No module named 'runtime_state'`，依赖 `tools/` 在 `sys.path`）——**既存测试卫生问题**：HEAD worktree（`d1e2695` 态）复现同错、`PYTHONPATH=tools` 单跑全绿、全量 discover 1190 OK；非 P87 引入，留待独立提案处理。
