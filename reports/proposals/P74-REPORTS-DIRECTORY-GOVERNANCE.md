@@ -319,4 +319,4 @@ workflow-command-audit 0-0-0 · proposal-audit 0 gate error / 0 gate warn ·
 
 ### Validation — S2
 
-专项 98 单测通过；`path-audit.py` 为 0 broken / 0 absolute-outside；`proposal-audit` 为 0 gate error / 0 warning（83 个 P 系列提案；独立的 `SPOTLESS-FORMAT-GATE-PROPOSAL.md` 按类别登记）；完整 `check.py`、repo-lint 与报告语言门禁仍待本次运行完成后记录。
+专项 98 单测通过；全量 `check.py` PASS（1225 单测；2 项既有提案/待办 WARN）；`repo-lint` 0 BLOCKER / 0 ERROR / 204 WARN；`path-audit.py` 为 0 broken / 0 absolute-outside；`proposal-audit` 为 0 gate error / 0 gate warning（83 个 P 系列提案；独立的 `SPOTLESS-FORMAT-GATE-PROPOSAL.md` 按类别登记）；P74 与 `reports/README.md` 的 language-gate 均 PASS。

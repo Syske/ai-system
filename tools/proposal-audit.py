@@ -414,7 +414,7 @@ def main():
     errors = result["errors"]
     warnings = result["warnings"]
 
-    print(f"reports/ scanned: {len(list((ROOT / 'reports').glob('*.md')))} files")
+    print(f"reports/ scanned: {len(list((ROOT / 'reports').rglob('*.md')))} files")
     print()
 
     print(f"GATE ERRORS ({len(errors)}):")
