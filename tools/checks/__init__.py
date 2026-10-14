@@ -25,6 +25,7 @@ from .config_yaml import check_config_yaml
 from .jdt_ignore import check_jdt_ignore
 from .memory import check_memory
 from .protected_paths import check_protected_paths
+from .runtime_attribution import check_runtime_attribution
 from .tests_collected import check_tests_collected
 from .workflow import (
     check_branch_parser,
@@ -52,6 +53,7 @@ def run_all():
     check_menu(c, workflows, commands)
     check_hidden_registry(c)
     check_registry(c)
+    check_runtime_attribution(c)
     check_next_sections(c, workflows)
     check_workflow_size(c)
     check_frontmatter_consistency(c)

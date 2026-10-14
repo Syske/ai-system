@@ -65,7 +65,7 @@ Provided by Runtime Base:
 - Operating Rules
 - Applied Standards
 
-Provided by Specification Runtime:
+Provided by Spec Runtime:
 
 - Specification
 - Contracts
