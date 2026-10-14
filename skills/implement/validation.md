@@ -165,6 +165,19 @@ Do not mark the task as completed unless every criterion is satisfied.
 
 ---
 
+## Targeted Mutation Verification (When Applicable)
+
+At Stage 6, decide whether the change adds a state-machine state, scan query, or classification/type branch. If so:
+
+1. Select and state the key invariant and the deliberate mutation.
+2. Record the original source fingerprint.
+3. Apply the mutation and ensure the changed source is loaded (clear relevant caches/build outputs).
+4. Run the focused test; it must fail because of the mutation.
+5. Restore the source and rerun the focused test.
+6. Include the mutation, fingerprint, load evidence, test result, and restoration result in the Validation section.
+
+A surviving mutation is a test gap: add a test and repeat. Do not use mutation scores or introduce a mutation-testing framework. Pure logic changes outside the stated categories are exempt.
+
 # Validation Report
 
 Generate a validation summary including:

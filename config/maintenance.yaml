@@ -23,6 +23,10 @@ mode: on-demand
 next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（10-13 / 10-14 均为 on-demand 专项，不重置周检节奏）
 last_findings:
 - >-
+  P82 实施闭环（2026-10-14）：独立可写副本 fresh `tools/check.py` PASS，1204 CLI tests OK（4 skipped），仅 2 个既有 proposal/action-item WARN；16/16 check 变异捕获、目标测试 240 OK（2 skipped）。首轮 E5 根因是符号链接使测试写入真实仓库只读 build 目录；Git special-path 前提由验证进程显式设置 core.quotePath=false 后通过。P82 状态、索引和进度均已同步为 Implemented；五计数 0/0/0/0/0（Inbox 无候选、无 discard）；next_maintenance 保持 2026-10-19。诊断见 logs/maintain-20261014-161115.md。
+- >-
+  on-demand 提案实施跟进（2026-10-14，用户指定 P42/P82）：P42 已完成并经真实样例 build/generate/validate（0 errors）；P82 规则与自查实施，16/16 check 变异均被捕获，定向测试 240 OK（2 skipped）。P82 暂保持 Approved：隔离副本 check.py 失败（CLI 1204 项中 10 failures/5 errors，Gate Runner format-jdt-c2 E5；环境缺 JDT bundle），完整门禁未通过；实际仓库 path-audit 0 broken，repo-lint 0 blocker/error。报告追加实施跟进，运行诊断见 logs/maintain-20261014-155253.md。next_maintenance 保持 2026-10-19。
+- >-
   on-demand 专项巡检（2026-10-14，用户指定范围：收尾 10-13 遗留项 + 异常检查）：零 blocker / 零 error。
   quick-check OK（findings 0）· repo-lint 39-0-0-220（WARN 持平）· path-audit 0 broken · workflow-command-audit
   0-0-0 · proposal-audit 0 gate err / 0 gate warn / 13 开放提案 / 4 open action items · language-gate PASS。
@@ -709,3 +713,5 @@ last_findings:
   providers.review_sessions 候选 · 会话元数据 sidecar 复用 outputs-convention 槽位）、8 条验收标准、
   6 条风险、§4.1 六项待裁定子决策；明确非目标（不改路径 1 / 不写主链 review/<task-id>/ / 不做 findings
   对账 / 不加 CLI 直传）。**未实施**（后续再落地）；顺带修正 reports/README.md 中 P71 的陈旧状态。
+- >-
+  on-demand 架构专项巡检（2026-10-14）：quick-check OK；repo-lint 0 blocker/error、220 WARN；path-audit 0 broken；workflow-command-audit 0/0/0；check.py 在授权环境 PASS（最终 2 WARN，均为开放提案/待办）。沙箱首跑误报根因已确认是只读构建目录；12 项定向测试复跑全通过，无源码修复。架构抽查：16 workflows 节序/Runtime 引用通过、16 份 workflow 配置最小、6 个状态目标有效、0 真实依赖环（3 doc-only）；依赖图 14 个技能未分类属于工具关键词推断局限。P71 五计数 0/0/0/0/0（LAPTOP-PAUJ4QB5，Inbox 空，无 discard）；分母增量 0，快照追加至 metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl。报告已登记；next_maintenance 保持 2026-10-19。

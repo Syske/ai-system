@@ -63,6 +63,46 @@ class TestOwnReturns(unittest.TestCase):
         self.assertEqual(len(returns), 2)
 
 
+class TestTupleReturnArityGate(unittest.TestCase):
+    def _check(self, source):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            probe = root / "probe.py"
+            probe.write_text(source, encoding="utf-8")
+            c = Checker()
+            with mock.patch.object(misc, "ROOT", root), mock.patch.object(
+                misc, "py_files", return_value=[probe]
+            ):
+                misc.check_tuple_return_arity(c)
+            return c.errors
+
+    def test_inconsistent_tuple_return_arity_is_reported(self):
+        errors = self._check(
+            "def broken(flag):\n"
+            "    if flag: return 1, 2\n"
+            "    return (3,)\n"
+        )
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("probe.py::broken", errors[0])
+        self.assertIn("inconsistent tuple return arity", errors[0])
+
+    def test_nested_function_return_does_not_create_false_positive(self):
+        errors = self._check(
+            "def outer():\n"
+            "    def inner(): return 1, 2\n"
+            "    return 1\n"
+        )
+        self.assertEqual(errors, [])
+
+    def test_consistent_tuple_returns_pass(self):
+        errors = self._check(
+            "def stable(flag):\n"
+            "    if flag: return 1, 2\n"
+            "    return 3, 4\n"
+        )
+        self.assertEqual(errors, [])
+
+
 class TestGateToolTimeoutGuard(unittest.TestCase):
     """外部门禁工具超时 → c.error（原抛 TimeoutExpired 使 check.py 崩溃）。"""
 

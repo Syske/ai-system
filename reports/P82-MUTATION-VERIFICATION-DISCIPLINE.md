@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Standards（质量纪律增补）+ Skill（验证策略增补） |
 | Author | AI Maintainer |
 | Created | 2026-10-13 |
@@ -267,4 +267,20 @@ tests_collected 1）—— 但**「有引用」不等于「禁用后会失败」
 | 日期 | 裁定 | 说明 |
 |---|---|---|
 | 2026-10-13 | **Proposed** | 来源为运维交接日志 §4 建议 1；经 sizing triage 判定属 standards + skill 变更，走提案路径（非 L1 就地修）。 |
+| User (AI Maintainer operator) | **Approved（实施 P42/P82 中的 P82）** | 2026-10-14 |
 | 2026-10-13 | **A/D 解耦裁定** | **裁定：A 立即启动，不以 D 为前置**。理由：二者回答不同问题 —— A 回答「业务侧要不要做」（已由 T-022 三项零覆盖 + T-023 线上问题**证实**），D 回答「我们的范围够不够宽」（只影响宽度不影响有无）。**D 设不可协商边界：结论只能扩大 A 的范围，不得缩到低于 handover 已证明的基线** —— 否则 D 会沦为「查过了没问题」的挡箭牌。限时 2 周约束的是「**得出结论**」而非「开始」。**D 第一步已降级**为「15 项 check 逐项做禁用/改坏 → 测试是否失败」验证（成本 ≈15 次 vs 抽样变异 N×M），因实测 15 项 check 在 cli/tests 中均有引用但「有引用≠禁用后会失败」与 T-022 是同一形态盲区 |
+
+## Implementation Progress (2026-10-14)
+
+The user approved implementation. §§5.1–5.2 were applied to the task-quality checklist and implement validation skill. The §5.3 self-audit was widened to the 16 current `tools/checks/` modules; an uncovered mutation in `misc.check_tuple_return_arity` led to three direct positive/negative/nested-return tests. Targeted baseline: 240 tests passed (2 skipped); mutation audit: 16/16 disabled checks were detected.
+
+**V1 closure verified (2026-10-14)**: a fresh `HOME=/tmp/p82-validation-home GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 tools/check.py` run from an independent writable copy exited 0: 1204 CLI tests passed (4 skipped), with only two existing proposal/action-item warnings. The earlier E5 was caused by the test subprocess resolving a symlinked source tree back to the protected repository build directory; the isolated copy fixed that path. The remaining initial test failure depended on Git's `core.quotePath` setting, so the verification process explicitly matched the machine setting without changing repository or global configuration. Status is **Implemented**.
+
+## Implementation Record (2026-10-14)
+
+- `governance/standards/common/task-quality-checklist.md`: added targeted mutation evidence and wiring-layer assertions to the task quality rules.
+- `skills/implement/validation.md`: added the corresponding targeted mutation verification procedure.
+- `cli/tests/test_r4_tool_consistency.py`: added positive, negative, and nested tuple-return coverage after the self-audit found a surviving mutation in `misc.check_tuple_return_arity`.
+- Self-audit: all 16 current `tools/checks/` modules were mutation-probed and detected by tests (16/16); focused suite 240 passed, 2 skipped.
+- V1: independent writable-copy `tools/check.py` passed with exit 0; 1204 CLI tests, 4 skipped; 2 warnings are existing open proposals/action items. The verification environment isolated HOME/JDT build-dir and explicitly matched `core.quotePath=false`; no system gate or global configuration was modified.
+- Scope: A was implemented and D self-audit completed. The audit found and closed one uncovered tuple-return branch. No mutation framework, score threshold, workflow/runtime change, or historical-card backfill was introduced.

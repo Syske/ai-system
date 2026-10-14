@@ -44,7 +44,7 @@
 | Implemented | extensions-lint 隐藏目录误判为扩展（--fix-missing-log 污染 .git/.githooks） | 2026 | `P39-EXTENSIONS-LINT-HIDDEN-DIRS.md` |
 | Implemented | OpenSpec-CN Change Name 字母开头约束与 workspace 命名惯例冲突 | 2026 | `P40-OPENSPEC-CHANGE-NAME-NAMING.md` |
 | Implemented | tr5 脚本健壮性批次（§1 语义 + 工时校验 + 服务名正则 + tr4_url 条件化） | 2026 | `P41-TR5-SECTION1-SEMANTICS.md` |
-| Proposed | 新增 tr5_template.md 一页纸骨架模板 | 2026 | `P42-TR5-TEMPLATE-SKELETON.md` |
+| Implemented | 新增 tr5_template.md 一页纸骨架模板 | 2026 | `P42-TR5-TEMPLATE-SKELETON.md` |
 | Implemented | tr5 §0 数据槽位恒空（inline 正文解析缺失 → 发布页 §0 露引导占位符） | 2026 | `P43-TR5-SECTION0-INLINE-BODIES.md` |
 | Implemented | Worktree 约定完善（项目级隔离 + 生命周期管理） | 2026 | `P44-WORKTREE-CONVENTION.md` |
 | Implemented | 运行时语言门禁（completion-time language gate，方案 B 正式化） | 2026 | `P45-RUNTIME-LANGUAGE-GATE.md` |
@@ -74,7 +74,7 @@
 | Implemented | AI 注释泔水治理（Comment Quality Gate） | 2026 | `P69-AI-COMMENT-SLOP-GATE.md` |
 | Implemented | `aic-workflow` Authoring Command | 2026 | `P7-WORKFLOW-AUTHOR-COMMAND.md` |
 | Implemented | AI 输出纪律（Output Discipline：回复文本 · 阶段形态 · 子代理契约） | 2026 | `P70-OUTPUT-DISCIPLINE.md` |
-| Approved | Experience Inbox（经验候选队列）+ 巡检确认提取 | 2026 | `P71-MEMORY-INBOX.md` |
+| Implemented | Experience Inbox（经验候选队列）+ 巡检确认提取 | 2026 | `P71-MEMORY-INBOX.md` |
 | Implemented | 受保护路径 + 破坏性操作默认拒绝（Protected Paths & Destructive Operations） | 2026 | `P72-PROTECTED-PATHS.md` |
 | Proposed | code-review 历史重入（选择项目 → 载入历史报告与分支 → 输入新需求） | 2026 | `P73-CODE-REVIEW-HISTORY-REENTRY.md` |
 | Approved | reports/ 目录分类治理（按类型建子目录 + 引用地址治理） | 2026 | `P74-REPORTS-DIRECTORY-GOVERNANCE.md` |
@@ -86,8 +86,8 @@
 | Implemented |  |  | `P79-D2-INTEGRATION-REVIEW.md` |
 | Implemented |  |  | `P79-V1-AUDIT.md` |
 | Implemented | `aic-command` Authoring Command | 2026 | `P8-COMMAND-AUTHOR.md` |
-| Proposed | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026 | `P81-COMMENT-LANGUAGE-GATE.md` |
-| Proposed | 变异验证纳入质量纪律（接线层零覆盖缺口） | 2026 | `P82-MUTATION-VERIFICATION-DISCIPLINE.md` |
+| Implemented | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026 | `P81-COMMENT-LANGUAGE-GATE.md` |
+| Implemented | 变异验证纳入质量纪律（接线层零覆盖缺口） | 2026 | `P82-MUTATION-VERIFICATION-DISCIPLINE.md` |
 | Proposed | release 退出条件补报告覆盖门禁（每卡 review/verify 齐备性） | 2026 | `P83-RELEASE-REPORT-COVERAGE-GATE.md` |
 | Proposed | 归档 `aic propose` + `verify` 契约维度显式降级 | 2026 | `P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
 | Proposed | 规格校验工具抽象层（配置化 provider + 约束前置校验） | 2026 | `P85-SPEC-TOOL-ABSTRACTION-LAYER.md` |

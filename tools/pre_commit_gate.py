@@ -1,7 +1,7 @@
 """Pre-commit gate — Python body of .githooks/pre-commit.
 
 Invoked by the thin bash shim (which only probes python3 / python and execs
-this file). Performs three gates:
+this file). Performs five gates:
 
   1. Language check (LANGUAGE_CONVENTION Rule 4, tools/repo-lint.py --files)
      — staged files in the English-discipline zone
@@ -13,11 +13,10 @@ this file). Performs three gates:
      commit that would land Chinese into AI-internal memory (recurred 3× before
      this gate existed: 2026-09-16 / 09-18 / 09-21)
   4. secret + injection scan (all staged files) — same source as check.py item
-     18 (tools/checks/secret_scan.py). security-policy Principles 1 and 3 had
-     no machine execution until P78. S1-S5 block the commit; I1 and S4 are
-     surfaced for adjudication because the gate cannot judge them. Needed as a
-     separate line from check.py: a secret that reaches a commit is already
-     leaked, and CI only sees what was committed.
+     18 (tools/checks/secret_scan.py). S1-S5 block the commit; I1 and S4 are
+     surfaced for adjudication because the gate cannot judge them.
+  5. Python comment language (LANGUAGE_CONVENTION Rule 2) — staged cli/**/*.py
+     and tools/**/*.py, added/modified lines only; existing debt is exempt.
 
 Exit 0 = pass, 1 = blocked. Escape hatch stays `git commit --no-verify`.
 Python body keeps the hook logic unit-testable and platform-neutral (the only
@@ -32,6 +31,7 @@ from pathlib import Path
 ZONE_RE = re.compile(r"^(templates/runtime/|workflows/)[^ ]*\.md$")
 
 MEMORY_RE = re.compile(r"^governance/memory/[^ ]*\.md$")
+CODE_RE = re.compile(r"^(cli|tools)/.*\.py$")
 
 NO_VERIFY_HINT = "  Fix the flagged issue, or force-commit with: git commit --no-verify"
 
@@ -80,6 +80,12 @@ def staged_memory_files(repo_root):
     return staged_files(repo_root, MEMORY_RE)
 
 
+def staged_code_files(repo_root):
+    """Staged Python files covered by LANGUAGE_CONVENTION Rule 2."""
+
+    return staged_files(repo_root, CODE_RE)
+
+
 def _run(root, argv):
     """Run a gate tool from repo root; return (returncode, combined output)."""
 
@@ -112,6 +118,52 @@ def memory_language_check(files):
     lines.append(NO_VERIFY_HINT)
 
     return lines
+
+
+def comment_language_check(repo_root, files):
+    """Block Rule 2 violations on added lines in staged Python blobs."""
+    from checks.comment_language import added_line_numbers, english_comment_lines
+
+    lines = []
+    for rel in files:
+        diff = subprocess.run(
+            ["git", "-C", str(repo_root), "diff", "--cached", "--no-ext-diff",
+             "--unified=0", "--", rel],
+            capture_output=True, text=True,
+        )
+        if diff.returncode != 0:
+            lines.append(f"pre-commit: cannot inspect staged diff for {rel}.")
+            continue
+        added = added_line_numbers(diff.stdout)
+        if not added:
+            continue
+        blob = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f":{rel}"],
+            capture_output=True,
+        )
+        if blob.returncode != 0:
+            lines.append(f"pre-commit: cannot read staged Python file {rel}.")
+            continue
+        text = blob.stdout.decode("utf-8", errors="replace")
+        for line_no, body in english_comment_lines(text):
+            if line_no in added:
+                lines.append(f"  - {rel}:{line_no}: {body[:60]}")
+
+    if not lines:
+        return []
+    if not any(line.startswith("  - ") for line in lines):
+        return [
+            "pre-commit: Python comment language check FAILED "
+            "(LANGUAGE_CONVENTION Rule 2; staged content could not be inspected).",
+            *lines,
+            NO_VERIFY_HINT,
+        ]
+    return [
+        "pre-commit: Python comment language check FAILED "
+        "(LANGUAGE_CONVENTION Rule 2: code comments → Chinese).",
+        *lines,
+        NO_VERIFY_HINT,
+    ]
 
 
 def secret_scan_check(files):
@@ -148,8 +200,8 @@ def secret_scan_check(files):
     return lines
 
 
-def run_checks(repo_root, files, memory_files=None, staged_all=None):
-    """Run the language + contract + memory gates. Returns (blocked, lines)."""
+def run_checks(repo_root, files, memory_files=None, staged_all=None, code_files=None):
+    """Run all staged-file gates. Returns (blocked, lines)."""
 
     blocked = False
     lines = []
@@ -204,6 +256,13 @@ def run_checks(repo_root, files, memory_files=None, staged_all=None):
             blocked = True
             lines.extend(sec_lines)
 
+    # 5. Python 注释语言门禁（Rule 2），仅检查新增行。
+    if code_files:
+        comment_lines = comment_language_check(repo_root, code_files)
+        if comment_lines:
+            blocked = True
+            lines.extend(comment_lines)
+
     return blocked, lines
 
 
@@ -216,13 +275,14 @@ def main(argv=None):
 
     files = staged_zone_files(repo_root)
     memory_files = staged_memory_files(repo_root)
+    code_files = staged_code_files(repo_root)
 
     staged_all = staged_files(repo_root, None)
 
     if not files and not memory_files and not staged_all:
         return 0
 
-    blocked, lines = run_checks(repo_root, files, memory_files, staged_all)
+    blocked, lines = run_checks(repo_root, files, memory_files, staged_all, code_files)
 
     for line in lines:
         print(line)

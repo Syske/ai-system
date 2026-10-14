@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Structural（提交期门禁新增 + repo-lint Rule 2 抽取共享模块） |
 | Author | AI Maintainer |
 | Created | 2026-10-10 |
@@ -206,5 +206,15 @@ pre-commit 新增检查项：staged 的 `cli/**/*.py`、`tools/**/*.py` 中，
 | Role | Verdict | Notes |
 |---|---|---|
 | 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有嫌疑**，已补 golangci-lint `--new-from-rev` 增量模式 + 提交期增量的适用边界。 |
-| User | **Pending** | 待确认：Option A 取舍；§5.6 边界（存量不清洗、另批治理）；实施窗口 |
+| User | **Approved Option A**（2026-10-14） | 用户确认继续实施；存量不清洗、仅新增行拦截的边界获准。 |
 
+
+
+## Implementation Record — 2026-10-14
+
+- 实施：新增 `tools/checks/comment_language.py` 共享 Rule 2 扫描器；`repo-lint.py` 复用检测逻辑；
+  `pre_commit_gate.py` 检查 staged 的 `cli/**/*.py` 与 `tools/**/*.py` 新增行；登记工具并新增集成测试。
+- 验证：30 项门禁相关测试通过；三项变异（去掉新增行过滤、改用工作区 diff、移除主流程注册）均被测试捕获。
+- repo-lint：基线与实施后均为 221 条 WARN；除 `repo-lint.py` 自检输出的源码行号随抽取移动外，其余发现逐项一致。
+- 全量 `tools/check.py`：修复前 1219 tests 中 1 failure；根因为临时仓库未固定 `core.quotePath`，现已在测试夹具显式设为 `false`。修复后单项路径测试与全量 check.py 均 PASS（全量摘要 2 warnings，均为开放提案/报告待办提示）。首次运行另暴露并已修复 `WORKFLOW_KEYWORD_RE` 兼容导出缺失。
+- 仅在真实只读仓运行部分旧测试时，6 项因尝试写入仓库 `_probe_*` 文件被文件系统拒绝；测试副本内对应测试可运行。

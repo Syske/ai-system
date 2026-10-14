@@ -31,6 +31,14 @@ Conditional items (REST / MQ / RPC / performance / task type) stay inside the Ta
 
 ---
 
+## Wiring and Mutation Verification (When Applicable)
+
+- **Data-layer tests**: tests for mapper / SQL / classification branches MUST NOT rely on mocks as the only evidence. Prefer a lightweight real database; when unavailable, use SQL-text or persisted-behavior assertions as a documented interim check.
+- **Targeted mutation verification**: changes adding a state-machine state, scan query, or classification/type branch MUST name a key invariant, deliberately break that invariant, and verify the relevant test fails. Pure logic changes outside these categories are exempt.
+- **No score threshold**: record whether the selected mutation was caught; do not require or report a mutation score. Do not add a mutation-testing framework for this discipline.
+- **Evidence cross-check**: record the source-file fingerprint before mutation, prove the mutated source was loaded (clear relevant build/cache artifacts), and record the test result. These three pieces must agree.
+- **Failure blocks completion**: if the test remains green, treat that as a test gap and add coverage; do not waive it by recording the surviving mutation as acceptable.
+
 ## Security (Every Task)
 
 - **Input validation**: REST/Facade interface parameters have non-null and format validation, returning explicit error codes.

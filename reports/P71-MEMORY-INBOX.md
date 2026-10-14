@@ -24,7 +24,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** |
+| Status | **Implemented** |
 | Type | Structural（新增草稿区 `governance/memory/drafts/`（gitignored）+ 技能双路径 + 巡检沉淀 + 一处门禁豁免） |
 | Author | AI Maintainer |
 | Created | 2026-09-24 |
@@ -870,4 +870,11 @@ S2 交付后复核「如何保证后续产生有效数据」，修正四项（�
 
 #9 陈旧草稿 WARN（提案「先不做」）、#10 L3 草稿原文不丢（待裁定）、
 PII 检测、门禁内 LLM 语义判定。§5.9 的真实数据须待实际会话与巡检产生 ——
-**当前五项计数全为空是正常的，代码已部署但尚未运行**。
+**当前五项计数全为空是合法的空队列结果，不表示机制未运行**；10-10 的真实快照已有 5 条 generated / triaged / promoted，之后巡检记录继续按五项计数留痕。观察期仍按 §5.8 读方向与样本量；这不阻止已交付机制标记 Implemented。
+
+## Implementation Record (2026-10-14) — 状态收尾
+
+- 核对 §5：8 项必做已实施；§5.9 operational metrics 已写入 maintain 流程与维护状态。#9（陈旧候选告警）明确先不做，#10（L3 原文持久化）仍待裁定，均不属于本次已批准的必做范围。
+- 真实运行证据：2026-10-10 机器快照记录 generated=5 / triaged=5 / promoted=5 / redirected=0 / discarded=0；后续巡检五项计数均为 0，Inbox 空是合法结果。维护快照保存至 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`，`files` 可审计。
+- 专项测试：`cli.tests.test_memory_drafts_exemption`，12/12 PASS（包括豁免边界、正典中文拒绝、secret/injection 检查与 cleanup 不触碰外部候选）。
+- 已有完整验证记录见本节上方 2026-09-29 Implementation Record；最近 `tools/check.py` fresh PASS 证据见 `logs/maintain-20261014-161115.md`。观察期数据继续按 §5.8 解释，不作为已交付机制的前置门槛。

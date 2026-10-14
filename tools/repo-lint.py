@@ -24,6 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from checks.comment_language import WORKFLOW_KEYWORD_RE
 
 SKILLS_SUBDIR = "skills"
 
@@ -253,15 +254,6 @@ def check_workflow_stages(skill_dir, results):
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
-# 工作流关键词豁免：flow-control 术语（Purpose/Runtime/…）按约定为英文，出现在
-# 注释/字符串中不属语言违规。提到模块级常量以便正反例自测（P60；原为函数内联正则，
-# 曾因 raw 串中 `\\b` 写成字面反斜杠而静默失效——2026-09-21 外部盲检 V3）。
-WORKFLOW_KEYWORD_RE = re.compile(
-    r"^(Purpose|Runtime|Preconditions|Inputs|Context|Outputs|"
-    r"Exit Criteria|Next|Trigger|Stopping Conditions|Steps|Guardrails|Workflow)\b"
-)
-
-
 RULE4_REPORT_EXEMPT = {
     # User-facing report/artifact templates — language follows system locale
     "runtime-release.md",
@@ -362,6 +354,9 @@ def check_language(root, results):
                     )
 
     # Rule 2: python comments must be Chinese (documentation.md)
+    from checks.comment_language import SELF_SCAN_BOUNDARY, english_comment_lines
+
+    # 自检兼容边界：保留 repo-lint.py 历史 Rule 2 告警面；提交门禁仍检查后续新增行。
     for base in (root / "cli", root / "tools"):
         if not base.exists():
             continue
@@ -372,50 +367,12 @@ def check_language(root, results):
                 text = p.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            # 三引号状态机：跳过字符串字面量内部的行（如模板字符串中的
-            # `## Purpose`），避免把模板内容误判为注释。
-            in_triple = None
-            for i, ln in enumerate(text.splitlines(), start=1):
-                s = ln.strip()
-                # 更新三引号状态
-                if in_triple:
-                    # 同行闭合（单行 docstring 如 """x"""）不得置位，否则其后的
-                    # 注释会被整段跳过（2026-09-21 外部盲检 T6a C6）。
-                    if ln.count(in_triple) % 2 == 1:
-                        in_triple = None
-                    continue
-                for q in ("\"\"\"", "'''"):
-                    if q in ln and ln.count(q) % 2 == 1:
-                        in_triple = q
-                        break
-                if in_triple:
-                    continue
-                if not s.startswith("#"):
-                    continue
-                # Skip shebang, coding declarations, pure separators
-                if s.startswith(("#!/", "# -*-", "# coding", "# ---", "# ==", "# ▸", "# ─")):
-                    continue
-                body = s.lstrip("#").strip()
-                if not body:
-                    continue
-                # Comment is flagged when it is a real sentence WITHOUT any CJK
-                # but longer than a bare label (avoid "# noqa", "# type:" etc.)
-                if CJK_RE.search(body):
-                    continue
-                if re.match(r"^[a-z]+\)?:?\s*$", body):
-                    continue  # bare label like "# deps"
-                if len(body) < 4:
-                    continue
-                # Allow inline code-ish/tooling comments
-                if re.match(r"^(noqa|type|pragma|region|endregion|TODO|FIXME|XXX)[: ]", body, re.IGNORECASE):
-                    continue
-                # Allow workflow-section keywords (Purpose/Runtime/Inputs/...)
-                # — flow-control terminology is English by convention
-                if WORKFLOW_KEYWORD_RE.match(body):
-                    continue
+            preserve_legacy = p.resolve() == Path(__file__).resolve()
+            for line_no, body in english_comment_lines(
+                    text, preserve_legacy_self_scan=preserve_legacy):
                 results.warning(
                     f"English comment (LANGUAGE_CONVENTION: code comments → Chinese): "
-                    f"{p.name}:{i}: {body[:60]}",
+                    f"{p.name}:{line_no}: {body[:60]}",
                     file=str(p),
                 )
 

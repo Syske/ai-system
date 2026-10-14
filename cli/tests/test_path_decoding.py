@@ -109,7 +109,7 @@ class ChangedPathDecodingBase(unittest.TestCase):
         self.repo = Path(self.td.name)
         _git("init", "-q", ".", cwd=self.repo)
         for k, v in (("user.email", "t@e.com"), ("user.name", "t"),
-                     ("commit.gpgsign", "false")):
+                     ("commit.gpgsign", "false"), ("core.quotePath", "false")):
             _git("config", k, v, cwd=self.repo)
         self.src = self.repo / "src"
         self.src.mkdir()
@@ -270,7 +270,7 @@ class TestNulFieldOrderIsLoadBearing(unittest.TestCase):
         self.repo = Path(self.td.name)
         _git("init", "-q", ".", cwd=self.repo)
         for k, v in (("user.email", "t@e.com"), ("user.name", "t"),
-                     ("commit.gpgsign", "false")):
+                     ("commit.gpgsign", "false"), ("core.quotePath", "false")):
             _git("config", k, v, cwd=self.repo)
         # 扁平布局：src_dir == 仓库根
         #
