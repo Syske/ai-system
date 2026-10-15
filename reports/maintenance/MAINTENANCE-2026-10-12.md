@@ -114,7 +114,7 @@
 
 ### 知识生命周期（P71 §2.6）
 
-**Experience Inbox 三态计数**（机器 `LAPTOP-PAUJ4QB5`）：
+**Experience Inbox 三态计数**（机器 `<machine>`）：
 
 | generated | triaged | promoted | redirected | discarded |
 |---|---|---|---|---|
@@ -126,7 +126,7 @@
 **运行分母快照**（不自 `logs/` 回读率值；上期 watermark `20260929-170742` 之后增量统计）：
 本次新增 `develop / review / bugfix / change-impact` 运行日志 **0 个**（上期快照 12 个文件已全部入账，最新一条为 `review-20261010-175543.md`，此后仅新增 maintain / git-push / verify 类日志，不计入四类仪表化工作流）。本窗口捕获率分母为 0 → 比率**不可计算**，不做解读。
 
-快照已追加至 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（`files` 原样保留以便审计）。
+快照已追加至 `metrics/by-machine/<machine>/knowledge-runs.jsonl`（`files` 原样保留以便审计）。
 
 累计口径（沿用上期基线，不重算）：generated 5 / 运行 12 = **0.42**（下界口径），其中 `develop` 0/9 仍为观察项，原定四周后复核 —— 距上期仅 2 天，本次**不提前结论**，复核窗口顺延至 2026-11-07 前后。
 

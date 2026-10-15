@@ -875,6 +875,6 @@ PII 检测、门禁内 LLM 语义判定。§5.9 的真实数据须待实际会�
 ## Implementation Record (2026-10-14) — 状态收尾
 
 - 核对 §5：8 项必做已实施；§5.9 operational metrics 已写入 maintain 流程与维护状态。#9（陈旧候选告警）明确先不做，#10（L3 原文持久化）仍待裁定，均不属于本次已批准的必做范围。
-- 真实运行证据：2026-10-10 机器快照记录 generated=5 / triaged=5 / promoted=5 / redirected=0 / discarded=0；后续巡检五项计数均为 0，Inbox 空是合法结果。维护快照保存至 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`，`files` 可审计。
+- 真实运行证据：2026-10-10 机器快照记录 generated=5 / triaged=5 / promoted=5 / redirected=0 / discarded=0；后续巡检五项计数均为 0，Inbox 空是合法结果。维护快照保存至 `metrics/by-machine/<machine>/knowledge-runs.jsonl`，`files` 可审计。
 - 专项测试：`cli.tests.test_memory_drafts_exemption`，12/12 PASS（包括豁免边界、正典中文拒绝、secret/injection 检查与 cleanup 不触碰外部候选）。
 - 已有完整验证记录见本节上方 2026-09-29 Implementation Record；最近 `tools/check.py` fresh PASS 证据见 `logs/maintain-20261014-161115.md`。观察期数据继续按 §5.8 解释，不作为已交付机制的前置门槛。

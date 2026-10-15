@@ -26,8 +26,8 @@ last_findings:
   on-demand 专项（2026-10-15，用户所填 Scope 非巡检范围 —— 实为范围外运维动作）：将 ai-system 发布到
   公司 Git 仓库（git remote add codeup；推 company 与 master 两分支并保留完整 660 提交历史；按用户指示
   删除 company，远端默认分支自动切换为 master）。结果：公司仓库仅 master @ 77bf68d（历史完整）；
-  本地 main @ 77bf68d、工作树干净。远端推送规则 WARN（提交作者邮箱 715448004@qq.com 与推送账号
-  lei.cao@coolcollege.cn 不一致，未阻断；重写历史会改全部 SHA，不建议）。巡检：零 blocker / 零 error；
+  本地 main @ 77bf68d、工作树干净。远端推送规则 WARN（提交作者邮箱与推送账号邮箱不一致，未阻断；
+  重写历史会改全部 SHA，不建议）。巡检：零 blocker / 零 error；
   quick-check OK(f0)、repo-lint 0-0-208、path-audit 0 broken、workflow-command-audit 0-0-0、
   check.py PASS（2 提示类 WARN）、language-gate PASS(0.42)；maintain-delta CHANGED（14 提交 / 221 文件，
   区域 cli, config, governance, reports, skills, templates, tools）。一致性抽查 7 项全过（workflows 节组统一 /
@@ -109,7 +109,7 @@ last_findings:
   Inbox 路径。运行分母：watermark 20260929-170742 之后四类仪表化工作流日志新增 0 个（上期 12 条已全部入账，
   最新 review-20261010-175543.md，其后仅 maintain / git-push / verify），分母 0 → 捕获率不可计算、不做解读；
   累计口径维持 5/12 = 0.42（下界），develop 0/9 观察项复核顺延至 2026-11-07 前后。快照已追加
-  metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl（files 原样保留）。logs recycle 扫描：无新增
+  metrics/by-machine/<machine>/knowledge-runs.jsonl（files 原样保留）。logs recycle 扫描：无新增
   ≥2 次复现的未捕获观察，5 条 change-impact 候选已于 0b1583a 全部晋升并提交，**无新增捕获/machine-config/提案待立**。
   本次零修复动作、零新增结构建议（无「轻微可确认修复项」；M1/M2 均属留债/存量，按 OPERATIONS 11 仅建议不擅改）。
   报告 reports/maintenance/MAINTENANCE-2026-10-12.md，索引已登记 reports/README.md。下次巡检 2026-10-19。
@@ -181,7 +181,7 @@ last_findings:
   （提交期 Rule 2 覆盖）待另行立提案，存量 202 条不清洗。P71 知识生命周期首条基线：
   generated/triaged/promoted = 5/5/5，redirected/discarded = 0/0，by_type change-impact 5；
   运行分母 develop 9/review 2/bugfix 0/change-impact 1 = 12，捕获率 0.42（下界口径）；
-  快照 metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl（watermark 20260929-170742）；
+  快照 metrics/by-machine/<machine>/knowledge-runs.jsonl（watermark 20260929-170742）；
   develop 0/9 记为观察项（样本方向，不预判），四周后复核。周度专项：依赖图 42 条目/4 层
   0 真实环；孤儿 0；重复 9 组为有意复用；健康评分 13 通过/0 失败/2 N/A → HEALTHY。
   报告 MAINTENANCE-2026-10-10.md 已登记索引；language-gate PASS（cjk 0.44）。门禁：check.py
@@ -729,4 +729,4 @@ last_findings:
   6 条风险、§4.1 六项待裁定子决策；明确非目标（不改路径 1 / 不写主链 review/<task-id>/ / 不做 findings
   对账 / 不加 CLI 直传）。**未实施**（后续再落地）；顺带修正 reports/README.md 中 P71 的陈旧状态。
 - >-
-  on-demand 架构专项巡检（2026-10-14）：quick-check OK；repo-lint 0 blocker/error、220 WARN；path-audit 0 broken；workflow-command-audit 0/0/0；check.py 在授权环境 PASS（最终 2 WARN，均为开放提案/待办）。沙箱首跑误报根因已确认是只读构建目录；12 项定向测试复跑全通过，无源码修复。架构抽查：16 workflows 节序/Runtime 引用通过、16 份 workflow 配置最小、6 个状态目标有效、0 真实依赖环（3 doc-only）；依赖图 14 个技能未分类属于工具关键词推断局限。P71 五计数 0/0/0/0/0（LAPTOP-PAUJ4QB5，Inbox 空，无 discard）；分母增量 0，快照追加至 metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl。报告已登记；next_maintenance 保持 2026-10-19。
+  on-demand 架构专项巡检（2026-10-14）：quick-check OK；repo-lint 0 blocker/error、220 WARN；path-audit 0 broken；workflow-command-audit 0/0/0；check.py 在授权环境 PASS（最终 2 WARN，均为开放提案/待办）。沙箱首跑误报根因已确认是只读构建目录；12 项定向测试复跑全通过，无源码修复。架构抽查：16 workflows 节序/Runtime 引用通过、16 份 workflow 配置最小、6 个状态目标有效、0 真实依赖环（3 doc-only）；依赖图 14 个技能未分类属于工具关键词推断局限。P71 五计数 0/0/0/0/0（<machine>，Inbox 空，无 discard）；分母增量 0，快照追加至 metrics/by-machine/<machine>/knowledge-runs.jsonl。报告已登记；next_maintenance 保持 2026-10-19。

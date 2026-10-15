@@ -91,7 +91,7 @@
 ### P71 知识生命周期（内部步骤，强制计数）
 
 - **五计数**：generated **0** / triaged **0** / promoted **0** / redirected **0** / discarded **0** —— Experience Inbox（`governance/memory/drafts/`）为空，无候选可分类；逐候选丢弃理由：无（合法结果）。未引用任何候选为知识。
-- **运行分母快照**（P71 5.9）：自上次快照（2026-10-12T11:51）新增仪表化运行 **1** 个：change-impact 1（`change-impact-20261013-102853.md`，成功），develop/review/bugfix 0。已追加 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（watermark 20260929-170742 不变，files 原样保留）。
+- **运行分母快照**（P71 5.9）：自上次快照（2026-10-12T11:51）新增仪表化运行 **1** 个：change-impact 1（`change-impact-20261013-102853.md`，成功），develop/review/bugfix 0。已追加 `metrics/by-machine/<machine>/knowledge-runs.jsonl`（watermark 20260929-170742 不变，files 原样保留）。
 - **logs recycle**：扫描 10-12 回收扫描之后新增的 7 份日志（maintain×2 / spec / prepare / change-impact / ops-handover / 本次），无**≥2 次复现且未捕获**的新观察——状态文件路径陷阱已由 P86/P87 文档承载，P86 方法缺陷已由 DIAGNOSIS 文档承载，无新增捕获/machine-config/提案待立。
 
 ---

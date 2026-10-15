@@ -36,7 +36,7 @@
 - 【信息】工具门禁全绿：quick-check OK / repo-lint 0-0-208 / path-audit 0 broken / workflow-command-audit 0-0-0 / check.py PASS（2 个既有提示类 WARN）。
 - 【信息】仓库指标较上期仅 Governance 68→73（+5，新增治理文件），其余持平；maintain-delta 判定 CHANGED（自 2026-10-14 起 14 提交 / 221 文件，区域 cli, config, governance, reports, skills, templates, tools）。
 - 【低】repo-lint WARN 208 为存量（Rule 2 英文代码注释），与上期持平；预防机制已有登记，不在本次清洗。
-- 【低】公司仓库推送规则 WARN：提交作者/提交者邮箱 `715448004@qq.com` 与推送用户 `lei.cao@coolcollege.cn` 不一致（WARN 级，未阻断推送）→ 消除需企业管理员放宽规则或后续提交改用公司邮箱；重写历史会改变全部 SHA，与「保留历史」冲突，不建议 → §八。
+- 【低】远端推送规则 WARN：提交作者/提交者邮箱与推送账号邮箱不一致（WARN 级，未阻断推送）→ 消除需仓库管理员放宽规则或后续提交改用一致的邮箱；重写历史会改变全部 SHA，与「保留历史」冲突，不建议 → §八。
 - 【低】Experience Inbox 有 5 个候选待 triage（本次仅读 + 源核对，晋升待确认）→ §七。
 
 ---
@@ -107,7 +107,7 @@
 
 ## 七、知识生命周期（P71）
 
-**五计数（机器 `LAPTOP-PAUJ4QB5`）**：generated / triaged / promoted / redirected / discarded = **5 / 5 / 0 / 0 / 0**
+**五计数（机器 `<machine>`）**：generated / triaged / promoted / redirected / discarded = **5 / 5 / 0 / 0 / 0**
 
 - Inbox（`governance/memory/drafts/`）本次有 **5** 个候选；本次完成「读 + 源核对」，**晋升（写入正典并提交）待用户确认**（本 run 授权动作是仓库迁移，非知识晋升）→ 偏差已登记。
 - 无 discard（每条均有建议路由）；无 redirect（本轮未改派）。
@@ -121,7 +121,7 @@
 | 4 | `20261015-jms-topicname-checked-exception` | review | memory | java 记忆：`ActiveMQTopic#getTopicName()` 受检异常，移除 `throws/try-catch` 前须 `javap` 核实块内全部调用 |
 | 5 | `20261015-review-revision-vs-branch-head` | verify | standards | 标准：评审须记被评审 commit SHA；verify/release 比对「评审 SHA vs 分支头 SHA」，漂移即触发增量 re-review |
 
-**运行分母快照**：`metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（watermark `20260929-170742` 不变）。
+**运行分母快照**：`metrics/by-machine/<machine>/knowledge-runs.jsonl`（watermark `20260929-170742` 不变）。
 自 2026-10-14T15:25 快照新增 **3** 个仪表化运行：`change-impact-20261014-160436` / `develop-20261015-152845` / `review-20261015-183140`（develop 1 / review 1 / bugfix 0 / change-impact 1）。
 
 **logs recycle**：扫描 `logs/` 无 ≥2 次复现且未捕获的新观察（状态路径陷阱、方法缺陷等均已有文档载体）。
@@ -130,11 +130,11 @@
 
 ## 八、范围外动作 — ai-system 发布到公司 Git 仓库
 
-**背景**：用户要求将 ai-system 收编至公司仓库 `git@codeup.aliyun.com:6183d17ff1ae9b61971d96b5/ai-system.git`：先建公司分支再推送，且**保留完整提交历史**。
+**背景**：用户要求将 ai-system 收编至公司 Git 仓库（`<repo-url>`）：先建公司分支再推送，且**保留完整提交历史**。
 
 **执行**：
 
-1. `git remote add codeup git@codeup.aliyun.com:6183d17ff1ae9b61971d96b5/ai-system.git`
+1. `git remote add codeup <repo-url>`
 2. 推送 `company` 分支（完整历史）→ 成功（远端推送规则 WARN：作者邮箱与推送账号不一致，未阻断）
 3. 按用户指示追加 `master` 分支（完整历史）→ 成功
 4. 按用户指示删除 `company`（远端 + 本地）→ 远端删除成功（**默认分支自动切换为 `master`**），本地删除成功

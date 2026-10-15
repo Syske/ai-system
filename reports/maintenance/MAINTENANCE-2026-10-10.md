@@ -104,7 +104,7 @@ workflow 契约、memory 英文、secret 扫描，**不含 Rule 2（代码注释
   —— 本轮 drafts 批次仅含 change-impact 来源，显式 0 为可归因事实
 - **运行分母**（四类仪器化运行）：develop 9 / review 2 / bugfix 0 / change-impact 1 = 12
   → 捕获率 0.42（5/12，下界口径）
-- **快照路径**：`metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`
+- **快照路径**：`metrics/by-machine/<machine>/knowledge-runs.jsonl`
   （首条，watermark 20260929-170742）
 - 首次基线观察：**develop 0/9（入口未产出，记观察项）**；review / change-impact 低于样本下限
   （n<4 读作「样本不足」）；四周后按方向复核，不带目标

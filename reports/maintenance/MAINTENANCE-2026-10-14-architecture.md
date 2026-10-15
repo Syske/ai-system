@@ -55,7 +55,7 @@
 ## 知识生命周期与日志回收
 
 - **五计数**：generated 0 / triaged 0 / promoted 0 / redirected 0 / discarded 0。Experience Inbox 为空；未读取任何候选内容。discard 逐条理由：无候选，无丢弃。
-- **运行分母快照**：machine=`LAPTOP-PAUJ4QB5`；自上次快照无新增 develop/review/bugfix/change-impact 运行（0/0/0/0），`files=[]`，watermark 保持 `20260929-170742`。已追加到 `../metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`。
+- **运行分母快照**：machine=`<machine>`；自上次快照无新增 develop/review/bugfix/change-impact 运行（0/0/0/0），`files=[]`，watermark 保持 `20260929-170742`。已追加到 `../metrics/by-machine/<machine>/knowledge-runs.jsonl`。
 - **logs recycle**：复核上次维护后新增的 P87/P88 运行日志；`test_home_env` 导入路径问题在多份日志出现，但已登记为 ISSUE-20261014-01；未发现其他重复两次以上且未捕获的观察。
 
 ## 建议
@@ -78,4 +78,4 @@
 ## 提案跟进（2026-10-14）
 
 - **P71 状态收尾**：必做机制与 §5.9 五项计数已在维护流程中运行；2026-10-10 快照 5/5/5/0/0，后续空 Inbox 均记录 0/0/0/0/0。12 项 Inbox 专项测试 PASS；仅 #9 告警与 #10 L3 持久化不在已批准必做范围（#10 待裁定）。P71 状态及索引同步为 Implemented。
-- 本次没有运行 develop/review/bugfix/change-impact，因此不增加 knowledge-runs 分母；最近快照仍为 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`。
+- 本次没有运行 develop/review/bugfix/change-impact，因此不增加 knowledge-runs 分母；最近快照仍为 `metrics/by-machine/<machine>/knowledge-runs.jsonl`。

@@ -50,7 +50,7 @@
 - **P87 实施进展快照**：步骤 1 门禁**首跑实测捕捉 4 处手工枚举漏网**（`release:69` 再一处 Specification Runtime、`release:75` Development Runtime → 新登记 N6、`hotfix-test-doc:52` 限定词形态、`dev-setup:321` Workspace 前缀异概念）—— P86 教训（手工 grep 不可靠）由门禁兑现价值。
 - **工作树构成**：22 个未提交文件全部可归因于 P87 在途批（§5.1×7 runtime 消费方 + dev-setup + §5.2×5 workflow 行 + §5.3 bootstrap 重写 + §5.6×3 消费者 + §5.7 N1–N4 + N5/N6 文档侧 + registry N1），**无游离变更**；另有本 run 巡检产物（`PROPOSALS.md` 归一、本报告、`reports/README.md` 索引行、`config/maintenance.yaml`、诊断日志）。
 - **未推送提交**：`origin/main` 落后本地 4 提交（`e9a6cec` 10-13 巡检 / `71c3840` 勘误 / `a58f9d5` P87 裁定 / `b6f8525` 步骤 1）。推送决策留用户，本 run 不执行 push。
-- **P71 快照**：五计数 0/0/0/0/0（Inbox `governance/memory/drafts/` 为空，合法空结果）；运行分母 +1（`change-impact-20261013-181250`，PASS）；快照已追加 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（共 4 行；watermark 20260929-170742 不变）。
+- **P71 快照**：五计数 0/0/0/0/0（Inbox `governance/memory/drafts/` 为空，合法空结果）；运行分母 +1（`change-impact-20261013-181250`，PASS）；快照已追加 `metrics/by-machine/<machine>/knowledge-runs.jsonl`（共 4 行；watermark 20260929-170742 不变）。
 - **指标与趋势**：五项与 10-13 逐字节持平（唯一 diff=timestamp）；prompt 总量 161562→165638 chars（+2.5%，约 +1019 tok est，源自 P87 在途文案重写；P70 观察项、无目标）；prefix_stable 16/16；context-audit 活跃上下文 47.8%（YELLOW 区间，P70 观察项）。
 
 ---
@@ -97,7 +97,7 @@
 ### P71 知识生命周期（内部步骤，强制计数）
 
 - **五计数**：generated **0** / triaged **0** / promoted **0** / redirected **0** / discarded **0** —— Experience Inbox（`governance/memory/drafts/`）为空，无候选可分类；逐候选丢弃理由：无（合法结果）。未引用任何候选为知识。
-- **运行分母快照**（P71 5.9）：自上次快照（2026-10-13T16:57）新增仪表化运行 **1** 个：change-impact 1（`change-impact-20261013-181250.md`，成功，PASS），develop/review/bugfix 0。已追加 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（watermark 20260929-170742 不变，files 原样保留）。
+- **运行分母快照**（P71 5.9）：自上次快照（2026-10-13T16:57）新增仪表化运行 **1** 个：change-impact 1（`change-impact-20261013-181250.md`，成功，PASS），develop/review/bugfix 0。已追加 `metrics/by-machine/<machine>/knowledge-runs.jsonl`（watermark 20260929-170742 不变，files 原样保留）。
 - **logs recycle**：扫描 10-13 回收扫描之后新增/更新的日志（10-13 maintain 追加裁定段、change-impact、ops-handover），无 **≥2 次复现且未捕获** 的新观察；无新增捕获 / machine-config / 提案待立。
 
 ---

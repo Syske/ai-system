@@ -43,7 +43,7 @@
 | search | 记忆库 + `CONTEXT_LOADING.md` 三档加载优先级 | — |
 | 环境初始化 | **`tools/setup.py --env-init`** | `cli/commands/aic-env-init.md:22` |
 
-**知识能力实际在跑，但由主链驱动**：`metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl` 记录知识条目的产生与分流，最近一次非空快照 `by_type = {change-impact: 5}`、12 份来源文件经逐份核实**全部是 `develop` / `review` / `change-impact` 的运行诊断日志**（文件首行分别为 `# change-impact 运行诊断…`、`# develop 运行诊断…`）。即**知识条目来自主链工作流，无一来自 `knowledge` 工作流** —— 归档不损失该能力。
+**知识能力实际在跑，但由主链驱动**：`metrics/by-machine/<machine>/knowledge-runs.jsonl` 记录知识条目的产生与分流，最近一次非空快照 `by_type = {change-impact: 5}`、12 份来源文件经逐份核实**全部是 `develop` / `review` / `change-impact` 的运行诊断日志**（文件首行分别为 `# change-impact 运行诊断…`、`# develop 运行诊断…`）。即**知识条目来自主链工作流，无一来自 `knowledge` 工作流** —— 归档不损失该能力。
 
 > ⚠ **命名陷阱（须处置，见 §5.5-4）**：`knowledge-runs.jsonl` 字面像「`knowledge` **工作流**的运行次数」，实为「**知识条目**产生数」（含 `generated`/`triaged`/`promoted`/`redirected`/`discarded` 五计数与 `by_type` 归因）。取证时极易误读为「knowledge 工作流跑过」。
 

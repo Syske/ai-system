@@ -290,7 +290,7 @@ def _check(ext_dir: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--remote", help="extensions 远程仓库 git url（如 Codeup）")
-    parser.add_argument("--email", help="提交者邮箱（仓库级，如 lei.cao@coolcollege.cn）")
+    parser.add_argument("--email", help="提交者邮箱（仓库级，如 dev@example.com）")
     parser.add_argument("--name", help="提交者姓名（仓库级）")
     parser.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE,
                         help=f"workspace 根目录（默认 {DEFAULT_WORKSPACE}）")
