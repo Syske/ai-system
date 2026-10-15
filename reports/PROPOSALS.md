@@ -99,6 +99,7 @@
 | Proposed | Workspace 锚定与范围纪律（explore 定位契约 · 范围声明渲染 · 菜单对称过滤 · 术语统一） | 2026 | `proposals/P90-WORKSPACE-ANCHOR-SCOPE-DISCIPLINE.md` |
 | Implemented | Issue 记录指针统一参照系（ai-workspace 根 · 代码证据 checkout 定位） | 2026 | `proposals/P91-ISSUE-POINTER-REFERENCE-FRAME.md` |
 | Proposed | code-review 目标分支默认取需求分支（选项目场景；收口 P66 的 dev_branch 推断遗留） | 2026 | `proposals/P92-CODE-REVIEW-REQUIREMENT-BRANCH-DEFAULT.md` |
+| Proposed | Session/Task Handoff 治理契约（交接触发 · 职责边界强制 · 跨会话承接；与 P68 分案互补） | 2026 | `proposals/P93-SESSION-HANDOFF-GOVERNANCE.md` |
 
 ## 当前遗留（未关闭）
 
