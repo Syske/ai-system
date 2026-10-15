@@ -159,6 +159,7 @@ qa-manage 实测（2026-10-14）：`projects/qa_manage` **不存在**；主仓�
 | Reviewer | Decision | Date |
 |---|---|---|
 | User (AI Maintainer operator) | **Pending** | 2026-10-14 |
+| User (AI Maintainer operator) | 评审输入补记（E1 相关实证，2026-10-15 本地状态盘点）：workspace.yaml 应为报障定性/代码定位的**第一读取源**，但实测 3 容器 yaml↔worktrees 漂移（rpc_log 7 worktrees vs yaml 4；security 多 `cc20261030_ipdMerge`；error-log 容器下 `cc20261015_path-guard-upgrade` 未登记）且 `projects/knowledge-api` 权威检出停在 release 分支 behind 49——**E1 锚点契约评审时须采「yaml 声明 ↔ worktree 实际存在/分支一致」双向核验形态，不盲信 yaml 单侧**；是否加机器检测按 P94「必误报」教训先验证误报率再定 | 2026-10-15 |
 
 **待裁定项（评审时逐项裁定）**：
 
