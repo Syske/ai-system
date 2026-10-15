@@ -151,3 +151,63 @@
 **风险**：(a) `reports/`、`archived/` 等内部记录已随之发布到公司仓库（已授权）；(b) 推送规则邮箱 WARN 未阻断，如需消除见 §四建议 2；(c) 无其他。
 
 **下一步建议**：确认公司仓库成员/权限范围与是否需保留 `origin`（GitHub）；如需同步后续提交，可在 codeup 侧配置镜像或按需 `git push codeup main:master`。
+
+---
+
+## 九、第二轮（on-demand · P90 专项）— 2026-10-15 晚
+
+- 类型: 系统巡检（MAINTENANCE，同日第二轮）
+- 模式: on-demand
+- 范围: 继续推进 P90 剩余事项（P90 = Workspace 锚定与范围 discipline：explore 定位契约 · 范围声明渲染 · 菜单对称过滤 · 术语统一）
+- 日期: 2026-10-15
+
+### 9.1 工具校验结果（本轮）
+
+| 项 | 结果 |
+|---|---|
+| quick-check | verdict **OK**（findings 0），已记录 quick-check-2026-10-15.json |
+| repo-lint | 0 BLOCKER / 0 ERROR / **209 WARN**（+1 = E1+E2 批 `prompt_builder.py` 新增英文注释，存量 Rule 2 类别） |
+| path-audit | 0 broken（275 文件 / 988 引用口径不变） |
+| workflow-command-audit | 0 blocker / 0 error / 0 warn（16 workflows / 14 commands；explore 51 行 < 100） |
+| check.py / CLI 单测 | 1251 测试 2 失败 = 同日已登记的 T-027/T-028 轴标记（并行会话回填的工作区任务卡，非 ai-system 仓库引入；check.py error 1 个同源） |
+| prompt-metrics | 前缀稳定 16/16；context-audit GREEN |
+| proposal-audit | 16 开放提案 / 4 open action items（与第一轮持平） |
+| 指标 | Governance **74**：其中 1 文件为 git-ignored 的 Inbox 新草稿（`20261015-t027-mapper-resulttype.md`，并行 develop 会话产物），**非真实治理资产增长**——repo-metrics 的 governance 计数包含 drafts/，建议后续把 drafts/ 从该计数剔除（建议项，见 9.5） |
+
+### 9.2 P90 推进（本轮核心）
+
+- **V3 端到端补验通过**（真实 CLI 非交互 fallback 菜单驱动，容器 = `202610-public-security-storage-no-ai-parse-optimization`）：
+  1. `explore`（新键 `Workspace ID`）→ `## Inputs` 含 `Workspace ID: <容器>`（auto-fill 证据）+ Path Anchor 后 `# Workspace Scope` 段完整渲染（worktrees/、workspace.yaml 第一读取源 + 冻结 dev_branch 双向核验、"Stay within this scope" 纪律句）✅
+  2. `trace`（legacy 键 `Project ID`）→ Inputs 含 `Project ID: <容器>` + 同样出现 Scope 段（fallback 键驱动成立）✅
+  3. 无容器（EOF 直落）→ `## Inputs` 空、全文无 Scope 段（14 命令零回归）✅
+- 证据已补记 P90 Implementation Record（本轮提交）；E1+E2 批验证至此 V1/V3/V4①/V5 全通过。
+- **P90 剩余 = E3 批（菜单对称过滤）+ E4 批（术语统一）**：按评审决定（2026-10-15）待 Q3/Q4/Q5 裁定后实施；V2 单测与 V4② 变异随 E3 补验；全部批完成后提案进入评审收口。Q1/Q2 按提案建议维持不动。
+
+### 9.3 一致性抽查（7 项全过）
+
+- workflows/*.md 结构 + 命令审计：0/0/0 ✅
+- config/workflows/*.yaml 注册表最小化：16 份键集 = name/workflow/runtime/version，未回流 ✅
+- 引用路径存在：path-audit 0 broken ✅
+- doc-vs-reality：check.py 契约一致（除上属工作区侧 error）✅
+- 状态卫生：`.aic-state.yaml` 6 项目 / last_change 引用全部存在，missing=none ✅
+- run-log 覆盖：本轮新增文件（P90 补记 / 本节报告 / 状态更新）随运行日志归因 ✅
+- 提案遗留：16 开放 + 4 action items，处置归属延续第一轮 §四（P92–P95 优先复核；P90 本轮专项推进中）✅
+
+### 9.4 知识生命周期（P71）
+
+**五计数（`LAPTOP-PAUJ4QB5`）**：generated / triaged / promoted / redirected / discarded = **7 / 7 / 0 / 0 / 0**
+
+- Inbox 6 文件 / **7 候选**（较第一轮 +1 文件：`20261015-t027-mapper-resulttype.md` 含 2 候选）。本轮完成读 + 源核对 + 路由判定；**晋升仍待用户裁定晋升范围**（延续第一轮 §七建议；偏差登记，非静默）。
+- 逐条处置建议：① 跨分支合并语义验证 → coding-memory；② 分支级复审跨卡叠加 → review 能力；③ 契约外推断须记偏差 → 案例已被 **P92 F6** 收编（cf19281），通用化建议并入 P92 方案或偏差纪律（部分重复，保留候选待裁定）；④ JMS 受检异常 → `governance/memory/java/mq.md`；⑤ 评审 SHA vs 分支头比对 → standards；⑥a MyBatis resultType 容器映射 → coding-memory；⑥b format-check 门禁缺口（源码已实证 `tools/format-check.py:497` / `:602-604` / `:620`）→ 建议 Issue Capture 注册 issue（P95 车道未批前暂挂为建议）。
+- 无 discard、无 redirect（③ 为部分重复、处置待裁定，保留候选）。
+- **运行分母快照**：追加至 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（自 19:55 快照新增 2 个仪表化运行：develop-20261015-214026 / review-20261015-214611；watermark 20260929-170742 不变）。
+- **logs recycle**：19:55 后 5 份新日志扫描，无 ≥2 次复发且未捕获的新观察（develop 运行偏差节记录健康）。
+
+### 9.5 修复动作与建议
+
+- 本轮**就地修复 0**（检查先行；V3 为验证动作，非修复）。
+- 建议（待裁定）：
+  1. P90 Q3 → Q4 → Q5 逐项裁定（本轮结束时提请），裁定后实施 E3/E4 两批。
+  2. Inbox 晋升范围裁定（第一轮 §四建议 3 延续）：裁定后由下轮 triage 写入正典并提交。
+  3. `repo-metrics` governance 计数剔除 git-ignored 的 `governance/memory/drafts/`（避免收件箱流量污染治理资产趋势；小改动，下轮可就地修）。
+  4. T-027/T-028 轴标记：归属并行会话任务自收（工作区侧，非本仓修复项）。

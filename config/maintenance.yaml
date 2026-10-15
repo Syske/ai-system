@@ -23,6 +23,19 @@ mode: on-demand
 next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（10-13 / 10-14 / 10-15 均为 on-demand 专项，不重置周检节奏）
 last_findings:
 - >-
+  on-demand P90 专项（2026-10-15 晚，Scope = 继续推进 P90 剩余事项）：P90 E1+E2 批（前次已提交 85873e0）
+  完成补 V3 端到端验证——真实 CLI 三路径：explore 经新键 Workspace ID 渲染 Inputs+Workspace Scope 段、
+  trace 经 legacy Project ID 键同样渲染（fallback 成立）、无容器空 Inputs 无 Scope 段（14 命令零回归），
+  证据已补记提案 Implementation Record。P90 剩余 = E3（菜单对称过滤）+ E4（术语统一），
+  按评审决定待 Q3/Q4/Q5 裁定后实施，V2/V4② 随 E3 补验。巡检：零 blocker / 零 error；
+  repo-lint 0-0-209（+1 = E1+E2 批英文注释，存量 Rule 2 类别）、path-audit 0 broken、
+  workflow-command-audit 0-0-0、check.py 唯一 error = T-027/T-028 轴标记（工作区侧并行会话回填，
+  非本仓引入）。P71 五计数 7/7/0/0/0（<machine>；Inbox 6 文件 7 候选读+源核对+路由，
+  format-check 门禁缺口候选已实证并建议注册 issue；晋升仍待用户裁定晋升范围——偏差登记，非静默）；
+  分母快照追加（较 19:55 新增 develop/review 各 1）。发现 repo-metrics governance 计数包含
+  git-ignored 的 memory/drafts/（Inbox 新草稿 +1 假增长），建议剔除。本轮就地修复 0；
+  报告 reports/maintenance/MAINTENANCE-2026-10-15.md §九；next_maintenance 保持 2026-10-19。
+- >-
   on-demand 专项（2026-10-15，用户所填 Scope 非巡检范围 —— 实为范围外运维动作）：将 ai-system 发布到
   公司 Git 仓库（git remote add codeup；推 company 与 master 两分支并保留完整 660 提交历史；按用户指示
   删除 company，远端默认分支自动切换为 master）。结果：公司仓库仅 master @ 77bf68d（历史完整）；

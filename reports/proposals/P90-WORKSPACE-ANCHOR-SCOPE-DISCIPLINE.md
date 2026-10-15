@@ -186,3 +186,13 @@ qa-manage 实测（2026-10-14）：`projects/qa_manage` **不存在**；主仓�
 | `cli/tests/test_prompt_builder.py` | E2③：4 例新增（容器选中渲染 / Workspace ID 标签键 / 原始键驱动 Scope 且不进 Inputs / 无容器零回归） |
 
 **验证**：V1 test_prompt_builder 35/35 OK（含 4 新例）；V4 变异① 移除 explore 的 Workspace ID 声明 → Inputs 回退（G1 契约必要性证毕，MUTATION_OK，还原后 RESTORE_OK）；V5 repo-lint 0 blockers/0 errors、workflow-command-audit 0/0/0（explore 51 行 < 100）、path-audit=0、全量单测 1251 中仅 2 失败 = T-027.md 被并行会话回填所致（独立复跑 + mtime 证实与本次 6 文件 diff 无关）。check.py 由此报 1 error（非本批引入）。
+
+**V3 端到端补验**（2026-10-15 晚，maintain on-demand · P90 专项；非交互 fallback 菜单驱动真实 CLI）：
+
+| 路径 | 结果 |
+|---|---|
+| 向导选定容器 → `explore`（新键 `Workspace ID`） | `## Inputs` 含 `Workspace ID: 202610-public-security-storage-no-ai-parse-optimization`（auto-fill 证据）；Path Anchor 后出现 `# Workspace Scope` 段（锚定 `workspaces/<id>/` 含 worktrees/、workspace.yaml 第一读取源 + 冻结 dev_branch 提示 + 与实际 worktree/分支双向核验、"Stay within this scope" 纪律句）✅ |
+| 向导选定容器 → `trace`（legacy 键 `Project ID`） | `## Inputs` 含 `Project ID: <同容器>`；body 同样出现 `# Workspace Scope` 段（fallback 键驱动成立）✅ |
+| 无容器（EOF 直落） | `## Inputs` 为空、全文无 Scope 段（14 命令零回归）✅ |
+
+V3 通过 = E1（字段契约 → auto-fill → Inputs）与 E2（Scope 渲染注入）在真实启动路径上闭环；V2 / V4② 随 E3 批实施后补验。
