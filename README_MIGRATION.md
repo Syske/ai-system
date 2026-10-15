@@ -33,6 +33,6 @@ ai-system/ — the full AI Runtime Engine (workflows, skills, governance, CLI)
 
 ## 迁移载体（2026-09-10 起）
 
-- 克隆 git 远端（github.com:Syske/ai-system）到目标机器，`cd ai-system && pip install -e .`
+- 克隆 git 远端到目标机器，`cd ai-system && pip install -e .`
   即可获得完整引擎；不再生成/拷贝 zip 迁移包（原 `tools/pack.py` 移除，git 远端即备份）。
 - `workspaces/` 与工作区级产物不入库，随项目工作区各自维护。
