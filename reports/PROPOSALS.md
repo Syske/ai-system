@@ -100,6 +100,7 @@
 | Implemented | Issue 记录指针统一参照系（ai-workspace 根 · 代码证据 checkout 定位） | 2026 | `proposals/P91-ISSUE-POINTER-REFERENCE-FRAME.md` |
 | Proposed | code-review 目标分支默认取需求分支（选项目场景；收口 P66 的 dev_branch 推断遗留） | 2026 | `proposals/P92-CODE-REVIEW-REQUIREMENT-BRANCH-DEFAULT.md` |
 | Proposed | Session/Task Handoff 治理契约（交接触发 · 职责边界强制 · 跨会话承接；与 P68 分案互补） | 2026 | `proposals/P93-SESSION-HANDOFF-GOVERNANCE.md` |
+| Proposed | 知识分类与标识符作用域治理（四类知识判定 + 局部编号作用域 + 转述核验；术语标准与语料对照库均不建独立资产） | 2026 | `proposals/P94-KNOWLEDGE-CLASSIFICATION-IDENTIFIER-SCOPE.md` |
 
 ## 当前遗留（未关闭）
 
