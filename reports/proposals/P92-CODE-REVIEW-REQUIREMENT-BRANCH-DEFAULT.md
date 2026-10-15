@@ -20,7 +20,7 @@
 | F3 | P66（已实施）已把分支追问从前端移除，并**书面承诺由运行时推断**：容器派生时 `Branch Mapping` 不设值，理由文本「显式覆盖项：留空即由项目信息/主题推断分支」 | `cli/services/wizard/fields.py:199-200,245-248`；P66 实施记录 #3（`reports/proposals/P66-CR-CHANGE-IMPACT-DERIVE.md:137`） |
 | F4 | 对照 F1/F3：P66 承诺的「主题」半边已实现，「**项目信息（dev_branch）**」半边从未在 runtime 落地 → 责任空洞（前端不问、运行时不会推、用户补位） | F1 ∧ F3 |
 | F5 | 权威需求分支记录已存在且每服务一条：`workspace.yaml → repository.available[].dev_branch`（如 `cc20260910_ipd_qa-housekeeping-optimization_qa-manage`）；读取逻辑已实现 | 容器 `workspace.yaml`；`cli/services/providers.py:264-289` |
-| F6 | 摩擦实证：2026-10-15 两次 code-review 运行（输入均只给 Projects、无 Target Theme）均以**人工收敛**收尾 | `logs/code-review-20261015-102016.md` L1-①「分支解析阶段发现两项目存在同主题分支，经用户显式选择收敛」；`logs/code-review-20261015-102355.md` L1-① |
+| F6 | 摩擦实证（2026-10-15 两次运行，输入均只给 Projects、无 Target Theme），**两种补位形态**：① **用户补位**——102016 轮分支解析发现两项目同主题分支，经用户显式选择收敛；② **agent 契约外补位**——102355 轮 runtime 应 ASK（F1 / `:100-101`）而未问，agent 自行按容器 `dev_branch` 采纳（两服务各单候选），且该即兴推断未记为 L1 偏差（事后补登）——F4 责任空洞的最干净实证：行为已在发生，只是不在契约里 | ① `logs/code-review-20261015-102016.md` L1-①（原文逐字）；② `logs/code-review-20261015-102355.md:226-229`（外部巡检补登，含漏记更正） |
 | F7 | 同族缺口（change-impact）：`Target Branch` 默认 = `Base Branch`（=master）——未覆盖时**直接取 master**，且无主题链；同属 P66 承诺（文本同时覆盖两工作流）未落地 | `templates/runtime/runtime-change-impact.md:82,88`；`workflows/change-impact.md:60-65`（输入无 Target Theme） |
 
 ### 1.2 需求（用户原话，2026-10-15）
@@ -33,7 +33,7 @@
 
 1. **职责迁移只完成了一半**：P66 把「分支推断」从前端移到运行时（前端不再问），但契约只写进了前端注释与实施记录；runtime 模板没有同步修订同一条契约 → 单边契约：前端履行（不问）、运行时未履行（不推）。
 2. **语义被主题链遮蔽**：主题链把 `dev_branch` 列为**模糊匹配候选来源之一**（`runtime-code-review.md:87,94`），掩盖了「`dev_branch` 本身就是无主题时的**直接答案**」这一层。
-3. **稳定的人工补位成本**：凡「只选项目」的 code-review 运行，分支信息都由用户补（F6，2026-10-15 两次实证）。
+3. **稳定的契约外补位成本**：凡「只选项目」的 code-review 运行，分支信息要么由用户补（F6-①），要么由 agent 在契约外即兴采纳且不入偏差记录（F6-②）——后者证明该行为该入契约，而不是靠每次即兴（F6，2026-10-15 两次实证）。
 
 ## 3.1 外部成熟实践
 
@@ -91,7 +91,7 @@
 | 1 | change-impact 是否同批修正 | **同批** | 同一 P66 债务（承诺文本覆盖两工作流）；规则语义同构（F7）；change-impact 正文余量 20 行（80/100）。若拆批则列为独立下一批 |
 | 2 | 多候选呈现形态 | **呈现候选供选择**（与主题链「0 或多 → 呈现」一致） | 不静默、不猜测；用语与主题链统一 |
 | 3 | 零候选回退 | **ASK user**（never guess） | 与既有 never guess 原则一致 |
-| 4 | 报告记录分支来源 | **采纳**：报告头加 `source`（`dev_branch` / `branch-mapping` / `theme` / `user`） | 支撑事后审计「默认是否误取」；Phase 6 报告清单一行改动 |
+| 4 | 报告记录分支来源 | **采纳**：报告头加 `source`（`dev_branch` / `branch-mapping` / `theme` / `user`）；采纳 `dev_branch` 时同行记与 `origin/<branch>`、与 base 的 ahead/behind（见 R1） | 支撑事后审计「默认是否误取」+ 陈旧性留痕（存在性校验挡不住「存在但陈旧」）；Phase 6 报告清单一行改动 |
 
 ## 5. Proposed Changes
 
@@ -161,7 +161,7 @@ user, never guess.
 
 | # | 风险 | 缓解 |
 |---|---|---|
-| R1 | `dev_branch` 陈旧或与远端不符 | 保留既有校验（`runtime-code-review.md:102-103`「Validate both target and base exist」；失败即报告并停该项目）；报告记录来源可审计 |
+| R1 | `dev_branch` 陈旧或与远端不符 | 保留既有存在性校验（`runtime-code-review.md:102-103`「Validate both target and base exist」；失败即报告并停该项目）；**存在性校验挡不住「存在但陈旧」** → 采纳 `dev_branch` 时把与 `origin/<branch>`、与 base 的 ahead/behind 一并记入报告头（与子决策 4 的 `source` 同行，零成本）——陈旧性留痕而非静默（2026-10-15 实为人工跑 rev-list 才确认 behind 0，属人工结论非契约产物） |
 | R2 | 默认自动化降低显式确认 | 默认来源是**容器权威记录**（非模糊推断）；多义不猜；`Branch Mapping` 覆盖路径不变，仍可显式指定 |
 | R3 | workflow 正文余量小（97/100） | 拟条文按 +1～+2 行控制；实现时以门禁实测；超限即压缩既有文字（P76 有 99→91 先例） |
 | R4 | 与 P73（同文件在途提案）潜在合并摩擦 | 本提案 workflow 侧只动 :76-80 段，与 P73 的 frontmatter/Inputs 区不重叠 |
@@ -171,4 +171,5 @@ user, never guess.
 
 | Reviewer | Decision | Date |
 |---|---|---|
+| 外部会话（独立引用核验） | **更正采纳**：F6 第二条引用失准（102355 L1-① 实为「范围收窄」，原引措辞出自 102016 且那条本就正确）→ F6 重写为两种补位形态并**补入 F4 最强实证**（102355 无主题未问、自行采纳 dev_branch、漏记 L1 已补登 :226-229）；R1 缓解加重（采纳 dev_branch 时记 ahead/behind，陈旧性留痕）；Root-Cause #3 / §4.1-④ 同步 | 2026-10-15 |
 | User (AI Maintainer operator) | **Pending** | 2026-10-15 |
