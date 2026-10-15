@@ -18,10 +18,25 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-14
+last_run: 2026-10-15
 mode: on-demand
-next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（10-13 / 10-14 均为 on-demand 专项，不重置周检节奏）
+next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（10-13 / 10-14 / 10-15 均为 on-demand 专项，不重置周检节奏）
 last_findings:
+- >-
+  on-demand 专项（2026-10-15，用户所填 Scope 非巡检范围 —— 实为范围外运维动作）：将 ai-system 发布到
+  公司 Git 仓库（git remote add codeup；推 company 与 master 两分支并保留完整 660 提交历史；按用户指示
+  删除 company，远端默认分支自动切换为 master）。结果：公司仓库仅 master @ 77bf68d（历史完整）；
+  本地 main @ 77bf68d、工作树干净。远端推送规则 WARN（提交作者邮箱 715448004@qq.com 与推送账号
+  lei.cao@coolcollege.cn 不一致，未阻断；重写历史会改全部 SHA，不建议）。巡检：零 blocker / 零 error；
+  quick-check OK(f0)、repo-lint 0-0-208、path-audit 0 broken、workflow-command-audit 0-0-0、
+  check.py PASS（2 提示类 WARN）、language-gate PASS(0.42)；maintain-delta CHANGED（14 提交 / 221 文件，
+  区域 cli, config, governance, reports, skills, templates, tools）。一致性抽查 7 项全过（workflows 节组统一 /
+  注册表最小化 / 引用存在 / doc-vs-reality / .aic-state 6 项目 6 change 全存 / run-log 覆盖 / 提案记录）。
+  指标仅 Governance 68→73（+5）。P71 五计数 5/5/0/0/0：Inbox 5 候选仅完成读 + 源核对，晋升待用户确认
+  （本次授权动作是仓库迁移）；运行分母自 10-14T15:25 快照新增 3（change-impact-20261014-160436 /
+  develop-20261015-152845 / review-20261015-183140），快照已追加 knowledge-runs.jsonl
+  （watermark 20260929-170742 不变）。logs recycle 无新增复现观察。本次零修复动作；报告
+  reports/maintenance/MAINTENANCE-2026-10-15.md，索引已登记；next_maintenance 保持 2026-10-19。
 - >-
   P82 实施闭环（2026-10-14）：独立可写副本 fresh `tools/check.py` PASS，1204 CLI tests OK（4 skipped），仅 2 个既有 proposal/action-item WARN；16/16 check 变异捕获、目标测试 240 OK（2 skipped）。首轮 E5 根因是符号链接使测试写入真实仓库只读 build 目录；Git special-path 前提由验证进程显式设置 core.quotePath=false 后通过。P82 状态、索引和进度均已同步为 Implemented；五计数 0/0/0/0/0（Inbox 无候选、无 discard）；next_maintenance 保持 2026-10-19。诊断见 logs/maintain-20261014-161115.md。
 - >-
