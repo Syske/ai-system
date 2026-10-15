@@ -20,6 +20,8 @@ All relative references in the body below (`ai-system/...`, `extensions/...`,
 - AI System root: `{{ai_system_root}}`
 - Workspace root: `{{workspace_root}}`
 
+{{workspace_scope}}
+
 ---
 
 {{command_definition}}

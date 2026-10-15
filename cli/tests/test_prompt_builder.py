@@ -65,6 +65,39 @@ class TestFieldContract(unittest.TestCase):
         self.assertNotIn("Keep Results", inputs)
         self.assertNotIn("agent", inputs)
 
+    def test_workspace_scope_rendered_when_container_selected(self):
+        # P90 E2：容器确定 → Scope 段出现且锚定 workspaces/<id>/
+        prompt = self.builder.build(
+            "trace",
+            {"Project ID": "demo"},
+        )
+        self.assertIn("# Workspace Scope", prompt)
+        self.assertIn("workspaces/demo/", prompt)
+
+    def test_workspace_scope_accepts_workspace_label_key(self):
+        # E4 前的双键兼容：Workspace ID 标签键同样触发 Scope 段
+        prompt = self.builder.build(
+            "trace",
+            {"Workspace ID": "202610-qa-housekeeping-optimization"},
+        )
+        self.assertIn(
+            "workspaces/202610-qa-housekeeping-optimization/", prompt
+        )
+
+    def test_workspace_scope_from_raw_context_key(self):
+        # 原始键 workspace/project 不进 Inputs（_inputs 忽略）但驱动 Scope 段
+        prompt = self.builder.build("trace", {"workspace": "demo"})
+        self.assertIn("workspace `demo`", prompt)
+        self.assertNotIn("Workspace ID:", _template_inputs(prompt))
+
+    def test_workspace_scope_absent_without_container(self):
+        # 无容器 → 空串，提示词不含 Scope 段（14 命令零回归基线）
+        prompt = self.builder.build(
+            "trace",
+            {"Code Reference": "foo"},
+        )
+        self.assertNotIn("# Workspace Scope", prompt)
+
     def test_workflow_strips_default_annotation(self):
         # Base Branch (default: master) 声明 vs Base Branch 传入
         prompt = self.builder.build(

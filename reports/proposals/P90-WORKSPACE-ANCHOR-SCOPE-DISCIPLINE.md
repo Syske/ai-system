@@ -160,6 +160,7 @@ qa-manage 实测（2026-10-14）：`projects/qa_manage` **不存在**；主仓�
 |---|---|---|
 | User (AI Maintainer operator) | **Pending** | 2026-10-14 |
 | User (AI Maintainer operator) | 评审输入补记（E1 相关实证，2026-10-15 本地状态盘点）：workspace.yaml 应为报障定性/代码定位的**第一读取源**，但实测 3 容器 yaml↔worktrees 漂移（rpc_log 7 worktrees vs yaml 4；security 多 `cc20261030_ipdMerge`；error-log 容器下 `cc20261015_path-guard-upgrade` 未登记）且 `projects/knowledge-api` 权威检出停在 release 分支 behind 49——**E1 锚点契约评审时须采「yaml 声明 ↔ worktree 实际存在/分支一致」双向核验形态，不盲信 yaml 单侧**；是否加机器检测按 P94「必误报」教训先验证误报率再定 | 2026-10-15 |
+| User (AI Maintainer operator) | **E1+E2 部分批准**（2026-10-15，先梳理后实施批）：按 E1→E2→E3→E4 分批，首批实施 E1+E2；E3/E4 待 Q3/Q4/Q5 裁定。**同批四项裁定**：① `git_status` 语义 = **锁死需求分支**（dev-setup 冻结契约的落痕，P26「创建/校验/回填/冻结」+ P63「组装→确认名→冻结」；非活状态快照，无保鲜问题；现状仅 error-log-reduction 容器带此字段，统一化待后续观察）② 项目状态归项目所有、承载于项目自身 workspace.yaml（状态字段刷新机制后续观察再定）③ pywechat 容器下 `empty-resource-in-sql` worktree = 外部工具产物，非标准流程，维持现状 ④ stacked 变更（T-101 path-guard 叠 202609 分支）维持现状、后续观察。漂移考古结论：4 处 yaml↔worktrees 差异全部有合法创建路径（dev-setup 扩展 / 用户指示合并 / stacked / 外部工具），无违约 | 2026-10-15 |
 
 **待裁定项（评审时逐项裁定）**：
 
@@ -168,3 +169,20 @@ qa-manage 实测（2026-10-14）：`projects/qa_manage` **不存在**；主仓�
 - **Q3 · workspace_excluded 归类边界**——`code-review` / `change-impact` / `proposal` / `chain` / `task` 是否也纳入（选定工作区后隐藏）或反向（无工作区时隐藏）：本批仅收编 7 个系统级目标，其余建议维持现状另行评估。
 - **Q4 · maintain 归类确认**——maintain 兼具系统级属性与对工作区的巡检能力：本批按"系统级"入列（依据用户原始诉求"与项目无关的应隐藏"）；若评审认为选定工作区时应保留 maintain，移出即可（一行改动）。
 - **Q5 · 菜单提示文案**——是否在 i18n 增加"已选定工作区时，系统级目标已隐藏（取消选择可恢复）"说明行（成本一行文案，收益 = 可发现性）。
+
+---
+
+## Implementation Record
+
+### 批 1 · E1+E2（2026-10-15，部分批准后实施）
+
+| 文件 | 变更 |
+|---|---|
+| `config/menu.yaml` | E1①：explore command_fields 置前增加 `["Workspace ID", false]` |
+| `cli/commands/aic-explore.md` | E1②：Inputs 段后增 Workspace anchor 定位句（yaml 第一读取源 + 双向核验措辞，吸收评审输入）；修复 `**Output**` 段前缺失空行（48→51 行） |
+| `skills/explore/SKILL.md` | E1③：「Check the context」节增锚定步骤（从 `workspaces/<Workspace ID>/` 执行 nearest-root 检查；yaml 含冻结 dev_branch 绑定为第一读取源；无容器时从 ai-system 根执行） |
+| `templates/prompts/command.md` | E2①：Path Anchor 段后新增 `{{workspace_scope}}` 槽位 |
+| `cli/services/prompt_builder.py` | E2②：新增 `_workspace_scope(context)`（标签键 Workspace ID/Project ID 或原始键 workspace/project 非空 → 英文 Workspace Scope 段，含冻结 dev_branch 提示；缺失 → 空串零回归）；`_build_command` 接线 |
+| `cli/tests/test_prompt_builder.py` | E2③：4 例新增（容器选中渲染 / Workspace ID 标签键 / 原始键驱动 Scope 且不进 Inputs / 无容器零回归） |
+
+**验证**：V1 test_prompt_builder 35/35 OK（含 4 新例）；V4 变异① 移除 explore 的 Workspace ID 声明 → Inputs 回退（G1 契约必要性证毕，MUTATION_OK，还原后 RESTORE_OK）；V5 repo-lint 0 blockers/0 errors、workflow-command-audit 0/0/0（explore 51 行 < 100）、path-audit=0、全量单测 1251 中仅 2 失败 = T-027.md 被并行会话回填所致（独立复跑 + mtime 证实与本次 6 文件 diff 无关）。check.py 由此报 1 error（非本批引入）。

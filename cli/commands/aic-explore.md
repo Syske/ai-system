@@ -10,6 +10,8 @@ Enter exploration mode. Think deeply. Visualize freely. Follow the conversation 
 
 **Inputs**: Arguments after `/aic-explore` are whatever the user wants to think about (a vague idea, a specific problem, a change name, a comparison, or nothing).
 
+**Workspace anchor**: when a Workspace ID is provided, anchor this run to `workspaces/{workspace_id}/` (including `worktrees/`); repositories and branches resolve from its `workspace.yaml` — the first source for repo/branch mapping, cross-checked against the actual worktree/branch state before acting. Without a Workspace ID, say so and explore within ai-system itself.
+
 ## Stance
 
 - **Curious, not didactic** - questions that arise naturally, not from a script
@@ -40,6 +42,7 @@ artifact (proposal/design/specs/tasks).
 - **Do visualize** - a good diagram beats a thousand words
 - **Do explore the codebase** - ground the discussion in reality
 - **Do question assumptions** - the user's and your own
+
 **Output**
 
 - Thinking / investigation conclusions stay in the conversation (stance mode,

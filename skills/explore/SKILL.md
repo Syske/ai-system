@@ -33,9 +33,18 @@ it is a standalone skill that navigates the code graph directly.
 ## Check the context
 
 At the start, quickly check what exists:
+
 ```bash
 openspec-cn list --json
 ```
+
+**Workspace anchor first**: when a Workspace ID is provided, run the check
+from `workspaces/<Workspace ID>/` (OpenSpec uses the nearest root; from the
+ai-workspace root it silently returns nothing). Treat that workspace's
+`workspace.yaml` as the first source for repository/branch mapping —
+including its locked `dev_branch` bindings — and cross-check it against the
+actual worktree/branch state before acting. Without a Workspace ID, run the
+check from the ai-system root.
 
 This tells you:
 - Whether there are active changes

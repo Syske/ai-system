@@ -400,12 +400,45 @@ class PromptBuilder:
                         ),
                     "inputs":
                         self._inputs(context, declared),
+                    "workspace_scope":
+                        self._workspace_scope(context),
                     "ai_system_root":
                         str(self.root),
                     "workspace_root":
                         str(self.root.parent),
                 }
             )
+        )
+
+    def _workspace_scope(self, context: dict) -> str:
+        """P90 E2: Workspace Scope section for command prompts.
+
+        Container id resolves from the wizard's label-keyed auto-fill
+        ("Workspace ID" / "Project ID") or the raw keys ("workspace" /
+        "project") that _inputs ignores but context may still carry.
+        Empty -> "" so the 14 commands render unchanged (zero regression).
+        """
+
+        ws_id = (
+            context.get("Workspace ID")
+            or context.get("Project ID")
+            or context.get("workspace")
+            or context.get("project")
+        )
+
+        if not ws_id:
+            return ""
+
+        return (
+            "# Workspace Scope\n\n"
+            f"This run is anchored to workspace `{ws_id}`. Operate within "
+            "`{workspace_root}/workspaces/" + str(ws_id) + "/` (including "
+            "`worktrees/`) and the repositories mapped in its "
+            "`workspace.yaml` — the first source for repository/branch "
+            "mapping, whose `dev_branch` bindings are frozen at dev-setup; "
+            "cross-check the mapping against the actual worktree/branch "
+            "state before acting. Stay within this scope; go beyond it only "
+            "on an explicit user request."
         )
 
     def _resolve_root_placeholders(self, prompt: str) -> str:

@@ -217,6 +217,8 @@ command_fields:
     - - "Description"
       - false
   explore:
+    - - "Workspace ID"
+      - false
     - - "Topic"
       - false
 
