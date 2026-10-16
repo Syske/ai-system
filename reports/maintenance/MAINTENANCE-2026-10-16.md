@@ -41,9 +41,19 @@
 
 **裁定来源冲突（已求证消解，非静默处理）**：中断会话在 `config/menu.yaml` 写入注释「Q3/Q4 裁定 2026-10-15：仅收编以下 7 个，maintain 入列」，而已提交的提案 Review Log 仍记「E3/E4 待 Q3/Q4/Q5 裁定」。收尾会话开工前主动向用户求证，用户确认「是，此前已裁定，照此收尾」。求证时点与冲突事实一并写入提案 Review Log。
 
-### M2（中，留债）· 全量单测 2 例失败 —— T-027/T-028 轴标记
+### M2（中，已立项 → P96）· 全量单测 2 例失败 —— T-027/T-028 轴标记
 
-`test_task_card_eligibility.test_existing_cards_have_no_axis_marker` 与 `test_task_card_baseline.test_real_cards_have_no_branch_point_field` 失败，指向工作区侧 `202610-public-security-storage-no-ai-parse-optimization` 的 T-027/T-028 被回填了轴标记。**连续第 3 次巡检复现同一项**，前两轮已判定为「工作区侧并行会话回填，非本仓引入」。本轮独立复跑 + 独立复跑全量单测证实与 P90 的 11 文件 diff 无关。沿用既有留债处置，不在本轮擅自改动工作区业务仓。
+`test_task_card_eligibility.test_existing_cards_have_no_axis_marker` 与 `test_task_card_baseline.test_real_cards_have_no_branch_point_field` 失败，指向工作区侧 `202610-public-security-storage-no-ai-parse-optimization` 的 T-027/T-028 被回填了轴标记。**连续第 3 次巡检复现同一项**，前两轮已判定为「工作区侧并行会话回填，非本仓引入」，本轮独立复跑证实与 P90 的 11 文件 diff 无关。
+
+**本轮升级处置**：业务侧（`aic-explore → develop → review → verify` 链）提交了自包含交接报告
+`outputs/scan/261016-task-card-axis-tripwire-conflict/task-card-axis-tripwire-conflict-report.md`，
+将其正式提请 ai-system 侧裁决。owner 逐条复核后**立项 P96**
+（`reports/proposals/P96-TASK-CARD-AXIS-TRIPWIRE-FREEZE-BASELINE.md`），用户裁定采纳方案 A
+（解读甲 + 冻结前集合 fixture）。本项**不再是留债**，转为「已立项待实施」。
+
+> 复核补充了交接报告未找到的根因：模板与两条触发器**同日同批次落地**
+> （`f182c38` / `f26c97c` / `40be3a4`，均 2026-10-01）—— 测试从未「先绿后红」，出生即与规范互斥。
+> 详见 P96 §1.3。
 
 ### M3（低，留债）· repo-lint WARN 209
 
@@ -95,7 +105,7 @@ E4 §5 只覆盖 `selection.py:84/90/94` 三处用户面文案。仓内仍有内
 
 | # | 建议 | 归属 |
 |---|---|---|
-| S1 | M2 的 T-027/T-028 轴标记：连续 3 轮复现，建议由工作区侧业务会话（或 `spec` 工作流）统一处置并回填处置结论，本仓不再逐轮登记 | 业务工作区侧 |
+| S1 | ~~M2 的 T-027/T-028 轴标记~~ → **已立项 P96**（用户裁定方案 A）。实施时注意：约 **148 条**基线条目（不是交接报告设想的 2 条）、`archived/` 下 22 张卡会随归档流转、**门禁自证 V3 为强制项**（须证明「向冻结前卡注入标记必失败」，否则无法区分「基线化」与「删门禁」） | P96 待评审实施 |
 | S2 | M4 `repo-metrics` governance 计数口径：剔除 git-ignored 的 `governance/memory/drafts/`（Inbox），避免假增长 | 工具口径，可走 issue-policy |
 | S3 | M5 残留「无项目」术语：`command_hooks.py:232` 是**用户面**文案，建议下一轮统一为「无工作区」；内部注释可批量清理但收益低 | 单点文案 → 可按 minor-fix 通道处理 |
 | S4 | P71 Inbox 6 文件 / 7 候选的**晋升范围**仍待用户裁定（连续第 2 轮挂起）——含上期实证的 `format-check` 门禁缺口候选（建议注册 issue 而非晋升为知识） | 用户裁定 |

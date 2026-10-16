@@ -102,6 +102,7 @@
 | Proposed | Session/Task Handoff 治理契约（交接触发 · 职责边界强制 · 跨会话承接；与 P68 分案互补） | 2026 | `proposals/P93-SESSION-HANDOFF-GOVERNANCE.md` |
 | Proposed | 知识分类与标识符作用域治理（四类知识判定 + 局部编号作用域 + 转述核验；术语标准与语料对照库均不建独立资产） | 2026 | `proposals/P94-KNOWLEDGE-CLASSIFICATION-IDENTIFIER-SCOPE.md` |
 | Proposed | Triage 路由治理车道补齐（Inbox → Issue Registry / P Proposal · 去重核对正式注册表） | 2026 | `proposals/P95-TRIAGE-GOVERNANCE-LANES.md` |
+| Proposed | Task Card 轴标记 tripwire 的冻结前基线化（消除与新建卡规范的互斥） | 2026 | `proposals/P96-TASK-CARD-AXIS-TRIPWIRE-FREEZE-BASELINE.md` |
 
 ## 当前遗留（未关闭）
 

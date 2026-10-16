@@ -23,6 +23,30 @@ mode: on-demand
 next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（10-13 / 10-14 / 10-15 / 10-16 均为 on-demand 专项，不重置周检节奏）
 last_findings:
 - >-
+  M2 收口 · 立项 P96（2026-10-16 晚，用户裁定）：业务侧（explore→develop→review→verify 链）提交自包含交接报告
+  `outputs/scan/261016-task-card-axis-tripwire-conflict/task-card-axis-tripwire-conflict-report.md`（11.8K，10 节 + 2 附录），
+  将 T-027/T-028 轴标记问题正式提请 ai-system 侧裁决 —— 即 M2 连续第 3 轮复现项，本轮由留债转为已立项。
+  **owner 逐条复核**：6 项事实断言 5 项逐字通过（断言坐标 `:219-222`/`:145-151`、常量 `task_card.py:58/:176`、
+  全树仅 T-027/T-028 带标记、模板 `:85-87` 自述只约束新卡、选项 Ⓒ 代价经 `classify()` 证实）；1 项计数偏差
+  （卡实为 27 张无 T-007，「26/26」应为 25/25，不影响结论）。**复核补上报告未找到的根因**：模板
+  （`f182c38`/`f26c97c`）与两条触发器（`40be3a4`/`f26c97c`）**同日同批次落地**（均 2026-10-01）——
+  测试从未「先绿后红」，出生即与所禁止的规范互斥，只靠「树里还没有合规卡」侥幸维持绿色；推论「2026-10-01」
+  是模板自身 git 日期而非人为阈值，天然机器可判。**Q2 实测结论：日期类判据全部失效** —— `**Date**` 大量缺失
+  （本变更目录 5/27）且可变（T-027 已被改写为 verify 日期）、mtime 混淆「创建于冻结后」与「冻结后被编辑」
+  （T-008 Date=09-11/mtime=10-10、T-013 Date=09-04/mtime=10-12、T-017 Date=09-14/mtime=10-12 三张冻结前卡
+  会被误判豁免）、工作区非 git 仓（fatal: not a git repository）⇒ **闭集 fixture 是唯一满足该测试
+  「不重新解析自然语言」边界的方案**。**§3.1 外部实践**：采纳 ESLint bulk suppressions（v9.24.0，per-file count
+  语义「恶化即报、不吸收」；存量超阈值即全量报出）+ RuboCop `--auto-gen-config` `.rubocop_todo.yml`；
+  关键设计依据 = RuboCop 官方对 `--regenerate-todo` 的反模式警告（CI 中重基线会 legitimize 新增违规）⇒
+  基线**写一次即冻结、只减不增**（闭集性质：不会再有 10-01 前创建的卡）。不采纳 5 项各附具体理由
+  （日期阈值/抬高阈值/内联注释/stylelint·eslint-bulk/CI 重基线）。**方案 A（用户裁定采纳解读甲）**：
+  约 148 条路径的冻结前基线 fixture（非报告设想的 2 条），两条断言只扫基线集合；**门禁自证 V3 为强制项**
+  （向冻结前卡注入标记必失败）以区分「基线化」与「删门禁」；条目失效判 WARN、带标记仍 ERROR；
+  保留 `classify()` 抽样但改对基线卡抽样（消除报告 §2 指出的 rglob 顺序脆弱性）。Q3 裁定 T-027/T-028
+  **保持现状**（删标记会使 `classify()` 失效 → T-028 develop 资格自动化断链）。不改模板/技能/卡片/
+  `task_card.py`。**治理路由**：改门禁语义属结构变更 → 按 proposal-policy §1.1 立项，**未在 maintain 里就地修**。
+  proposal-audit 0 gate error / 0 warn，索引已登记（开放提案 15→16）。诊断见 logs/maintain-20261016-103500.md。
+- >-
   on-demand P90 收尾专项（2026-10-16 上午，Scope = 收尾 Zcode 会话中断的运维任务，实施 P90）：**M1 高风险已收尾**——
   开工盘点 10 文件未提交（09:54–10:16），E3+E4 代码完整但验证/登记全缺，且判定逻辑所在的 `_select_target`
   **此前零测试覆盖**（E4 跨配置键+accessor+调用点改名，断链只在真实交互暴露）。补齐：V2 行为测试
