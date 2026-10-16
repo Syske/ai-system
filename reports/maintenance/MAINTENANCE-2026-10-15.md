@@ -195,12 +195,12 @@
 
 ### 9.4 知识生命周期（P71）
 
-**五计数（`LAPTOP-PAUJ4QB5`）**：generated / triaged / promoted / redirected / discarded = **7 / 7 / 0 / 0 / 0**
+**五计数（`<machine>`）**：generated / triaged / promoted / redirected / discarded = **7 / 7 / 0 / 0 / 0**
 
 - Inbox 6 文件 / **7 候选**（较第一轮 +1 文件：`20261015-t027-mapper-resulttype.md` 含 2 候选）。本轮完成读 + 源核对 + 路由判定；**晋升仍待用户裁定晋升范围**（延续第一轮 §七建议；偏差登记，非静默）。
 - 逐条处置建议：① 跨分支合并语义验证 → coding-memory；② 分支级复审跨卡叠加 → review 能力；③ 契约外推断须记偏差 → 案例已被 **P92 F6** 收编（cf19281），通用化建议并入 P92 方案或偏差纪律（部分重复，保留候选待裁定）；④ JMS 受检异常 → `governance/memory/java/mq.md`；⑤ 评审 SHA vs 分支头比对 → standards；⑥a MyBatis resultType 容器映射 → coding-memory；⑥b format-check 门禁缺口（源码已实证 `tools/format-check.py:497` / `:602-604` / `:620`）→ 建议 Issue Capture 注册 issue（P95 车道未批前暂挂为建议）。
 - 无 discard、无 redirect（③ 为部分重复、处置待裁定，保留候选）。
-- **运行分母快照**：追加至 `metrics/by-machine/LAPTOP-PAUJ4QB5/knowledge-runs.jsonl`（自 19:55 快照新增 2 个仪表化运行：develop-20261015-214026 / review-20261015-214611；watermark 20260929-170742 不变）。
+- **运行分母快照**：追加至 `metrics/by-machine/<machine>/knowledge-runs.jsonl`（自 19:55 快照新增 2 个仪表化运行：develop-20261015-214026 / review-20261015-214611；watermark 20260929-170742 不变）。
 - **logs recycle**：19:55 后 5 份新日志扫描，无 ≥2 次复发且未捕获的新观察（develop 运行偏差节记录健康）。
 
 ### 9.5 修复动作与建议
