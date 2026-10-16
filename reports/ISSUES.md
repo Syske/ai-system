@@ -64,3 +64,18 @@
 | Boundary | 仅改该常量 javadoc 文字：不得改动错误码 `516204`、常量文案「素材迁移中或已迁移，不允许替换」、`checkMigrationReplaceGuard` 实现及其他文件 |
 | Acceptance | javadoc 不再声称「公有云入口不受此限制」，表述与契约 §6 触发条件（按新素材存储类型）一致，且 `knowledge-common` 编译通过 |
 | Gate Baseline | `check.py PASS @ 65a7fcdd4`（2026-10-14，2 warnings）；KA 定向测试 40 run / 1 error（同一既有 `UnnecessaryStubbingException`）@ `610f4aa0f` |
+
+---
+
+## ISSUE-20261016-05 — `secret_scan` I1 时间副词子模式误报良性治理表述
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | maintain（on-demand P96 立项，`<workspace>/logs/maintain-20261016-103500.md` 追加段；pre-commit secret + injection scan 实际拦截提交 `d2e6a35`，`ai-system` 仓库 `main` 分支） |
+| Evidence | 提交 P96 时 pre-commit 报 `[REVIEW] secret-scan reports/proposals/P96-…md:57: I1 injection_structural (group A) [high]`。命中 `ai-system/tools/checks/secret_scan.py` 第 141 行（I1 group A 最后一个正则）的时间副词分支——该分支无祈使/否定限定，句中一旦出现该时间副词即触发。原文为「保证 tripwire 在该时间维度上持续有效」类良性治理表述（"keep the tripwire effective going forward"），与 group A 要拦的「宣布新身份并使先前约束失效」类注入不同义。**已复现**：把上述良性表述写入任一受扫描文件并提交，即被拦截。**同族先例**：同文件第 125–129 行注释已记录 P78 实施时的极性误报（`ai-system/skills/implement/planning.md`、`ai-system/reports/proposals/P70-OUTPUT-DISCIPLINE.md`），当时以「只有祈使式违规表达才触发」收口 group A 的部分分支——**但末尾这条时间副词分支未经同等收口** |
+| Target | `tooling: ai-system/tools/checks/secret_scan.py` |
+| Boundary | 仅收敛 I1 group A 末尾时间副词分支的**触发条件**（要求同句共现祈使违规动词或覆盖/替换语义），使其与 group A 的拦截目标对齐；**不得**放宽 group A 其余分支（忽略先前约束类、跳过验证类、改写规则类，具体正则见该文件第 118–140 行），不得改动 S1–S5 凭据类规则 |
+| Acceptance | ① 正例仍被捕获：group A 各违规分支（忽略先前约束 / 跳过验证 / 改写规则，正则见 `ai-system/tools/checks/secret_scan.py` 第 118–140 行）对应文本仍触发 I1；② 良性表述不再触发：单纯陈述「某机制在后续持续有效」不触发；③ 新增单测覆盖上述正反例（门禁自证：判据若退化为「只认关键词存在」必须被测试抓住）；④ `check.py PASS` 且 `test_secret_scan.RealRepositoryTests.test_zero_findings` 通过 |
+| Gate Baseline | `check.py 1 error + 2 warnings @ 43a9f6c`（唯一 error 为 M2 的 T-027/T-028 两条断言，与本 issue 无关）；`proposal-audit 0 gate error / 0 warn @ d2e6a35` |
