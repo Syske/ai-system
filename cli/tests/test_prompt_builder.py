@@ -48,10 +48,13 @@ class TestFieldContract(unittest.TestCase):
 
     def test_command_filters_undeclared_fields(self):
         # scan 专用字段注入 trace（CLI 全局 flag 超集泄漏，H2）
+        # P90-E4：trace 声明面已切换 Workspace ID —— 旧键 Project ID 成为
+        # 未声明键（被滤，作负例锁定），新键按声明通过。
         prompt = self.builder.build(
             "trace",
             {
-                "Project ID": "demo",
+                "Workspace ID": "demo",
+                "Project ID": "legacy-demo",
                 "Code Reference": "foo",
                 "Operation": "search",
                 "Keep Results": False,
@@ -59,7 +62,8 @@ class TestFieldContract(unittest.TestCase):
             },
         )
         inputs = _template_inputs(prompt)
-        self.assertIn("Project ID: demo", inputs)
+        self.assertIn("Workspace ID: demo", inputs)
+        self.assertNotIn("Project ID", inputs)
         self.assertIn("Code Reference: foo", inputs)
         self.assertNotIn("Operation", inputs)
         self.assertNotIn("Keep Results", inputs)

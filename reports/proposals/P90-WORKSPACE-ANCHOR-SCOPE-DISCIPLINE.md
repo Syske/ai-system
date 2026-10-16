@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Structural（命令字段契约 + 提示词渲染注入 + 菜单过滤 + 术语统一；不新增 workflow / runtime / 命令；不改执行引擎） |
 | Author | AI Maintainer |
 | Created | 2026-10-14 |
@@ -161,6 +161,7 @@ qa-manage 实测（2026-10-14）：`projects/qa_manage` **不存在**；主仓�
 | User (AI Maintainer operator) | **Pending** | 2026-10-14 |
 | User (AI Maintainer operator) | 评审输入补记（E1 相关实证，2026-10-15 本地状态盘点）：workspace.yaml 应为报障定性/代码定位的**第一读取源**，但实测 3 容器 yaml↔worktrees 漂移（rpc_log 7 worktrees vs yaml 4；security 多 `cc20261030_ipdMerge`；error-log 容器下 `cc20261015_path-guard-upgrade` 未登记）且 `projects/knowledge-api` 权威检出停在 release 分支 behind 49——**E1 锚点契约评审时须采「yaml 声明 ↔ worktree 实际存在/分支一致」双向核验形态，不盲信 yaml 单侧**；是否加机器检测按 P94「必误报」教训先验证误报率再定 | 2026-10-15 |
 | User (AI Maintainer operator) | **E1+E2 部分批准**（2026-10-15，先梳理后实施批）：按 E1→E2→E3→E4 分批，首批实施 E1+E2；E3/E4 待 Q3/Q4/Q5 裁定。**同批四项裁定**：① `git_status` 语义 = **锁死需求分支**（dev-setup 冻结契约的落痕，P26「创建/校验/回填/冻结」+ P63「组装→确认名→冻结」；非活状态快照，无保鲜问题；现状仅 error-log-reduction 容器带此字段，统一化待后续观察）② 项目状态归项目所有、承载于项目自身 workspace.yaml（状态字段刷新机制后续观察再定）③ pywechat 容器下 `empty-resource-in-sql` worktree = 外部工具产物，非标准流程，维持现状 ④ stacked 变更（T-101 path-guard 叠 202609 分支）维持现状、后续观察。漂移考古结论：4 处 yaml↔worktrees 差异全部有合法创建路径（dev-setup 扩展 / 用户指示合并 / stacked / 外部工具），无违约 | 2026-10-15 |
+| User (AI Maintainer operator) | **Q3/Q4/Q5 全部批准，E3+E4 放行实施**（2026-10-16 追认，中断会话期间已开始实施、本会话收尾）：Q3 = 仅收编 7 个系统级命令、`workspace_excluded.workflows` 保持空集（其余目标维持现状另行评估）；Q4 = `maintain` 按「系统级」入列；Q5 = 增加 i18n 可发现性提示行。**过程登记（非静默）**：中断会话（2026-10-16 09:54–10:16）已完成全部代码改动并写入 `config/menu.yaml` 的「Q3/Q4 裁定」注释，但**未提交、未验证、未登记**；收尾会话（maintain on-demand）开工前发现「已提交 Review Log 记为待裁定 / 工作树注释声称已裁定」的冲突，主动向用户求证裁定来源，用户确认「是，此前已裁定，照此收尾」—— 冲突消解路径与求证时点一并留痕 | 2026-10-16 |
 
 **待裁定项（评审时逐项裁定）**：
 
@@ -196,3 +197,40 @@ qa-manage 实测（2026-10-14）：`projects/qa_manage` **不存在**；主仓�
 | 无容器（EOF 直落） | `## Inputs` 为空、全文无 Scope 段（14 命令零回归）✅ |
 
 V3 通过 = E1（字段契约 → auto-fill → Inputs）与 E2（Scope 渲染注入）在真实启动路径上闭环；V2 / V4② 随 E3 批实施后补验。
+
+### 批 2 · E3+E4（2026-10-16，收尾会话实施）
+
+代码由中断会话（09:54–10:16）完成，验证与登记由收尾会话补齐。
+
+| 文件 | 变更 |
+|---|---|
+| `config/menu.yaml` | E3①：`workspace_required` 块后新增 `workspace_excluded`（commands 7 项 / workflows 空集）；E4①：`project_required` → `workspace_required`（含注释）、trace 与 `default_command_fields` 声明面 `Project ID` → `Workspace ID` |
+| `cli/services/menu_config.py` | E3②：新增 accessor `workspace_excluded() -> (set, set)`；E4②：`project_required()` → `workspace_required()`（docstring 同步） |
+| `cli/services/wizard/selection.py` | E3③：sections 段 + `其他流程` / `其他命令` 兜底段两侧对称过滤 + Q5 提示行（`excluded_hidden` 仅在 sections 段命中时置位——当前 7 项均登记于 sections，故覆盖完整）；E4③：调用点改名 + `hasattr` 兼容写法；E4⑤：文案 `system (no project)` → `system (no workspace)`、`AI 引导（无项目任务）` → `（无工作区任务）` |
+| `cli/services/wizard/fields.py` | E4④：静默推导特判 `field == "Project ID"` → `field in ("Project ID", "Workspace ID")` |
+| `cli/main.py` | 消费链双键兼容：`context.get("Workspace ID") or context.get("Project ID")` |
+| `cli/services/chain_launcher.py` | 容器 id 注入键增补 `Workspace ID`（旧键保留，兼容至少一个版本） |
+| `config/i18n/zh.yaml` | Q5：`menu.workspace_excluded_note`；E4⑥：`Project ID` field_note 标注为「旧键，消费兼容保留」 |
+| `cli/commands/aic-trace.md` | E4⑥：Inputs 标签 `Project ID` → `Workspace ID`；仓库解析措辞对齐 yaml 第一读取源 + 双向核验 |
+| `cli/tests/test_menu_config.py` | 配置层：accessor 改名适配 + `TestWorkspaceExcluded`（读取 / 两侧不相交不变量 / 缺省空集） |
+| `cli/tests/test_prompt_builder.py` | E4 负例锁定：trace 已声明 `Workspace ID`，旧键 `Project ID` 成为未声明键应被滤除 |
+| `cli/tests/test_wizard_target_filter.py`（新） | **V2 行为层**：真实 menu.yaml + registry + commands 清单驱动 `_select_target`，仅 mock `choose()`；12 例覆盖两侧矩阵、两侧不相交、「无目标两侧皆隐藏」永久丢失不变量、兜底段不泄漏、recency/推荐默认项不指向被隐藏目标、提示行来自 i18n 非硬编码 |
+
+**验证（收尾会话实跑）**：
+
+| 项 | 结果 |
+|---|---|
+| V2 | `test_wizard_target_filter` **12/12 OK**（真实生产配置，非夹具） |
+| V3 端到端 | 真实 CLI fallback 驱动：选定 `202609-error-log-reduction` → 7 个系统级目标全部消失、Q5 提示行出现、开发主链 + trace 全可见；选 `system (no workspace)` → **恰好相反**，无提示行。E4 文案同步可见（`system (no workspace)` / `AI 引导（无工作区任务）`） |
+| V4② 变异 | 3 处变异逐一被捕获：MUT1 禁用 sections 段过滤 → 4 例失败；MUT2 仅禁用兜底段过滤 → 2 例失败（证明兜底段断言有独立捕获力，非被 MUT1 顺带覆盖）；MUT3 禁用提示行 → 2 例失败。还原后 12/12 OK |
+| V4 E4 变异 | trace 声明面回退 `Project ID` → `test_prompt_builder` 1 例失败；还原后 35/35 OK |
+| V5 门禁 | `repo-lint` 0 blocker / 0 error / **209 WARN**（存量 Rule 2，与上期持平，+0）；`path-audit` 0 broken / 0 absolute-outside；`workflow-command-audit` 16 workflows + 14 commands **0-0-0**；全量单测 **1266 项，1264 OK**，仅 2 例失败 = T-027/T-028 轴标记（工作区侧并行会话回填，沿用既有留债，非本批引入）；`check.py` 唯一 error 同源 |
+
+**过程中的两处自我纠正**（不留痕即为下一次误判的种子）：
+
+1. 首版 recency 测试断言「未选定工作区时 recency 不得指向 `maintain`」—— **断言本身错误**：未选定工作区时 `maintain` 合法可见。真正的泄漏向量是反方向（未选定工作区时 recency 指向已被 `workspace_required` 隐藏的 `develop`，按 Enter 会落到菜单里不存在的选项）。已改为断言真实向量，并复用既有 `if key in targets` 守卫。
+2. 首版断言「`workspace_excluded.workflows` 必须为空，否则推荐链会泄漏」—— **推理错误**：推荐项经 `targets.index(...)` 求默认下标，被过滤项抛 ValueError 后回落 0，不会泄漏。已替换为「推荐默认项下标必须落在可见范围内」的实测断言。
+
+**残留术语债（不在 E4 §5 声明面内，未处理）**：内部注释与一条用户面 hook 文案仍用「无项目」—— `cli/services/command_hooks.py:232`（`无项目时请直接提供仓库路径/URL。`，用户面）、`config/intents.yaml` 头注释、`config/chains.yaml` 头注释、`selection.py:120/352/354/388`、`steps.py:100`、`output.py:194-195`、`chain_launcher.py:116`。工作流字段表 `workflows/README.md:105` 仍记 `Project ID` —— **该处准确**：E4 只切换命令侧声明面，工作流字段键未动。
+
+**明确不做（V2，同批未动）**：`{project_id}` 占位符在 `workflows/` / `templates/` 的存量引用保持原样（Q1 裁定）；`last_project` 内部命名保持原样（Q2 裁定）。命令体内 `aic-trace.md` 的 `{project_id}` → `{workspace_id}` 属 E4⑥ 声明面同步，与既有 `aic-explore.md` / `aic-scan.md` 的 `{workspace_id}` 写法一致。

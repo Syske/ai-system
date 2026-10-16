@@ -328,7 +328,11 @@ def main():
 
                 if isinstance(context, dict):
                     mode = context.get("Mode")
-                    project = context.get("Project ID")
+                    # P90-E4：声明面切换 Workspace ID；消费链双键兼容（Project ID 旧键保留一个版本）
+                    project = (
+                        context.get("Workspace ID")
+                        or context.get("Project ID")
+                    )
 
                 result = _run_interactive(
                     builder,

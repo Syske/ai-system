@@ -22,7 +22,7 @@ sections:
   task_combos: "常用任务"
 
 field_notes:
-  "Project ID": "项目标识（workspaces/ 下的目录名）"
+  "Project ID": "项目标识（workspaces/ 下的目录名）——旧键，消费兼容保留；声明面已统一为 Workspace ID（P90-E4）"
   "Workspace ID": "工作区标识（workspaces/ 下目录名）"
   "Change ID": "变更目录名（如 202608-xxx），存于 workspaces/<项目>/openspec/changes/"
   "Task ID": "选择要开发的任务卡（每张卡 = 一个原子开发任务，标题已附在选项后）：「**手动输入**」= 输入任务描述或指定卡片；「**AI 自行选择**」= 留空，由 develop 按执行计划自动选一张未完成卡（多卡时建议显式选择，避免 AI 选错）"
@@ -145,6 +145,7 @@ input_labels:
 
 # 菜单 UI 提示文案（menu.py 用）
 menu:
+  workspace_excluded_note: "已选定工作区：系统级目标已隐藏（取消选择工作区可恢复）"
   hint_select: "↑/↓ 选择，输入过滤，Enter 选中，退格返回，Esc 退出"
   hint_filter: "输入过滤，退格清除，Enter 选中，Esc 清空"
   hint_no_match: "(无匹配 — 退格清空过滤)"

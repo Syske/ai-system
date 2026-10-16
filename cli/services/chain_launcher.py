@@ -212,7 +212,7 @@ def run(wizard, agent=None, project=None):
             # R2 修复：仅注入**容器 id 语义**的键。`Projects`（复数）是**服务名**字段
             # （见 wizard/fields.py 的语义说明）—— 原实现把容器 id 注入其中，
             # 既绕过了名称校验，也把两类值混为一谈。
-            for key in ("Project ID", "Project", "Workspace"):
+            for key in ("Project ID", "Workspace ID", "Project", "Workspace"):
 
                 if key not in bargs:
                     bargs[key] = project

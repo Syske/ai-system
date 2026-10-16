@@ -199,14 +199,28 @@ class MenuConfig:
             self.get("hidden_commands")
         )
 
-    def project_required(self):
-        """Targets that require a project container (开发主链).
+    def workspace_required(self):
+        """Targets that require a workspace container (开发主链).
         Returns (workflow_names, command_names) sets. Hidden when the user
-        selects "system (no project)" — only prepare stays as the entry
-        into the project lifecycle.
+        selects "system (no workspace)" — only prepare stays as the entry
+        into the workspace lifecycle.
         """
 
-        cfg = self.get("project_required") or {}
+        cfg = self.get("workspace_required") or {}
+
+        return (
+            set(cfg.get("workflows") or []),
+            set(cfg.get("commands") or [])
+        )
+
+    def workspace_excluded(self):
+        """System-level targets independent of a workspace container (P90-E3).
+        Returns (workflow_names, command_names) sets. Hidden when a workspace
+        IS selected — symmetric to workspace_required; deselect the workspace
+        to restore them.
+        """
+
+        cfg = self.get("workspace_excluded") or {}
 
         return (
             set(cfg.get("workflows") or []),

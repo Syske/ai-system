@@ -81,17 +81,17 @@ class WizardSelection:
 
         from cli.services.providers import project_repos
 
-        # 置顶两个无项目入口：💻 system（无项目）/ 🤖 AI 引导（无项目任务），
+        # 置顶两个无工作区入口：💻 system（无工作区）/ 🤖 AI 引导（无工作区任务），
         # 其后才是项目列表（用户要求置顶，2026-09-11）。
         options = []
 
         options.append(
             f"{_e(self._menu_option('project', 'system'))}"
-            "system (no project)"
+            "system (no workspace)"
         )
 
         options.append(
-            f"{_e('🤖 ')}AI 引导（无项目任务）"
+            f"{_e('🤖 ')}AI 引导（无工作区任务）"
         )
 
         for p in projects:
@@ -221,14 +221,22 @@ class WizardSelection:
             "command": set()
         }
 
-        # 开发主链目标：无项目时隐藏（仅保留 prepare 作为项目创建入口）
+        # 开发主链目标：未选定工作区时隐藏（仅保留 prepare 作为创建入口）
         req_wf, req_cmd = (
-            self.config.project_required()
-            if hasattr(self.config, "project_required")
+            self.config.workspace_required()
+            if hasattr(self.config, "workspace_required")
+            else (set(), set())
+        )
+
+        # P90-E3：系统级目标与工作区容器无关，选定工作区后隐藏（对称过滤）
+        exc_wf, exc_cmd = (
+            self.config.workspace_excluded()
+            if hasattr(self.config, "workspace_excluded")
             else (set(), set())
         )
 
         no_project = project is None
+        excluded_hidden = False
 
         for sec in self._menu("sections"):
 
@@ -243,6 +251,22 @@ class WizardSelection:
                     continue
 
                 if no_project and kind == "command" and name in req_cmd:
+                    continue
+
+                if (
+                    not no_project
+                    and kind == "workflow"
+                    and name in exc_wf
+                ):
+                    excluded_hidden = True
+                    continue
+
+                if (
+                    not no_project
+                    and kind == "command"
+                    and name in exc_cmd
+                ):
+                    excluded_hidden = True
                     continue
 
                 if (
@@ -282,6 +306,7 @@ class WizardSelection:
             if w not in configured["workflow"]
             and w not in self.hidden_workflows()
             and not (no_project and w in req_wf)
+            and (no_project or w not in exc_wf)
         ]
 
         if remaining:
@@ -302,6 +327,7 @@ class WizardSelection:
             if c not in configured["command"]
             and c not in self.hidden_commands()
             and not (no_project and c in req_cmd)
+            and (no_project or c not in exc_cmd)
         ]
 
         if remaining_commands:
@@ -371,11 +397,22 @@ class WizardSelection:
                     f"{_e('🕘 ')}{labels[default]}"
                 )
 
+        # P90-E3/Q5：系统级目标被隐藏时给一行可发现性提示（取消选择工作区即恢复）
+        note = (
+            self._t(
+                "menu.workspace_excluded_note",
+                "已选定工作区：系统级目标已隐藏（取消选择工作区可恢复）"
+            )
+            if excluded_hidden
+            else None
+        )
+
         idx = choose(
             "Select a workflow or command",
             labels,
             default,
-            header=header
+            header=header,
+            note=note
         )
 
         if idx is BACK:

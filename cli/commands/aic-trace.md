@@ -4,13 +4,13 @@ description: 分支差异对账 - 对比需求分支与 master 的代码差异�
 
 Compare the code differences between the current feature branch and the baseline branch (default master), trace each difference back to its task card, spec scenario, and contract; for unaccounted changes, after confirmation either **backfill the existing change set** or **create a new change set**.
 
-**Inputs**: Project ID; optional Code Reference (focus on specific files/symbols in the diff); optional Change ID (limit to a change set); optional Base Branch (default master).
+**Inputs**: Workspace ID; optional Code Reference (focus on specific files/symbols in the diff); optional Change ID (limit to a change set); optional Base Branch (default master).
 
 **Steps**
 
 1. **Locate workspace and repositories**
-   - Change set root: `workspaces/{project_id}/openspec/changes/` (exclude archive/)
-   - Related service repos: resolved from the project context services list, local path `projects/{service_id}`
+   - Change set root: `workspaces/{workspace_id}/openspec/changes/` (exclude archive/)
+   - Related service repos: resolved from the workspace `workspace.yaml` repository mapping (first source; cross-check actual worktree/branch state)
 
 2. **Collect diff (trace scope = branch diff, not the whole repo)**
 

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""MenuConfig tests: project_required target gating (2026-08-18).
+"""MenuConfig tests: workspace target gating (2026-08-18; P90-E3/E4 2026-10-16).
 
-Covers the 开发主链 gating config: targets that require a project container
-are hidden when the user selects "system (no project)"; only prepare remains
-as the project-lifecycle entry. bugfix/hotfix-test-doc are hidden workflows
-(AI/Next-triggered), not menu items.
+Covers two symmetric gating configs:
+
+- workspace_required (formerly project_required, P90-E4 rename): 开发主链
+  targets hidden when the user selects "system (no workspace)" — only
+  prepare remains as the workspace-lifecycle entry.
+- workspace_excluded (P90-E3): system-level targets hidden when a workspace
+  IS selected; deselect the workspace to restore them. bugfix/
+  hotfix-test-doc are hidden workflows (AI/Next-triggered), not menu items.
 
 Run:
     python -m unittest cli/tests/test_menu_config.py
@@ -41,7 +45,7 @@ locale: zh
 hidden_workflows:
   - bugfix
   - hotfix-test-doc
-project_required:
+workspace_required:
   workflows:
     - spec
     - develop
@@ -51,6 +55,16 @@ project_required:
     - dev-setup
   commands:
     - trace
+workspace_excluded:
+  workflows: []
+  commands:
+    - maintain
+    - workflow
+    - command
+    - skill
+    - skill-source
+    - extensions-init
+    - env-init
 sections:
   - title: flow_main
     items:
@@ -65,7 +79,7 @@ sections:
 """
 
 
-class TestProjectRequired(unittest.TestCase):
+class TestWorkspaceRequired(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -74,9 +88,9 @@ class TestProjectRequired(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_reads_project_required_sets(self):
+    def test_reads_workspace_required_sets(self):
         cfg = MenuConfig(self.root)
-        wf, cmd = cfg.project_required()
+        wf, cmd = cfg.workspace_required()
         self.assertIn("spec", wf)
         self.assertIn("develop", wf)
         self.assertNotIn("prepare", wf)
@@ -87,15 +101,58 @@ class TestProjectRequired(unittest.TestCase):
         self.assertIn("bugfix", cfg.hidden_workflows())
         self.assertIn("hotfix-test-doc", cfg.hidden_workflows())
 
-    def test_missing_project_required_returns_empty(self):
+    def test_missing_workspace_required_returns_empty(self):
         root = _root_with_menu(
             str(Path(self.tmp.name) / "no-req"),
-            MENU.replace("project_required:", "# project_required:").replace(
+            MENU.replace("workspace_required:", "# workspace_required:").replace(
                 "  workflows:", "#   workflows:"
             ).replace("    - spec", "#     - spec"),
         )
         cfg = MenuConfig(root)
-        wf, cmd = cfg.project_required()
+        wf, cmd = cfg.workspace_required()
+        self.assertEqual(wf, set())
+        self.assertEqual(cmd, set())
+
+
+class TestWorkspaceExcluded(unittest.TestCase):
+    """P90-E3：系统级目标对称过滤配置读取。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = _root_with_menu(self.tmp.name, MENU)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_reads_workspace_excluded_sets(self):
+        cfg = MenuConfig(self.root)
+        wf, cmd = cfg.workspace_excluded()
+        self.assertEqual(wf, set())
+        self.assertEqual(
+            cmd,
+            {
+                "maintain", "workflow", "command", "skill",
+                "skill-source", "extensions-init", "env-init",
+            },
+        )
+
+    def test_excluded_disjoint_from_required(self):
+        """对称性不变量：同一目标不得同时出现在两侧（否则选定/未选定都被隐藏）。"""
+        cfg = MenuConfig(self.root)
+        req_wf, req_cmd = cfg.workspace_required()
+        exc_wf, exc_cmd = cfg.workspace_excluded()
+        self.assertFalse(req_wf & exc_wf)
+        self.assertFalse(req_cmd & exc_cmd)
+
+    def test_missing_workspace_excluded_returns_empty(self):
+        root = _root_with_menu(
+            str(Path(self.tmp.name) / "no-exc"),
+            MENU.replace("workspace_excluded:", "# workspace_excluded:").replace(
+                "  workflows: []", "#   workflows: []"
+            ),
+        )
+        cfg = MenuConfig(root)
+        wf, cmd = cfg.workspace_excluded()
         self.assertEqual(wf, set())
         self.assertEqual(cmd, set())
 
