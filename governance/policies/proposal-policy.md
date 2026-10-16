@@ -147,6 +147,22 @@ load `issue-policy.md`).
 3. **Index registration**: add a row in `reports/PROPOSALS.md` (status Proposed).
 4. **Review**: the user confirms direction (Approved / Rejected).
    评审时按 §1.2.2 三条判据核对：有出处 / 有取舍 / 有映射。
+
+   **门禁 / 判据类提案另加五个检查维度**（2026-10-16 裁定采纳；源于 P96 事故：
+   判据被改成了另一个东西，而全部验证依然通过 —— 详见
+   `reports/proposals/P96-TASK-CARD-AXIS-TRIPWIRE-FREEZE-BASELINE.md` 批 2）：
+
+   | 维度 | 评审要求 |
+   |---|---|
+   | **不变量** | 明确该门禁究竟要保护什么 —— **不以现有断言代替原始意图** |
+   | **反例** | 验证「应当拒绝」**与**「应当允许」两类场景，不只验其一 |
+   | **集合边界** | 若判据作用于集合，须核对**集合如何构成**、纳入与排除条件，而不只测单个元素 |
+   | **语义等价性** | 修改判据后，确认它**仍表达原有不变量**（仅「仍会触发」不足） |
+   | **提案闭环** | 按提案逐条核对实际实现 —— **不以测试通过代替承诺兑现** |
+
+   **边界（重要）**：这是**评审纪律**，不是「每个测试都必须补五组用例」的要求。
+   证据强度按规则的风险与复杂度选取，避免把「防止过度设计」本身变成过度设计。
+   现在**不为此新建门禁或自动化**；若同类遗漏反复出现，再考虑自动化。
 5. **Status update**: sync the proposal's Status + PROPOSALS.md.
 6. **Implement**: OPERATIONS §12 (Analyze → Propose → Review → Approve → Implement
    → Validate).
