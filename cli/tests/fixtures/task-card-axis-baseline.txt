@@ -13,8 +13,12 @@
 #                    UNDETERMINED，使 develop **无法自动判定该卡的资格**
 #                    —— 这才是「保证 develop 质量」要防的事。
 #
-#   本文件**只收第一类**。第二类不归本文件管，由 develop 取卡闸负责
-#   （tools/task-card-gate.py，见 runtime-develop.md Phase 1 Plan Gate）。
+#   本文件**只收第一类**。第二类（冻结后卡）**当前无自动化判定** ——
+#   把 classify() 接入 develop 准入属**新增能力**，按 proposal-policy §1.1
+#   须先立提案；且 2026-10-01 的 impl-b / impl-c 两笔提交均显式声明
+#   「task governance，非 Gate」「未碰 Runtime / Registry / Stage 6 / Gate」，
+#   故 2026-10-16 一次越界实现已撤回（见 P96 批 2「越界与撤回」）。
+#   **develop 准入语义仍待独立裁定**，在此之前第二类不被本断言判违规。
 #
 # ⚠ 与本文件同目录的 task-card-axis-pending.txt 记录**无法判定**冻结前后的卡
 #   —— 它们既不在基线内（未被豁免），也不被本断言判违规（未强加要求）。
