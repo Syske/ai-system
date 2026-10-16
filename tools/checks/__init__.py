@@ -3,6 +3,7 @@
 from .base import Checker, ROOT
 from .adr import check_adr
 from .bugfix_modes import check_bugfix_modes
+from .desensitize import check_desensitize
 from .issue_pointers import check_issue_pointers
 from .phase_contract import check_phase_contract
 from .reports_scope import check_reports_scope
@@ -76,6 +77,7 @@ def run_all():
     check_reports_scope(c)
     check_issue_pointers(c)
     check_secret_scan(c)
+    check_desensitize(c)
 
     print(
         f"discovered: {len(workflows)} workflows, "

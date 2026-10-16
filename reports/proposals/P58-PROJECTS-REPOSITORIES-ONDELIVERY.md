@@ -17,7 +17,7 @@
    `/mnt/d/workspace/project-resources`（D 盘资源池，87 项），由 `setup.py link_repos`
    「扫描 + 软链」供给，机器/路径强耦合、跨机器不可移植。
 2. **双副本分叉风险**（F6）：容器 workspace.yaml 映射指向真实目录
-   `/home/syske/ws/projects/<svc>`（7 服务），而 projects/ 软链指向 D 盘池（87 项）；
+   `/home/<user>/ws/projects/<svc>`（7 服务），而 projects/ 软链指向 D 盘池（87 项）；
    两份独立副本（inode 不同）当前 HEAD 一致，一旦分叉，同一 service 按入口不同
    读到不同代码。
 3. **repositories/ 未被用于按需供给**：`repositories/`（77 个服务元数据：
@@ -77,7 +77,7 @@
    「path 缺失 → unavailable」的静默降级）；scan/change-impact 运行前对所选 Projects
    逐个 ensure。
 6. **workspace.yaml path 归一**：dev-setup Phase 10 写 `{repository_root}/{service_id}`；
-   存量映射（/home/syske/ws/projects/* 绝对路径）迁移为仓库根相对路径。
+   存量映射（/home/<user>/ws/projects/* 绝对路径）迁移为仓库根相对路径。
 7. **数据质量**：修正 italent workspace.yaml 中 user-center-api 误填 platform-api
    remote 的抄录错误（顺带）。
 8. **测试**：repo-ensure（缺失 clone / 已存在跳过 / 元数据缺失报错）；候选并集；
@@ -96,7 +96,7 @@
 - clone 需 SSH 认证可达 codeup；大仓 clone 耗时（可加并发/进度提示）。
 - repositories 元数据缺失的服务（如 code-review/tasks/workspace 目录）不可按需 clone，
   需先补 yaml 或标记为非服务。
-- 解链迁移会改变现有绝对路径引用（workspace.yaml /home/syske/ws/projects/*、
+- 解链迁移会改变现有绝对路径引用（workspace.yaml /home/<user>/ws/projects/*、
   可能的外部脚本）→ 一次性回填 + 验证。
 - D 盘池不再自动同步，若后续仍用它作源需明确只读定位（避免与 repositories 冲突）。
 
@@ -128,7 +128,7 @@ Applied per approval (OPERATIONS §12 → Implement → Validate):
    于诊断日志）→ 真实目录；7 服务移入（含 italent 4 + security 2 + ipd 图纸）；
    `git worktree repair` 修复全部 worktree 指针（实测 worktree list/status 正常）；
    workspace.yaml + project-context.yaml + 容器 AGENTS.md 路径归一为相对 service id；
-   移除空 /home/syske/ws/projects。
+   移除空 /home/<user>/ws/projects。
 7. 数据质量：italent workspace.yaml user-center-api remote 经复核为误报（实际正确），未改。
 8. 测试：test_wizard_fields.py +16（repositories_services / repo_candidates 并集 /
    Projects 候选 / repo-ensure 三态 / validate）；test_skill_launcher.py _repo_path

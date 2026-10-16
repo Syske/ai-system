@@ -39,7 +39,7 @@
 
 ```
 ⚠️  环境未初始化（配置缺失）：
-   - /home/syske/ws/ai-workspace/ai-system/config/environments/local.yaml
+   - /home/<user>/ws/ai-workspace/ai-system/config/environments/local.yaml
 是否现在初始化环境？(y/N):
 ```
 

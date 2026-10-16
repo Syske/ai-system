@@ -19,7 +19,7 @@
 
 补充说明：
 
-- quick-check 的 1 条 ERROR 为 `extensions-lint: extensions root not found: /home/syske/workspace-local/extensions`——本机无 extensions 仓（机器级，按 Guardrails「CI 无 extensions 仓 → parser/mr.provider 降级 WARN」精神，仅进 per-run diagnostic-log，不入 maintenance.yaml）。
+- quick-check 的 1 条 ERROR 为 `extensions-lint: extensions root not found: /home/<user>/workspace-local/extensions`——本机无 extensions 仓（机器级，按 Guardrails「CI 无 extensions 仓 → parser/mr.provider 降级 WARN」精神，仅进 per-run diagnostic-log，不入 maintenance.yaml）。
 - repo-lint WARN 25 条为既有基线，本轮无新增（与 08-24/prepare 一致）。
 - path-audit：665 refs / 120 placeholders / 3 known_debt / 0 BROKEN / 0 ABSOLUTE OUTSIDE。
 - workflow-command-audit：15 workflows ↔ 15 commands 全对账，仅 aic-maintain.md 超 thin-command 行数门禁（既有，本命令即该文件）。
@@ -55,7 +55,7 @@
 
 3. **logs/ 目录缺失（gitignored 运行时态）** — `ai-system/logs/` 不存在，历史 diagnostic log 亦无残留（P35 引用的 08-18→08-24 日志已随清理消失）。本轮按 AI_OPERATING_RULES「每 run 落 logs/」创建目录并写入 `maintain-20260824-233830.md`。属预期运行时行为，非漂移。
 4. **maintain-delta FIRST_RUN 基线** — metrics/maintain-delta-state.json 无记录，本轮已 `--record`（head=3237f8d），下次运行起增量判定生效。
-5. **extensions 仓缺失** — 本机无 `/home/syske/workspace-local/extensions`（机器级；若为 CI 无 extensions 仓场景，按 Guardrails 应降级 WARN 而非 ERROR——工具行为观察，进 diagnostic-log 留档）。
+5. **extensions 仓缺失** — 本机无 `/home/<user>/workspace-local/extensions`（机器级；若为 CI 无 extensions 仓场景，按 Guardrails 应降级 WARN 而非 ERROR——工具行为观察，进 diagnostic-log 留档）。
 
 ---
 

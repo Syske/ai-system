@@ -39,7 +39,7 @@ quick-check 趋势：近 5 个快照（09-09 / 09-11 / 09-14 / 09-17 / 09-21）�
     `workspace.repository_root` / `layers.projects.path` / `layers.skills.path`
     全部指向 `/tmp/tmp4qyb9n9t`（**已删除**的测试临时目录）。
   - 机器层 `~/.config/ai-system/env.yaml` 只有 `workspace.root`（深合并按 key 覆盖）：
-    root 被修正为 `/home/syske/ws/ai-workspace`，但 `repository_root` 未覆盖 →
+    root 被修正为 `/home/<user>/ws/ai-workspace`，但 `repository_root` 未覆盖 →
     `projects_root = /tmp/tmp4qyb9n9t/projects`（不存在）。
   - 实测 `projects_root: /tmp/tmp4qyb9n9t/projects`；`Projects` 字段 choices=0，
     `git_branches` 找不到任何 repo。
@@ -94,10 +94,10 @@ quick-check 趋势：近 5 个快照（09-09 / 09-11 / 09-14 / 09-17 / 09-21）�
 
 ### 【信息】F6 — 双仓库根并存（机器观察，P58 已解决）
 
-- 原：本机同时存在 `/home/syske/ws/projects`（7 服务，workspace.yaml 映射指向此处）与
-  `/home/syske/ws/ai-workspace/projects`（软链 → D 盘池 `/mnt/d/workspace/project-resources`）。
+- 原：本机同时存在 `/home/<user>/ws/projects`（7 服务，workspace.yaml 映射指向此处）与
+  `/home/<user>/ws/ai-workspace/projects`（软链 → D 盘池 `/mnt/d/workspace/project-resources`）。
 - P58 实施后（2026-09-21）：projects/ 改真实目录，7 服务移入并 `git worktree repair`；
-  workspace.yaml 路径归一为相对 service id；`/home/syske/ws/projects` 已移除；
+  workspace.yaml 路径归一为相对 service id；`/home/<user>/ws/projects` 已移除；
   D 盘池解链（只读参考，不再入 projects 供给）。软链目标记录于诊断日志。
 
 ### 【高】G1 — change-impact 与 scan 同款死循环（hook-validate 失败路径为通用问题）

@@ -2,7 +2,7 @@
 
 - 类型: 外部盲检评审（External Blind Review，第三方模型独立评审）
 - 日期: 2026-09-21
-- 对象: `/home/syske/ws/ai-workspace/ai-system`（git 跟踪制品：368 文件 / ≈599k tokens）
+- 对象: `/home/<user>/ws/ai-workspace/ai-system`（git 跟踪制品：368 文件 / ≈599k tokens）
 - 评委: `qwen3.8-max`（阿里，主）+ `glm-5.3`（智谱，交叉）——**跨厂商、互不共享上下文**
 - 通道: 已有 `qwen-token-plan-cn` 套餐（**边际成本 0**）；机器时间 ≈ 45 分钟
 - 全量留痕: 本次运行的原始产出（8 份评审 + 执行日志 + 241 条发现索引 + 运行手册）为**运行期产物**

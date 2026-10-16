@@ -29,6 +29,8 @@ Validates:
 18. Issue pointer frame: reports/ISSUES.md source/evidence pointers resolve
     under the unified ai-workspace root frame; code evidence locators are
     verified in the declared repository's checkout (P91)
+19. Identity desensitization: tracked content must not name the local machine
+    (host name / user name) — use <machine-id> / <user>
 
 The check logic lives in `tools/checks/` submodules; this file keeps the
 documented command entrypoint stable.

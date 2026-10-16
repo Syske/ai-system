@@ -16,7 +16,7 @@
 ai-system（`aic` CLI）当前仅面向 Windows 运行：`config/environments/local.yaml` 使用 Windows 绝对路径（`D:\workspace\...`），`providers.yaml` 假设 agent 命令直接可执行。将 ai-system 用于 WSL 时暴露以下问题：
 
 1. **路径解析错误**：WSL 中 Python `Path("D:\...")` 被当作相对路径（`PosixPath('/mnt/d/.../D:/workspace/...')`），workspace/repository/layers 全部定位失败。
-2. **命令命中 Windows 副本**：`aic` 默认命中 Windows pyenv shim（`/mnt/c/Users/syske/.pyenv/pyenv-win/shims/aic`，Linux 下不可执行）；`opencode`/`pi` 可能命中 `/mnt/d/tools/node-...` 的 Windows 版而非 WSL 原生版（`~/.nvm/.../bin`）。
+2. **命令命中 Windows 副本**：`aic` 默认命中 Windows pyenv shim（`/mnt/c/Users/<user>/.pyenv/pyenv-win/shims/aic`，Linux 下不可执行）；`opencode`/`pi` 可能命中 `/mnt/d/tools/node-...` 的 Windows 版而非 WSL 原生版（`~/.nvm/.../bin`）。
 3. **环境初始化缺失**：WSL 内安装依赖（PyYAML / pyperclip / prompt_toolkit）、注册 `aic`、修正 shell PATH 优先级（`.zshrc` / `.bashrc` / `.profile`）均为**一次性手工操作**，无脚本可复现，新 WSL 实例/新机器需重走一遍。
 
 ## 2. Root-Cause
@@ -53,7 +53,7 @@ ai-system（`aic` CLI）当前仅面向 Windows 运行：`config/environments/lo
    - 入库的是 `wsl.yaml.template`（占位路径 `{wsl_workspace_root}`），新机器复制后替换。
 2. WSL 内依赖安装（清华 PyPI）：
    - `pip install --break-system-packages PyYAML pyperclip prompt_toolkit`
-   - `pip install --break-system-packages --no-build-isolation -e .`（注册 `aic` → `/home/syske/.local/bin/aic`）。
+   - `pip install --break-system-packages --no-build-isolation -e .`（注册 `aic` → `/home/<user>/.local/bin/aic`）。
 3. PATH 收敛（WSL 原生 bin 优先于 Windows 副本）：
    - `~/.zshrc`：`export PATH="$HOME/.local/bin:$PATH"` + `export PATH="$NVM_BIN:$PATH"`。
    - `~/.bashrc` / `~/.profile`：`if [ -n "$NVM_BIN" ]; then export PATH="$NVM_BIN:$HOME/.local/bin:$PATH"; fi`。

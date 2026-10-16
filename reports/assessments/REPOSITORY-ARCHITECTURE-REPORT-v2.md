@@ -35,10 +35,10 @@ openspec 系列技能 (apply-change, archive-change, explore, propose) 在三个
 | `projects/openspec-test/.*/skills/` | 重复 |
 | `projects/pywechat-live-2608/openspec/.*/skills/` | 重复 |
 
-### 1.3 syske-skills 未纳入体系
+### 1.3 <user>-skills 未纳入体系
 
 ```
-syske-skills/                        ❌ 游离在最外层
+<user>-skills/                        ❌ 游离在最外层
   andrej-karpathy-skills/
   other-skill/
   tr5-skill/
@@ -293,9 +293,9 @@ ai-runtime/
 | `projects/openspec-test/.claude/skills/*` | ❌ 重复 | 迁移到 ai-system/skills/ |
 | `projects/openspec-test/.opencode/skills/*` | ❌ 重复 | 迁移到 ai-system/skills/ |
 | `projects/pywechat-live-2608/openspec/.opencode/skills/*` | ❌ 重复 | 迁移到 ai-system/skills/ |
-| `syske-skills/andrej-karpathy-skills/skills/*` | ❌ 未纳入体系 | 迁移到 ai-system/skills/ |
-| `syske-skills/other-skill/*` | ❌ 未纳入体系 | 迁移到 ai-system/skills/ |
-| `syske-skills/tr5-skill/*` | ❌ 未纳入体系 | 迁移到 ai-system/skills/ |
+| `<user>-skills/andrej-karpathy-skills/skills/*` | ❌ 未纳入体系 | 迁移到 ai-system/skills/ |
+| `<user>-skills/other-skill/*` | ❌ 未纳入体系 | 迁移到 ai-system/skills/ |
+| `<user>-skills/tr5-skill/*` | ❌ 未纳入体系 | 迁移到 ai-system/skills/ |
 
 ### 5.2 Workflow 归属
 
@@ -339,27 +339,27 @@ ai-runtime/
 
 **迁移方案**: 删除 `ai-runtime/superpowers/`。
 
-### 6.3 syske-skills 整合
+### 6.3 <user>-skills 整合
 
-`syske-skills/` 中的三个 skill 集合应纳入 `ai-system/skills/`:
+`<user>-skills/` 中的三个 skill 集合应纳入 `ai-system/skills/`:
 
 | 当前路径 | 目标路径 |
 |---------|---------|
-| `syske-skills/andrej-karpathy-skills/skills/karpathy-guidelines/` | `ai-system/skills/karpathy-guidelines/`（已存在，需要合并） |
-| `syske-skills/other-skill/agent-browser/` | `ai-system/skills/agent-browser/` |
-| `syske-skills/other-skill/agent-debug-diagnosis/` | `ai-system/skills/agent-debug-diagnosis/` |
-| `syske-skills/other-skill/autowork/` | `ai-system/skills/autowork/` |
-| `syske-skills/other-skill/index-project/` | `ai-system/skills/index-project/` |
-| `syske-skills/other-skill/iterative-optimizer/` | `ai-system/skills/iterative-optimizer/` |
-| `syske-skills/other-skill/multi-model-dispatch/` | `ai-system/skills/multi-model-dispatch/` |
-| `syske-skills/other-skill/oncall-weekly-report/` | `ai-system/skills/oncall-weekly-report/` |
-| `syske-skills/other-skill/outcome-benchmark-generator/` | `ai-system/skills/outcome-benchmark-generator/` |
-| `syske-skills/other-skill/routing-benchmark-generator/` | `ai-system/skills/routing-benchmark-generator/` |
-| `syske-skills/other-skill/skill-benchmark-generator/` | `ai-system/skills/skill-benchmark-generator/` |
-| `syske-skills/tr5-skill/tr5/` | `ai-system/skills/tr5/` |
-| `syske-skills/tr5-skill/yapi-openapi/` | `ai-system/skills/yapi-openapi/` |
+| `<user>-skills/andrej-karpathy-skills/skills/karpathy-guidelines/` | `ai-system/skills/karpathy-guidelines/`（已存在，需要合并） |
+| `<user>-skills/other-skill/agent-browser/` | `ai-system/skills/agent-browser/` |
+| `<user>-skills/other-skill/agent-debug-diagnosis/` | `ai-system/skills/agent-debug-diagnosis/` |
+| `<user>-skills/other-skill/autowork/` | `ai-system/skills/autowork/` |
+| `<user>-skills/other-skill/index-project/` | `ai-system/skills/index-project/` |
+| `<user>-skills/other-skill/iterative-optimizer/` | `ai-system/skills/iterative-optimizer/` |
+| `<user>-skills/other-skill/multi-model-dispatch/` | `ai-system/skills/multi-model-dispatch/` |
+| `<user>-skills/other-skill/oncall-weekly-report/` | `ai-system/skills/oncall-weekly-report/` |
+| `<user>-skills/other-skill/outcome-benchmark-generator/` | `ai-system/skills/outcome-benchmark-generator/` |
+| `<user>-skills/other-skill/routing-benchmark-generator/` | `ai-system/skills/routing-benchmark-generator/` |
+| `<user>-skills/other-skill/skill-benchmark-generator/` | `ai-system/skills/skill-benchmark-generator/` |
+| `<user>-skills/tr5-skill/tr5/` | `ai-system/skills/tr5/` |
+| `<user>-skills/tr5-skill/yapi-openapi/` | `ai-system/skills/yapi-openapi/` |
 
-> **注意**: `karpathy-guidelines` 在 `ai-system/skills/` 和 `syske-skills/` 中同时存在，需要检查内容差异并合并。
+> **注意**: `karpathy-guidelines` 在 `ai-system/skills/` 和 `<user>-skills/` 中同时存在，需要检查内容差异并合并。
 
 ### 6.4 ai-system/runtime/ → ai-runtime/ 迁移
 
@@ -395,14 +395,14 @@ Step 6: 在 ai-system/cli/ 中增加 bootstrap 命令
 Step 7: 新增项目通过 bootstrap 自动从 ai-system/skills/ 引用技能
 ```
 
-### Phase 3: syske-skills 整合 (中风险)
+### Phase 3: <user>-skills 整合 (中风险)
 
 ```
-Step 8: 逐一检查 syske-skills 与 ai-system/skills/ 的重叠
-Step 9: 将 syske-skills/ 下所有 skill 重定位到 ai-system/skills/
+Step 8: 逐一检查 <user>-skills 与 ai-system/skills/ 的重叠
+Step 9: 将 <user>-skills/ 下所有 skill 重定位到 ai-system/skills/
 Step 10: 处理 karpathy-guidelines 的内容合并
-Step 11: 确认所有引用 syske-skills 的配置已更新
-Step 12: 删除 syske-skills/
+Step 11: 确认所有引用 <user>-skills 的配置已更新
+Step 12: 删除 <user>-skills/
 ```
 
 ### Phase 4: ai-runtime 清理 (低风险)
@@ -421,9 +421,9 @@ Step 15: 明确 ai-runtime/commands/ 的用途或删除
 |------|------|---------|
 | ai-system/runtime/ 的 adapter 被 Active Provider 引用 | 🔴 高 | 迁移前确认引用链，更新 import 路径 |
 | 项目中的 .opencode/skills 被 Provider 硬编码路径引用 | 🟡 中 | 迁移后配置 alias 或 symlink |
-| syske-skills/karpathy-guidelines 内容差异 | 🟡 中 | 人工 diff 后合并 |
+| <user>-skills/karpathy-guidelines 内容差异 | 🟡 中 | 人工 diff 后合并 |
 | 迁移后 Provider 加载 skill 路径变化 | 🟡 中 | bootstrap 命令自动处理路径映射 |
-| 历史 skill 内容依赖 syske-skills 路径 | 🟢 低 | 保留兼容性 symlink 一个版本周期 |
+| 历史 skill 内容依赖 <user>-skills 路径 | 🟢 低 | 保留兼容性 symlink 一个版本周期 |
 
 ---
 

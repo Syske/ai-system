@@ -21,6 +21,20 @@ Per `governance/LANGUAGE_CONVENTION.md`:
 - **Commit messages**: Chinese（遵循 Conventional Commits 中文版）
 - **Error messages in production**: English（避免编码问题）
 
+## Identity Desensitization（身份脱敏）
+
+Tracked artifacts are deliverables and may be published —— 交给外部评审的包、共享的仓库、对外发布的文章。它们 MUST NOT 携带产生该报告的**机器身份**：
+
+- **Host name** → `<machine-id>`（沿用既有约定 `metrics/by-machine/<machine-id>/`）
+- **User name** → `<user>`（路径形如 `/home/<user>`、`/mnt/c/Users/<user>`）
+- **Repository remote address** → `<repo-url>`（具体仓库地址不进跟踪内容）
+
+强制点：`tools/checks/desensitize.py` 由 `tools/check.py` 第 19 项（全量跟踪扫描）与
+`.githooks/pre-commit` 第 6 道（staged 子集）执行。允许标记与 `ai-secret-scan` 同机制：
+行级 `ai-desensitize: allow`、文件级 `ai-desensitize: allow-file`。
+
+---
+
 ## Log Content（日志内容规范）
 
 Production log messages（`log.error` / `log.warn`，及新写代码的 `log.info`）MUST be

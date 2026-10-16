@@ -113,7 +113,7 @@ project-context Phase 5 引用，非 release 产物）。
 ### [信息] projects/ 目录为符号链接，AGENTS.md 未注明
 
 `projects/` → `/mnt/d/workspace/project-resources`（D 盘，87 仓）；活跃项目主 checkout 在
-`/home/syske/ws/projects/`（WSL，7 仓）。此为 2026-09-03 用户主导迁移方案 A 的既定状态
+`/home/<user>/ws/projects/`（WSL，7 仓）。此为 2026-09-03 用户主导迁移方案 A 的既定状态
 （见 maintenance.yaml last_findings），AGENTS.md 结构图仍写「projects/ 为业务源码权威源」
 未注明软链——文档漂移观察项，方案 B 落地时 workspace.yaml 路径应以 WSL 权威路径为准
 （与 project-context.yaml Phase 6 一致）。

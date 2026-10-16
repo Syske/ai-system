@@ -3,7 +3,7 @@
 **Mode**: monthly
 **Scope**: ai-system + workflow system
 **Date**: 2026-08-01
-**Environment**: Linux migration workspace (`/home/syske/net-workspace/workspace`)
+**Environment**: Linux migration workspace (`/home/<user>/net-workspace/workspace`)
 
 ---
 
@@ -173,7 +173,7 @@ Four skills exceed the RFC-0002 1000-line budget. Candidates for future splittin
 | F1 | LOW | tools | `tools/dependency-graph.py` crashes when run from workspace root (`ValueError: list.index(x): x not in list` in `detect_cycles`) due to recursion_stack not cleaned after early `return True`; also hardcodes `ai-system/skills` subdir, so it returns empty when run inside ai-system | Fix cycle detection cleanup + make skills subdir consistent with repo-lint/repo-metrics |
 | F2 | LOW | workflows | `release.md` Next lists `release — on BLOCKED (missing release items: resolve and re-run)` — flagged as self-reference re-run loop by check.py | Intentional re-run; reword to make loop-exit explicit or add note |
 | F3 | LOW | skills | 4-5 skills exceed RFC-0002 1000-line budget (implement 2375, mock-test 1325, bugfix 1314, repository-maintainer 1117, skill-optimizer 2482/9552) | Route splitting via OPERATIONS §12 change management |
-| F4 | WARN | workspace | Workspace scaffold not initialized on this host: `workspaces/ projects/ repositories/ methodologies/` missing; no workspace-root AGENTS.md; no `workspaces/.aic-state.yaml` | Run `python ai-system/tools/setup.py --workspace /home/syske/net-workspace/workspace` (bootstrap) |
+| F4 | WARN | workspace | Workspace scaffold not initialized on this host: `workspaces/ projects/ repositories/ methodologies/` missing; no workspace-root AGENTS.md; no `workspaces/.aic-state.yaml` | Run `python ai-system/tools/setup.py --workspace /home/<user>/net-workspace/workspace` (bootstrap) |
 | F5 | WARN | config | `config/environments/` has only `local.yaml.template` with `D:\...` paths; no `local.yaml` for this Linux host | Generate `local.yaml` via setup.py; verify workspace.root/repository_root |
 | F6 | INFO | tools | metrics (27) vs lint (26) skill count differ due to `architecture/` container handling | Decide policy: count container vs sub-skills |
 | F7 | INFO | skills | Deprecated `refactor-safely` remains in `skills/` (unreferenced, superseded) | Archive to `archived/` after confirmation |
@@ -188,7 +188,7 @@ Four skills exceed the RFC-0002 1000-line budget. Candidates for future splittin
 |---|--------|--------|
 | P2 | F1 — Fixed `tools/dependency-graph.py`: added `resolve_root` (consistent with repo-lint, works from ai-system/ or workspace root); fixed `detect_cycles` cleanup (recursion_stack no longer left stale after early return, eliminating `ValueError`); updated usage docstring | ✅ DONE |
 | P5 | F2 — Reworded `workflows/release.md`: moved "resolve and re-run" loop instruction to Exit Criteria (Stop); removed machine-readable self-edge from Next. check.py now reports 0 warnings | ✅ DONE |
-| P3 | F4 — Ran `tools/setup.py --workspace /home/syske/net-workspace/workspace`: scaffolded `workspaces/ projects/ repositories/ methodologies/`, linked `projects/person-learning-note` | ✅ DONE |
+| P3 | F4 — Ran `tools/setup.py --workspace /home/<user>/net-workspace/workspace`: scaffolded `workspaces/ projects/ repositories/ methodologies/`, linked `projects/person-learning-note` | ✅ DONE |
 | P4 | F5 — Generated `config/environments/local.yaml` for this host (build paths left empty for user to fill) | ✅ DONE |
 | P1 | F7 — Archived `skills/refactor-safely` → `archived/skills/refactor-safely`; removed from `skills/README.md` index; recorded in `archived/ARCHIVE.md` | ✅ DONE |
 | P6 | F3 — Resolved via OPERATIONS §12 (Option A, approved): reconciled RFC-0002 size rule to per-file limit (matching linter enforcement); synced RFC-0001, quality-gates, skill-lifecycle, review-standard, repository-maintainer criteria, README. See `reports/proposals/P6-SKILL-SIZE-PROPOSAL.md` | ✅ DONE |

@@ -100,7 +100,7 @@ menu 分组重构、scan 入口收敛（impact 移除）、无项目 last_target
 
 ## 6. 环境备注（记录维护经验）
 
-- 本机 Python shim：`which python` 曾命中 WindowsApps Store 别名（exit 49 静默失败），须用 `pyenv` 绝对路径 `/c/Users/syske/.pyenv/pyenv-win/versions/3.10.11/python`——与研究记录一致。
+- 本机 Python shim：`which python` 曾命中 WindowsApps Store 别名（exit 49 静默失败），须用 `pyenv` 绝对路径 `/c/Users/<user>/.pyenv/pyenv-win/versions/3.10.11/python`——与研究记录一致。
 - 外部会话的 `governance/memory/java/{spring,coding-memory}.md` 在本次多轮会话中持续为未提交状态，属另一会话知识记录，未纳入任何提交。
 
 ---

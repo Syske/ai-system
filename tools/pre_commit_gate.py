@@ -1,7 +1,7 @@
 """Pre-commit gate — Python body of .githooks/pre-commit.
 
 Invoked by the thin bash shim (which only probes python3 / python and execs
-this file). Performs five gates:
+this file). Performs six gates:
 
   1. Language check (LANGUAGE_CONVENTION Rule 4, tools/repo-lint.py --files)
      — staged files in the English-discipline zone
@@ -17,6 +17,9 @@ this file). Performs five gates:
      surfaced for adjudication because the gate cannot judge them.
   5. Python comment language (LANGUAGE_CONVENTION Rule 2) — staged cli/**/*.py
      and tools/**/*.py, added/modified lines only; existing debt is exempt.
+  6. identity desensitization (all staged files) — same source as check.py item
+     19 (tools/checks/desensitize.py). Blocks a host name or user name in
+     tracked content; the fix is always <machine-id> / <user>.
 
 Exit 0 = pass, 1 = blocked. Escape hatch stays `git commit --no-verify`.
 Python body keeps the hook logic unit-testable and platform-neutral (the only
@@ -200,6 +203,36 @@ def secret_scan_check(files):
     return lines
 
 
+def desensitize_check(files):
+    """Return blocked lines for staged files naming the local machine.
+
+    Machine identity (host name / user name) in tracked content re-introduces
+    it into deliverables and published artifacts. The fix is always a
+    placeholder, so this blocks rather than advises.
+    """
+
+    from checks.base import Checker
+    from checks.desensitize import check_desensitize
+
+    c = Checker()
+    check_desensitize(c, files)
+
+    if not c.errors:
+        return []
+
+    lines = [
+        "pre-commit: identity desensitization FAILED "
+        "(tracked content names the local machine)."
+    ]
+
+    for e in c.errors:
+        lines.append(f"  [BLOCK] {e}")
+
+    lines.append(NO_VERIFY_HINT)
+
+    return lines
+
+
 def run_checks(repo_root, files, memory_files=None, staged_all=None, code_files=None):
     """Run all staged-file gates. Returns (blocked, lines)."""
 
@@ -262,6 +295,13 @@ def run_checks(repo_root, files, memory_files=None, staged_all=None, code_files=
         if comment_lines:
             blocked = True
             lines.extend(comment_lines)
+
+    # 6. 身份脱敏（全部 staged 文件；与 check.py 第 19 项同源）。
+    if staged_all:
+        desen_lines = desensitize_check(staged_all)
+        if desen_lines:
+            blocked = True
+            lines.extend(desen_lines)
 
     return blocked, lines
 

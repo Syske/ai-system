@@ -164,7 +164,7 @@ structure:
           # Guidelines
           karpathy-guidelines: {}
 
-          # External skills (from syske-skills migration)
+          # External skills (from <user>-skills migration)
           agent-browser: {}
           agent-debug-diagnosis: {}
           autowork: {}

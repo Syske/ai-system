@@ -79,13 +79,13 @@ ai-system/cli/
 
 ---
 
-## Phase 3: syske-skills 整合
+## Phase 3: <user>-skills 整合
 
 ### Task 3.1: 内容差异分析
 
 ```bash
 # 对比 karpathy-guidelines (两边都存在)
-diff -rq ai-system/skills/karpathy-guidelines/ syske-skills/andrej-karpathy-skills/skills/karpathy-guidelines/
+diff -rq ai-system/skills/karpathy-guidelines/ <user>-skills/andrej-karpathy-skills/skills/karpathy-guidelines/
 ```
 
 ### Task 3.2: 迁移其他 skill
@@ -98,7 +98,7 @@ mkdir -p ai-system/skills/agent-debug-diagnosis
 
 ### Task 3.3: 更新引用
 
-搜索所有引用 `syske-skills/` 的配置文件和文档，更新为 `ai-system/skills/`。
+搜索所有引用 `<user>-skills/` 的配置文件和文档，更新为 `ai-system/skills/`。
 
 ---
 
@@ -127,7 +127,7 @@ mkdir -p ai-runtime/scripts
 Phase 1 (Runtime) ──→ Phase 4 (Runtime Cleanup)
      │
      ▼
-Phase 2 (Projects) ──→ Phase 3 (syske-skills)
+Phase 2 (Projects) ──→ Phase 3 (<user>-skills)
 ```
 
 - Phase 1 和 Phase 4 应连续执行
@@ -143,7 +143,7 @@ Phase 2 (Projects) ──→ Phase 3 (syske-skills)
 - [ ] `ai-system/runtime/` 已删除
 - [ ] `ai-runtime/` 结构符合规范
 - [ ] `projects/*` 中无 skills/ 目录
-- [ ] `syske-skills/` 已迁移/删除
+- [ ] `<user>-skills/` 已迁移/删除
 - [ ] `ai-system/skills/` 包含所有 skill
 - [ ] `ai-system/workflows/` 是唯一的 workflow 来源
 - [ ] `ai-system/governance/` 是唯一的 governance 来源

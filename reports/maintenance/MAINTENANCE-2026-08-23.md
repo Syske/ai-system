@@ -183,7 +183,7 @@ Templates +1 已核对：`templates/prompts/external-ai-review.md`（P3 外部 A
   不碰 scaffold/链接/基线/审计）
 - 合并语义修正：home 机器层**仅对安装根生效**（`_is_installed_root` 守卫）——测试/备用克隆传任意 root 时
   跳过 home 合并，保持隔离（修复 test_wizard_output 2 例回归）
-- 本机已生成 `/home/syske/.config/ai-system/env.yaml`（jdk8/idea 保留，WSL 路径形式）；`env-init --non-interactive`
+- 本机已生成 `/home/<user>/.config/ai-system/env.yaml`（jdk8/idea 保留，WSL 路径形式）；`env-init --non-interactive`
   真机冒烟：两份配置均 exists 跳过、解析正确
 - 验证：CLI 135 测试 OK（+2 env-init +1 隔离性）/ repo-lint 25 WARN / check.py PASS(3 既有) /
   path-audit 0 broken / workflow-command-audit 0/0（命令 14→15）
