@@ -30,7 +30,8 @@ sys.path.insert(0, str(REPO / "tools"))
 from checks.task_card import (BASELINE_MALFORMED, BASELINE_MARK,  # noqa: E402
                               BASELINE_MISSING, BASELINE_OK, baseline)
 
-from cli.tests.task_card_baseline_scope import baseline_cards  # noqa: E402
+from cli.tests.task_card_baseline_scope import (baseline_cards,  # noqa: E402
+                                             cards_with_marker)
 
 SHA = "a1b2c3d4" * 5          # 40 位
 TPL = REPO / "templates/prompts/tasks-template.md"
@@ -161,8 +162,8 @@ class TestNoHistoricalBackfill(unittest.TestCase):
     def test_real_cards_have_no_branch_point_field(self):
         """零标记卡基线内的卡不得被补写起点提交（零容忍，无数量容差）。"""
         cards = self._cards()
-        with_marker = [c.name for c in cards
-                       if BASELINE_MARK in c.read_text(encoding="utf-8")]
+        with_marker = [c.name for c in cards_with_marker(cards,
+                                                         markers=(BASELINE_MARK,))]
         self.assertEqual(with_marker, [],
                          "零标记基线卡不应被补写起点提交 —— 若非空说明发生了批量回填")
 

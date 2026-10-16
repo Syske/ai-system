@@ -32,7 +32,8 @@ sys.path.insert(0, str(REPO))
 from checks.task_card import (CODE_WORK_MARK, ELIGIBLE, EXTERNAL_MARK,  # noqa: E402
                               NOT_ELIGIBLE, UNDETERMINED, classify)
 
-from cli.tests.task_card_baseline_scope import baseline_cards  # noqa: E402
+from cli.tests.task_card_baseline_scope import (baseline_cards,  # noqa: E402
+                                             cards_with_marker)
 
 DONE = "  - [x] 已完成项\n"
 PEND = "  - [ ] 未完成项\n"
@@ -236,7 +237,7 @@ class TestRealCardsAreUndetermined(unittest.TestCase):
         若非空 = 有人批量改写了历史卡 —— 即该 tripwire 的原始意图。
         """
         cards = self._cards()
-        with_marker = [c for c in cards if CODE_WORK_MARK in c.read_text(encoding="utf-8")]
+        with_marker = cards_with_marker(cards, markers=(CODE_WORK_MARK,))
         self.assertEqual(with_marker, [],
                          "零标记基线卡不应带轴标记（未做自动迁移）—— 若非空说明被批量改过")
 
@@ -266,8 +267,6 @@ class TestRealCardsAreUndetermined(unittest.TestCase):
 
         使用**临时目录 + 合成卡**，不触碰真实工作区。
         """
-        from cli.tests.task_card_baseline_scope import cards_with_marker
-
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "T-999.md"
             fake.write_text(

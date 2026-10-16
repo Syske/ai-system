@@ -1,0 +1,42 @@
+# 无法判定「冻结前 / 冻结后」的 Task Card —— 显式缺口清单（P96 + P97 修正）
+#
+# 这些卡既**不在** `task-card-axis-baseline.txt` 内（未被豁免），也**不被**基线
+# 断言判违规（未强加「必须带标记」的要求）。tripwire 对它们**不做判定**。
+#
+# 为什么单列而不是直接归入某一侧：
+#   P96 §5.1 要求「无法判定的卡不得默认归入」—— 默认归入基线 = 永久豁免且永不
+#   暴露，是**危险方向**（当时正是这个缺陷把 T-025 这类卡错误豁免了）。
+#   但直接推给「必须带标记」一侧同样武断：它们中相当一部分是冻结前的老卡，
+#   强加要求会产生**假阳性**并制造新红灯。
+#   故显式挂起，把判断权与成本暴露出来，而不是藏进一个含猜测的集合。
+#
+# 判据为何不可用（实测，见 P96 Implementation Record）：
+#   · `**Date**` —— 全树 150 张中仅 31 张有，且可变（T-027 的已被改写为 verify 日期）
+#   · mtime —— **单向可靠**，只能证「冻结前」，不能证「冻结后」
+#   · git 史 —— workspaces/ 不是 git 仓，无版本史可依
+#
+# 解除挂起的两条路径（任选其一，需业务侧裁定）：
+#   A. 业务侧为这些卡补 `**Date**` 创建日字段（模板已要求「起点提交」等结构化字段，
+#      加一个创建日是最小改动）→ 判据恢复为 E1，14 张可一次性归类。
+#   B. 逐张人工确认后移入基线（冻结前）或确认需补标记（冻结后）。
+#
+# 维护提醒：若某张卡进入 develop，develop 取卡闸会独立要求它可判定
+# （tools/task-card-gate.py）—— 故挂起不影响 develop 质量保证，只是使历史
+# 批量回填检测对这 14 张失效。
+#
+# 生成口径：2026-10-17 · 全树 150 张
+
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-001.md	# 无Date, mtime=2026-10-09
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-002.md	# 无Date, mtime=2026-10-15
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-003.md	# Date=2026-10-15, mtime=2026-10-15
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-004.md	# Date=2026-10-15, mtime=2026-10-15
+202609-error-log-reduction/openspec/changes/202610-path-guard-upgrade/tasks/cards/T-101.md	# 无Date, mtime=2026-10-15
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-018.md	# 无Date, mtime=2026-10-12
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-019.md	# 无Date, mtime=2026-10-10
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-020.md	# 无Date, mtime=2026-10-12
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-021.md	# 无Date, mtime=2026-10-10
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-022.md	# 无Date, mtime=2026-10-12
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-023.md	# 无Date, mtime=2026-10-12
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-024.md	# 无Date, mtime=2026-10-12
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-025.md	# 无Date, mtime=2026-10-16
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-026.md	# 无Date, mtime=2026-10-15
