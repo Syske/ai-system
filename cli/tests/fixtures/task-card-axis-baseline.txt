@@ -1,0 +1,188 @@
+# Task Card 轴标记 tripwire —— 零标记卡基线（P96）
+#
+# 用途：test_task_card_eligibility / test_task_card_baseline 的两条真实 backlog
+#       断言只扫描本文件列出的卡，而非全树。
+#
+# 背景（为何需要本文件）：
+#   templates/prompts/tasks-template.md :17/:33/:43/:46 要求**新生成**的卡必带
+#   `Code Work 轴` 与 `起点提交（branch point）`；模板 :85-87 自述「本模板只约束
+#   新生成的卡片」。而两条断言原为「全 workspaces 树零标记」，把「历史快照」
+#   写成了「全树不变量」—— 任何合规新卡都会引爆它们。
+#   触发器与规范同日同批次落地（f182c38 / f26c97c / 40be3a4，均 2026-10-01），
+#   该矛盾自出生即存在，只因长期没有合规卡而未显形。
+#
+# 本文件的内容如何得出（**观测，不是推断**）：
+#   列出「当前**不含**任何轴标记」的全部卡路径。这**不需要**判断任何卡的创建
+#   时间 —— 实测本系统无可用的创建时间来源：
+#     · 卡的 `**Date**` 字段大量缺失且可变（T-027 的已被改写为 verify 日期）
+#     · 文件 mtime 混淆「创建于冻结后」与「冻结后被编辑」
+#       （T-008 Date=09-11/mtime=10-10、T-013 Date=09-04/mtime=10-12、
+#         T-017 Date=09-14/mtime=10-12，三张均为早期卡却 mtime 在冻结后）
+#     · workspaces/ 不是 git 仓，无版本史可依
+#   故「按日期划分存量/增量」在本系统不可机器判定；而本 tripwire 关心的是
+#   「**现有**零标记卡是否被批量加上标记」，观测口径恰好精确覆盖该语义，且
+#   严格更保守（148 张全保护，无需对任何一张做创建时间猜测）。
+#
+# 纪律（**只减不增**）：
+#   · 本文件**写一次即冻结**。禁止任何自动生成 / 自动重基线路径 ——
+#     CI 中重基线会把新增违规「合法化」（RuboCop 官方对 --regenerate-todo 的
+#     反模式警告）。
+#   · 条目只允许**删除**（卡被归档/重命名/删除后，对应行去掉），不得新增。
+#   · 新卡若带标记 = 合规（不在本文件，也不应加入）；新卡若不带标记 = 不在
+#     本 tripwire 判定范围（模板合规性属另一议题，未立项）。
+#
+# 条目失效处理：路径不存在（卡被归档/改名/删除）→ 由测试报 **WARN 级**
+#   提示清理，**不阻断**；但基线卡一旦出现标记 → **ERROR**（零容忍，不设
+#   数量容差）。
+#
+# 生成口径：2026-10-16 · 150 张卡中带标记 2 张（T-027 / T-028）· 零标记 148 张
+# 路径相对 <workspace>/workspaces/
+
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-001.md
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-002.md
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-003.md
+202609-error-log-reduction/openspec/changes/202609-error-log-reduction/tasks/cards/T-004.md
+202609-error-log-reduction/openspec/changes/202610-path-guard-upgrade/tasks/cards/T-101.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-001.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-002.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-003.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-004.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-005.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-006.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-007.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-008.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-009.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-010.md
+202609-housekeeping-log-volume-reduction/openspec/changes/log-volume-reduction/tasks/cards/T-011.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-001.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-002.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-003.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-004.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-005.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-006.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-007.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-008.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-009.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-010.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-011.md
+202609-rpc_log-graceful_shutdown/openspec/changes/202609-rpc_log-graceful_shutdown/tasks/cards/T-013.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-001.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-002.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-003.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-011.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-012.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-021.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-022.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-023.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-024.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-025.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-026.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-027.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-028.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-041.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-042.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-043.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-044.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-045.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-046.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-051.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-052.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-053.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-054.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-055.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-056.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-057.md
+202610-cool-italent-sync-plus/openspec/changes/202610-cool-italent-sync-plus/tasks/cards/T-058.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-001.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-002.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-003.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-004.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-005.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-006.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-008.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-009.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-010.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-011.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-012.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-013.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-014.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-015.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-016.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-017.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-018.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-019.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-020.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-021.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-022.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-023.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-024.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-025.md
+202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/tasks/cards/T-026.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.1.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.10.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.11.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.12.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.13.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.2.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.3.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.4.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.5.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.6.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.7.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.8.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/1.9.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/2.1.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/2.2.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/2.3.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/2.4.md
+202610-qa-housekeeping-optimization/openspec/changes/qa-housekeeping-optimization/tasks/cards/2.6.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-001.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-002.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-003.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-004.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-005.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-006.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-007.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-008.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-009.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-010.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-011.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-012.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-013.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-014.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-015.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-016.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-017.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-018.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-019.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-020.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-021.md
+archived/pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-022.md
+pywechat-live-2608/openspec/changes/live-audit-log-mq/tasks/cards/T-027.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-001.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-002.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-003.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-004.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-005.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-006.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-007.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-008.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-009.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-010.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-011.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-012.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-013.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-014.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-015.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-016.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-017.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-018.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-019.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-020.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-021.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-022.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-023.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-024.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-025.md
+pywechat-live-2608/openspec/changes/wecom-live-integration/tasks/cards/T-026.md
+pywechat-live-2608/openspec/changes/wecom-replay-status-api/tasks/cards/T-028.md

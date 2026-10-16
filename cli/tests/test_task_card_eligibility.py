@@ -21,14 +21,18 @@
 """
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(REPO))
 
 from checks.task_card import (CODE_WORK_MARK, ELIGIBLE, EXTERNAL_MARK,  # noqa: E402
                               NOT_ELIGIBLE, UNDETERMINED, classify)
+
+from cli.tests.task_card_baseline_scope import baseline_cards  # noqa: E402
 
 DONE = "  - [x] 已完成项\n"
 PEND = "  - [ ] 未完成项\n"
@@ -210,18 +214,70 @@ class TestNoNaturalLanguageReinterpretation(unittest.TestCase):
 
 
 class TestRealCardsAreUndetermined(unittest.TestCase):
-    """对真实 backlog 的现状断言 —— 防止误以为已可自动判定。"""
+    """对真实 backlog 的现状断言 —— 防止误以为已可自动判定。
+
+    P96：扫描面由「全树零标记」收敛为「**零标记卡基线**」（见
+    `task_card_baseline_scope`）。全树口径把历史快照当成了全树不变量，与
+    模板对新卡的要求互斥 —— 第一张合规卡（T-027 / T-028）即引爆。
+    """
+
+    def _cards(self):
+        cards, stale = baseline_cards(REPO.parent / "workspaces")
+        if not cards:
+            self.skipTest("workspaces 不可用或基线全失效")
+        if stale:
+            # 归档/改名是正常业务动作 → 提示清理，不阻断（带标记才阻断）
+            print(f"[WARN] 基线条目失效 {len(stale)} 条，请清理：{stale[:3]}")
+        return cards
 
     def test_existing_cards_have_no_axis_marker(self):
-        cards = list((REPO.parent / "workspaces").rglob("cards/*.md"))
-        if not cards:
-            self.skipTest("workspaces 不可用")
-        with_marker = [c for c in cards
-                       if CODE_WORK_MARK in c.read_text(encoding="utf-8")]
+        """零标记卡基线内的卡不得被加上轴标记（零容忍，无数量容差）。
+
+        若非空 = 有人批量改写了历史卡 —— 即该 tripwire 的原始意图。
+        """
+        cards = self._cards()
+        with_marker = [c for c in cards if CODE_WORK_MARK in c.read_text(encoding="utf-8")]
         self.assertEqual(with_marker, [],
-                         "历史卡片不应带轴标记（未做自动迁移）—— 若非空说明被批量改过")
-        sample = classify(cards[0].read_text(encoding="utf-8"))
-        self.assertEqual(sample["eligibility"], UNDETERMINED)
+                         "零标记基线卡不应带轴标记（未做自动迁移）—— 若非空说明被批量改过")
+
+    def test_baseline_cards_classify_as_undetermined(self):
+        """基线卡必须判 `undetermined`（无轴标记 → 不自动判定 develop 资格）。
+
+        P96 附带修正：原实现取 `cards[0]` 抽样，而 `cards[0]` 取决于 `rglob`
+        返回顺序 —— 若首张恰为带标记且 Code Work 已完成的卡，该断言同样失败，
+        即该测试**对顺序敏感、非确定性**（业务侧交接报告 §2 记录的附带脆
+        弱点）。现改为「**全部**基线卡」判定，不再依赖顺序。
+        """
+        cards = self._cards()
+        for c in cards:
+            sample = classify(c.read_text(encoding="utf-8"))
+            self.assertEqual(sample["eligibility"], UNDETERMINED,
+                             f"{c.name} 应判 undetermined（历史卡不做自动判定）")
+
+    def test_axis_baseline_detects_injected_marker(self):
+        """**门禁自证（P96 §6 V3 强制项）** —— 基线化 ≠ 删门禁。
+
+        `test_existing_cards_have_no_axis_marker` 用的判据是「基线卡含轴标记
+        即报」。若该判据被弱化成恒假（例如筛掉基线集合、或比较对象写错），
+        那条测试会**永远绿**而不再具备任何拦截力 —— 且这种失效从外部不可见。
+
+        本测试是它的**互为反例**：把一张基线卡的真实内容换成带轴标记的版本，
+        断言同一判据**必须**报出。判据退化为恒假时本测试立即失败。
+
+        使用**临时目录 + 合成卡**，不触碰真实工作区。
+        """
+        from cli.tests.task_card_baseline_scope import cards_with_marker
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "T-999.md"
+            fake.write_text(
+                f"**服务**: demo\n\n{CODE_WORK_MARK}:\n  - [ ] 未完成项\n",
+                encoding="utf-8")
+
+            self.assertEqual(
+                cards_with_marker([fake], markers=(CODE_WORK_MARK,)),
+                [fake],
+                "判据退化为恒假：带轴标记的卡未被报出 —— tripwire 已失效")
 
 
 if __name__ == "__main__":

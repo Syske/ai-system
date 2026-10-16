@@ -30,6 +30,8 @@ sys.path.insert(0, str(REPO / "tools"))
 from checks.task_card import (BASELINE_MALFORMED, BASELINE_MARK,  # noqa: E402
                               BASELINE_MISSING, BASELINE_OK, baseline)
 
+from cli.tests.task_card_baseline_scope import baseline_cards  # noqa: E402
+
 SHA = "a1b2c3d4" * 5          # 40 位
 TPL = REPO / "templates/prompts/tasks-template.md"
 SPLIT = REPO / "skills/task-splitter/workflow.md"
@@ -139,16 +141,30 @@ class TestRequiredElements(unittest.TestCase):
 
 
 class TestNoHistoricalBackfill(unittest.TestCase):
-    """不自动补写历史卡片。"""
+    """不自动补写历史卡片。
+
+    P96：扫描面由「全树零标记」收敛为「零标记卡基线」（见
+    `task_card_baseline_scope`）。原口径与模板对新卡的要求互斥 —— 模板
+    `tasks-template.md:17/:33` 要求**新生成**的卡必带 `起点提交`，故第一张
+    合规卡即引爆本断言。
+    """
+
+    def _cards(self):
+        cards, stale = baseline_cards(REPO.parent / "workspaces")
+        if not cards:
+            self.skipTest("workspaces 不可用或基线全失效")
+        if stale:
+            # 归档/改名是正常业务动作 → 提示清理，不阻断（带标记才阻断）
+            print(f"[WARN] 基线条目失效 {len(stale)} 条，请清理：{stale[:3]}")
+        return cards
 
     def test_real_cards_have_no_branch_point_field(self):
-        cards = list((REPO.parent / "workspaces").rglob("cards/*.md"))
-        if not cards:
-            self.skipTest("workspaces 不可用")
+        """零标记卡基线内的卡不得被补写起点提交（零容忍，无数量容差）。"""
+        cards = self._cards()
         with_marker = [c.name for c in cards
                        if BASELINE_MARK in c.read_text(encoding="utf-8")]
         self.assertEqual(with_marker, [],
-                         "历史卡片不应被补写起点提交 —— 若非空说明发生了批量回填")
+                         "零标记基线卡不应被补写起点提交 —— 若非空说明发生了批量回填")
 
     def test_real_legacy_card_classifies_as_missing(self):
         """真实历史卡片必须判 missing。
