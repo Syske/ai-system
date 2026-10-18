@@ -86,8 +86,6 @@ Load in this order, only what the task requires:
 - Task Card → Specification → Contracts → Applied Standards
 - Modules and tests related to the task
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 - Implementation changes (code and documentation)

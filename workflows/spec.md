@@ -71,8 +71,6 @@ Load only:
 - Preparation Report, Architecture Summary, Impact Report (from Prepare)
 - Existing Specifications and Contracts within the change scope
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 - Proposal

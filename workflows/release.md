@@ -73,8 +73,6 @@ Load only:
 - Configuration and database change materials
 - Per-project branch diff (git diff master...HEAD --stat) for every project in the release scope
 
-Never load the entire repository tree into context.
-
 For multi-project releases, the Runtime must iterate over each project/service in scope, collect its task-branch-to-master diff, and classify changed files into: Application Code / Database / Configuration / Infrastructure / Documentation.
 
 ## Outputs

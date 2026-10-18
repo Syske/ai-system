@@ -404,7 +404,7 @@ GREEN (<40%) — normal; deep reasoning OK
 | ③ | 五轴自评（`REFLECTION_RULES:69-90`） | **已删除** | 190 份日志**零使用** + Always-Load 每次运行付费 + 自评偏置（arXiv 2404.13076）；「风险」「偏差」字段经实测有价值，已排除出本项（原判断撤回）。删除处保留一段「已移除及理由」，避免后来者不知为何没有 |
 | ④ | P71 triage 无闭环 | **已处置** | 根因是权限误读（memory 晋升 = AI-owned），非缺规则；本轮 7=6+1+0 闭合，Inbox 清空；判据入 `MEMORY_GUIDELINES` §Closure Accounting |
 | ⑤ | `karpathy-guidelines` 口号集 | **已处置（C）** | 实测**不加载**：Always-Load 清单无它、16 个 runtime 无加载语句 → 删除的运行时收益为 0。真实病灶是 **6 处把它当已加载权威的悬空指针**。处置：文件头改为「Reference only — NOT loaded」并指明绑定规则；`runtime-develop`×2、`aic-task`×2、`implement`×2 的指针改指 `ai-coding-rules Rule 7` / `AI_OPERATING_RULES §Communication`；`standards-loader` 第 7 项与 `governance/README` 标注 reference。A/B（迁移/瘦身）按收益不足暂不做 |
-| ⑥ | 8 个 workflow 重复"勿载全仓" | 待核 | — |
+| ⑥ | 8 个 workflow 重复"勿载全仓" | **已删除** | 逐条问"是否提供别处没有的东西"：SSOT 在 Always-Load 的 `CONTEXT_LOADING`，上一行 *only* 已排除全仓加载 → 无独立价值。删 8 行；`code-review` / `change-impact` 的变体带 "or every branch" 额外约束，保留 |
 | ⑦ | `runtime-base` Runtime State / APIs | 待核 | — |
 | ⑧ | Answer-Layer Nudge 计数约束 | 待核 | — |
 

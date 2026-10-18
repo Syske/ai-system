@@ -67,8 +67,6 @@ Load in this order, only what the verification requires:
 - Task Card → Specification → Contracts → Scenarios
 - Implementation changes and test results for the task
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 - verification-report.md

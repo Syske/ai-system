@@ -92,8 +92,6 @@ Load only:
 - Bug Description, Logs and Stack Trace
 - Affected modules and related tests identified during issue analysis
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 - Root Cause Report

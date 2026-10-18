@@ -66,8 +66,6 @@ Load only:
 - The committed hotfix branch diff (git diff base...HEAD)
 - The HotFix 一页纸 template (extensions/hotfix-test-doc/template_content.md)
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 - HotFix test document (转测文档) on Confluence

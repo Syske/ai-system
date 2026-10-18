@@ -74,8 +74,6 @@ Load only:
 - Target repositories identified by the Change Request (structure and entry points only)
 - Project Context and Workspace Context, if a previous Dev Setup exists
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 Verdict rules for these artifacts → the **Completion Criteria** block under Exit Criteria

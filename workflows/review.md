@@ -78,8 +78,6 @@ Load in this order, only what the review requires:
 - Task Card → Specification → Contracts → Applied Standards
 - Implementation changes and test results for the task
 
-Never load the entire repository tree into context.
-
 ## Outputs
 
 - Updated Task Card (Review Result appended)
