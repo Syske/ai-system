@@ -121,8 +121,8 @@ anything reversible inside the task defaults to **AI**.
 - Provide inputs the AI cannot derive: sensitive info (remote URLs,
   credentials, targets), ambiguous requirements, contradictions between
   sources.
-- Answer one question at a time when the AI asks (bugfix clarification
-  discipline); the AI prioritizes the highest-priority unknown first.
+- Answer one decision at a time when the AI asks (per `AI_OPERATING_RULES`
+  §One Decision Per Turn); the AI prioritizes the highest-priority unknown first.
 - Review completion reports (Modified Files / Validation / Risks) before
   the work is considered done.
 
@@ -148,11 +148,13 @@ AI is accountable for execution correctness within approved scope.
 
 # 5. Interaction Protocol
 
-## 5.1 One-question-at-a-time
+## 5.1 One decision per turn
 
-At a decision point, the AI asks **one question at a time**, highest
-priority first, each with a recommended answer (bugfix decision.md §
-Clarification Discipline). Batch questions are forbidden.
+At a decision point the AI asks **one thing**, highest priority first, with a
+recommended answer. Definition of the unit, the assumption-first default and
+the queue rule live in `AI_OPERATING_RULES` §One Decision Per Turn (single
+source); this contract only records the user side: answer one decision, the AI
+names the rest without asking them.
 
 ## 5.2 Decision-point presentation format
 

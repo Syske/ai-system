@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: Stress-test a plan, design, or idea through a relentless decision-tree interview before implementation. Use when the user wants to pressure-test a proposed design or plan, or mentions "grill", "stress-test this plan", "challenge this design", "walk through the decisions". Walks each branch of the decision tree one question at a time, provides recommended answers, and does NOT act until the user confirms shared understanding. Does NOT apply to reviewing completed code (use review workflow) or to bug fixing.
+description: Stress-test a plan, design, or idea through a relentless decision-tree interview before implementation. Use when the user wants to pressure-test a proposed design or plan, or mentions "grill", "stress-test this plan", "challenge this design", "walk through the decisions". Walks each branch of the decision tree one decision per turn, provides recommended answers, and does NOT act until the user confirms shared understanding. Does NOT apply to reviewing completed code (use review workflow) or to bug fixing.
 ---
 
 # Grilling
@@ -38,9 +38,9 @@ domain relationships with concrete scenarios that probe edge cases. If the code,
 spec, or contract contradicts what the user says, surface the contradiction — decide
 which side is the truth rather than silently assuming.
 
-### 3. Ask one question at a time
+### 3. One decision per turn
 
-Ask a single question, provide your **recommended answer**, and wait for feedback before the next. Asking multiple questions at once is bewildering and loses the tree structure.
+Ask a single thing, provide your **recommended answer**, and wait before the next — one branch of the tree at a time. The unit (one ask, not one fact), the assumption-first default and the queue rule are defined in `AI_OPERATING_RULES` §One Decision Per Turn.
 
 ### 4. Look up facts, ask only decisions
 

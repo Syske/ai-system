@@ -107,7 +107,7 @@ For each design decision discovered in the implementation, walk the design tree:
 
 1. **Tree-walk**: Start at the highest-level decision and drill down each branch to its leaf before moving sideways.
 2. **Dependency order**: Resolve dependencies between decisions one by one. Do not skip.
-3. **Single question**: Ask one question at a time. Provide a recommended answer. Wait for feedback before continuing. <!-- @keep -->
+3. **One decision per turn** (`AI_OPERATING_RULES` §One Decision Per Turn): ask one thing, provide a recommended answer, wait for feedback before continuing. <!-- @keep -->
 4. **Codebase-first**: If a question can be answered by exploring the codebase, explore instead of asking. <!-- @keep -->
 
 The goal is reaching a shared understanding of every design trade-off, not just passing checklists.

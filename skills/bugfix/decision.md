@@ -19,9 +19,10 @@
 
 When clarification is needed, follow these rules:
 
-1. **One question at a time.** Ask a single question, provide a **recommended
-   answer**, and wait for feedback before asking the next. Never batch multiple
-   questions in one turn — it is bewildering and buries the most important ask.
+1. **One decision per turn.** Ask a single thing, provide a **recommended
+   answer**, and wait for feedback before raising the next. The unit (one ask,
+   not one fact) and the assumption-first default are defined in
+   `AI_OPERATING_RULES` §One Decision Per Turn.
 2. **Priority order.** Ask in the order the table above: bug understanding →
    expected behavior → root cause → evidence → scope → validation. Address the
    highest-priority unknown first.

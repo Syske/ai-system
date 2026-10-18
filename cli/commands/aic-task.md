@@ -11,8 +11,8 @@ context.
 
 **Steps**
 
-1. **Clarify the goal** — a vague request → ask one question at a time
-   (AI_OPERATING_RULES §Communication); ambiguity or contradiction → STOP and ask; never silently pick
+1. **Clarify the goal** — a vague request → one decision per turn
+   (`AI_OPERATING_RULES` §One Decision Per Turn); ambiguity or contradiction → STOP and ask; never silently pick
    a side.
 2. **Execute directly** — no plan gate (the A1 Plan Gate targets develop Task
    Cards, not chores). BUT design-decision tasks (cross-file design,
@@ -35,7 +35,7 @@ context.
 
 - Do NOT start an OpenSpec chain, do NOT create task cards, do NOT require a
   project container for chores.
-- Contradictions / ambiguity → STOP and ask (one question at a time).
+- Contradictions / ambiguity → STOP and ask (one decision per turn).
 - Reuse existing implementations (action-semantic scan) over self-building
   (ai-coding-rules Rule 7 Prefer Reuse / P49; T-009 evidence 2026-09-09).
 - As a chain block: register the artifact into the chain-manifest so

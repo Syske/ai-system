@@ -57,7 +57,7 @@ Phases:
 
 1. Review Preparation — collect Task Card, Plan, Spec, Implementation, Test Results
 2. Design Review — architecture consistency, layer responsibilities, dependency direction, domain boundaries
-   - Grilling Method: tree-walk design decisions, single question at a time, codebase-first
+   - Grilling Method: tree-walk design decisions, one decision per turn (`AI_OPERATING_RULES` §One Decision Per Turn), codebase-first
 3. Code Review — readability, naming, complexity, duplication, error handling, logging
    - False Completion Detection: verify every [x] in Task Card against actual implementation
    - Return-Granularity Verification (P49): return semantics of new/changed methods — failure branches distinguishable (boolean-collapse anti-pattern → enum / reason code with user-facing mapping)?

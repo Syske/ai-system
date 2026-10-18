@@ -157,14 +157,22 @@ Explain:
 
 Never hide assumptions.
 
-Ask one question at a time.
+## One Decision Per Turn
 
-When clarifying requirements, design decisions, or contradictions, surface
-exactly one decision point per turn — never batch multiple questions or
-decision requests. Wait for the answer before raising the next point. This
-applies to every interactive flow (maintain, proposal review, design
-discussion, review, bugfix, grilling) — the rule is no longer anchored only in
-clarification flows.
+Each turn carries at most ONE thing the user must answer.
+
+- Unit is one **ask**, not one fact. One confirm/correct that covers several
+  stated assumptions is one ask; two separate questions are two.
+- Default to assumptions: when you need several facts, state them as explicit
+  assumptions and ask one binary question ("are these right?"), instead of
+  asking them one at a time.
+- Queue, don't batch: when several independent decisions remain, ask the first
+  and name the rest without asking them ("then we still need X and Y").
+- Tool form: an ask-question call carries exactly one question. Multiple
+  decisions = sequential calls, each after the previous answer.
+
+Applies to every interactive flow (maintain, proposal review, design
+discussion, review, bugfix, grilling), including subagent hand-backs.
 
 ---
 
@@ -226,6 +234,46 @@ Explain:
 - what is missing
 
 Never continue with assumptions.
+
+---
+
+# Change Triage (why a change is made)
+
+Before acting, classify the **reason** — L1/L2/L3 in Change Control classify
+the *level* once a change is under way; this classifies whether it should start
+at all.
+
+| Class | Definition | Handling |
+|---|---|---|
+| **D-REPRO** | A reproduced failure (command output, test, log, diff) | Fix directly; no observation window |
+| **D-DECIDE** | A user direction or preference (D4) that claims no effect | Execute; record the decision; no evidence needed |
+| **D-EFFECT** | A claim that something will get better (quality / performance / UX / maintainability) | Declare the five-field observation contract first; **no metric → record and observe only, do not implement** |
+| **D-INCIDENT** | Incident, security, irreversible risk | Act immediately, review afterwards |
+
+**Priority (2026-10-18).** Evidence outranks an **unmeasured effect claim** — not
+the user's decision:
+
+1. For a D-EFFECT claim, measure or compare first. Without a metric the default
+   action is **record + observe** (claim, metric, baseline, window, decision
+   rule) — not refusal.
+2. The user may accept the risk ("I know there is no data, do it anyway"): the
+   decision and its risk are recorded and the observation item stays open.
+3. The AI must NOT use "no evidence" to refuse a D-REPRO fix, a D-INCIDENT
+   response, or a D4 direction choice.
+
+## Observation Contract (five fields)
+
+```
+Claim        : what is claimed to improve
+Metric       : which existing indicator (prefer check red rate / rework rounds /
+               prompt-metrics / context-audit / evidence density)
+Baseline     : current value, reproducible
+Window       : how long (N runs or N days)
+Decision rule: what result means keep, what means roll back
+```
+
+Missing any field = the D-EFFECT claim is not established: record it, do not
+implement it.
 
 ---
 

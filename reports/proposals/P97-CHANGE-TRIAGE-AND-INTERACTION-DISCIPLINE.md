@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Structural（governance 规则改写 + 13 处副本收敛为指针；不改代码、不改 runtime 的 `@keep` 行为） |
 | Author | AI Maintainer |
 | Created | 2026-10-18 |
@@ -222,4 +222,49 @@ Decision rule: 什么结果算保留、什么算回滚
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| User (AI Maintainer operator) | **Pending** | 2026-10-18 |
+| User (AI Maintainer operator) | **Approved** — "同意P97" | 2026-10-18 |
+
+---
+
+## Implementation Record (2026-10-18)
+
+Applied per approval (OPERATIONS §12 → Implement → Validate):
+
+1. **§5.1** `AI_OPERATING_RULES` §Communication → new `## One Decision Per Turn`
+   (unit = one ask; assumption-first; queue-not-batch; tool form). Old
+   "Ask one question at a time" + duplicate paragraph removed.
+2. **§5.2** New `# Change Triage` (D-REPRO / D-DECIDE / D-EFFECT / D-INCIDENT)
+   inserted before `# Change Control`, with the priority paragraph and the three
+   boundaries (no "no evidence" refusal of D-REPRO / D-INCIDENT / D4).
+3. **§5.3** New `## Observation Contract (five fields)` inside Change Triage.
+4. **§5.4** 13 copies converged to pointers across 9 files
+   (`AI_USER_RESPONSIBILITY_CONTRACT` ×2, `skills/review` ×1, `skills/bugfix` ×2,
+   `skills/grilling` ×2, `runtime-spec` ×2, `runtime-review` ×1,
+   `runtime-prepare` ×1, `cli/commands/aic-task` ×2). The three `@keep` lines keep
+   the same action; only the label and the pointer changed.
+
+**Validation**
+
+| Item | Result |
+|---|---|
+| Copy convergence | `grep -rniE "one question at a time"` over governance/skills/workflows/templates/cli/commands → **0 hits** |
+| Behaviour of `@keep` prompts | built `spec` / `review` / `prepare` / `develop` prompts: new wording present in the three that carry the line, **no action added or removed**; `develop` unchanged in this respect |
+| `check.py` | **PASS** (2 warnings: open proposals / open action items) |
+| `repo-lint` | 0-0-**200** |
+| `path-audit` | 0 broken |
+
+**Self-applied observation contract (this is a D-EFFECT change)**
+
+```
+Claim        : batch-ask rate drops below the 12% baseline; duplicate rule copies reach 1
+Metric       : multi-question ratio in the host session store; grep hit count for the rule text
+Baseline     : 9 of 74 question calls = 12% (2×6, 3×2, 5×1); 14 copies
+Window       : next 5 maintenance runs or 2 weeks
+Decision rule: ≥12% over the next ≥10 question calls → revisit the affordance (not the wording);
+               >1 copy → the convergence regressed
+```
+
+**Honest boundary**: the batch-rate metric lives in the host session store
+(`opencode.db`); pi sessions expose no such tool, so it stays a manual re-check,
+not a gate. Status = Implemented (implementation validated); the observation
+window is open.

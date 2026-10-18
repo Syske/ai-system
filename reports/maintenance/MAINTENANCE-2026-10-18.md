@@ -389,7 +389,7 @@ GREEN (<40%) — normal; deep reasoning OK
 
 ### 12.4 需要一次裁定
 
-四条准则原本只存在于本次对话，**没有载体**。已按用户 2026-10-18 决定立项 **P97**（`reports/proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md`），把 A1–A4 的评估面与「D-REPRO / D-DECIDE / D-EFFECT / D-INCIDENT 分诊 + 五字段观测契约 + 一决一 turn」合并为一份提案，并附带 14 处重复收敛。状态 **Proposed**，等评审；未评审前不改变任何规则。
+四条准则原本只存在于本次对话，**没有载体**。已按用户 2026-10-18 决定立项 **P97**（`reports/proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md`），把 A1–A4 的评估面与「D-REPRO / D-DECIDE / D-EFFECT / D-INCIDENT 分诊 + 五字段观测契约 + 一决一 turn」合并为一份提案，并附带 14 处重复收敛。状态 **Implemented**（用户 2026-10-18 批准后实施：SSOT 改写 + 14 处收敛为 0 处重复 + 五字段观测契约；观测窗口按提案自述的 Decision rule 保持开启）。
 
 ---
 

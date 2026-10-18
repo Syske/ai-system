@@ -142,7 +142,7 @@ Generate clarification questions.
 
 When requirements are ambiguous or incomplete, apply collaborative discovery:
 
-1. **One question at a time**: Ask a single clarifying question, provide a recommended answer, wait for feedback before asking the next. <!-- @keep -->
+1. **One decision per turn** (`AI_OPERATING_RULES` §One Decision Per Turn): ask one thing, provide a recommended answer, wait for feedback before raising the next. <!-- @keep -->
 2. **Explore context first**: Check existing specs, contracts, and recent changes before asking.
 3. **Multi-approach proposal**: When multiple design options exist, propose 2-3 approaches with trade-offs and a recommendation. <!-- @keep -->
 4. **Gate**: Do NOT proceed to Phase 2 until requirements are unambiguous.
@@ -192,7 +192,7 @@ Objective:
 Stress-test proposed design decisions before writing the Design artifact.
 
 When the user wants to pressure-test a design or plan, or asks to "grill" / "stress-test" the approach, invoke the `grilling` skill: walk the decision <!-- @keep -->
-tree one branch at a time, one question at a time, with a recommended answer,
+tree one branch at a time, one decision per turn, with a recommended answer,
 and do not proceed until the user confirms a shared understanding. <!-- @keep -->
 
 Look up facts in the environment; only decisions are put to the user.
