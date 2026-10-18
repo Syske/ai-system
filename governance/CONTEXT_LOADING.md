@@ -150,21 +150,26 @@ schemas silently consume it. Follow these rules to keep headroom:
    quality drops, audit context consumption (inventory loaded components,
    classify always/sometimes/rarely, rank token savings) before continuing.
 
-## Read Discipline (read ledger + hard read limits)
+## Read Discipline
 
-Reading is the main token sink after MCP schemas. Apply a read ledger and
-numeric hard limits per task (2026-09-17, absorbed from SenSpec's
-backend-ai-behavior-rules):
+Reading is the main token sink after MCP schemas. Four rules (2026-10-18:
+the earlier "2× per Step / 1× per task" hard limits were removed — measured
+across 36 sessions / 907 read calls, exact repeats were 2% while same-file
+different-slice reads were 25%, so the counter targeted the wrong event and
+would have blocked the legitimate majority; the limit also let a read budget
+double as a reason to stop gathering evidence):
 
-1. **Read ledger**: keep a mental ledger of files already fully read this
-   task (path + purpose). Do not re-read what the ledger already covers.
-2. **Hard limits**: the same file may be `Read` at most **2× within one Step**,
-   and fully read at most **1× per task**. Hitting the limit with still
-   insufficient info: **stop re-reading**, proceed with what has been read, or
-   write a `⚠️ 待确认:` placeholder (see standards/common/evidence-levels.md).
-3. **Search before read**: use the three-tier code search
-   (CodeGraph → ast-grep → grep) before reading files; a semantic query that
-   answers the question replaces multiple file reads.
+1. **Locate before reading.** Use the three-tier code search
+   (CodeGraph → ast-grep → grep) before reading files — and for files over
+   ~300 lines, locate the region first — then read one targeted range.
+   A semantic query that answers the question replaces multiple file reads.
+2. **Record the extract.** After a substantive read keep one line in working
+   notes: `path:lines — conclusion` (add mtime or commit sha when the file may
+   change). Cite that line later instead of reading again — it is also the
+   evidence a report needs.
+3. **Re-reading is legitimate** when the extract no longer holds: the file
+   changed, a compaction dropped the content, or the earlier read did not cover
+   the line you now need. Compare mtime/sha, not a read count.
 4. **Summarize after read**: big file / search dumps are replaced by a short
    summary in working notes (see Context Budget Discipline); never carry the
    raw output forward.

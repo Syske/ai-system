@@ -206,8 +206,10 @@ GREEN (<40%) — normal; deep reasoning OK
 - `REFLECTION_RULES.md:69-90` 五轴自评 + 证据要求；`runtime-diagnostic-log.md:49-59` 固定「风险」「偏差」字段。
 - 与 P79-D2 §E3 的既有结论同源，本轮不重复立项，只建议收敛（见 R10）。
 
-**M3 — 读取硬上限把"证据不足"合法化为产物**
-- `CONTEXT_LOADING.md:161-164`：触限后"用已读内容继续"或写 `⚠️ 待确认`。在代码审查/缺陷定位场景，这等于**允许在证据不完整时给出结论**，并把不确定性写成一个格式合规的占位符。
+**M3 — 读取硬上限把"证据不足"合法化为产物** — **已修复**
+- 原文 `CONTEXT_LOADING.md:161-164`：触限后"用已读内容继续"或写 `⚠️ 待确认`。
+- 实测（36 会话 / 907 次 read 调用）：完全重复读 **24 次（2%）**，同文件不同切片 **231 次（25%）**。规则按"同文件次数"计数，瞄准 2% 却会判 25% 的合法切片读为违规。
+- 处置：删除 `2×/1×` 与触限回退；保留并合并"先搜后读/先定位再切片""读后摘要"；新增"留一行摘录（path:lines — 结论）"与"重读正当的三种情形（文件变了 / 压缩丢了 / 上次没覆盖到）"。占位符机制**不受影响**（由 `evidence-levels.md` 独立定义）。
 
 **M4 — P71 triage 连续 3 轮无处置闭环**
 - 本轮 7 候选，源核验通过（报告文件存在、commit 对象存在），仅 1 条可判为重复（见 §七），其余 6 条仍无归属；promoted 恒为 0。
@@ -314,6 +316,7 @@ GREEN (<40%) — normal; deep reasoning OK
 | R6 | `skills/repository-maintainer/*`（7 文件） | 36 处 `.opencode/` → 真实路径；不存在的资产类标 **N/A**；`skill.md`→`SKILL.md`；metrics 落盘 → `<workspace>/metrics` | `grep -rn "\.opencode" skills/` 归零（平台说明除外） |
 | R6b | `skills/repository-governor/*`（3 文件）、`skills/spec-updater/SKILL.md` | 同族死引用 9 处 + Windows 死命令 `.opencode\skills\…` | `path-audit` 0 broken；`repo-lint` 0 error |
 | — | `config/maintenance.yaml` | 撰写期两段式目录 token（`skills/workflows/templates`、`playbooks/checklists/knowledge`）触发 path-audit → 已改述 | `path-audit` 归零 |
+| R2' | `governance/CONTEXT_LOADING.md` §Read Discipline | 删除 `2×/1×` 硬上限与触限回退；改为"先定位再切片 / 留一行摘录 / 重读正当的三种情形 / 读后摘要" | 全仓仅 P56（历史提案）仍提及旧口径；`repo-lint` / `path-audit` 通过 |
 
 **门禁终态**：`check.py` **PASS**（2 warning = 15 开放提案 / 4 open items 提示）· 全量单测 **1289 项 0 失败**（基线 1277 + 12 新增：context-audit 5 / path-audit 4 / issue-pointers 3）· `repo-lint` 0-0-**206**（较基线 209 −3）· `path-audit` 0 broken · `quick-check` OK · `language-gate` PASS。
 
