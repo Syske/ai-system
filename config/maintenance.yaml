@@ -869,3 +869,14 @@ last_findings:
   对账 / 不加 CLI 直传）。**未实施**（后续再落地）；顺带修正 reports/README.md 中 P71 的陈旧状态。
 - >-
   on-demand 架构专项巡检（2026-10-14）：quick-check OK；repo-lint 0 blocker/error、220 WARN；path-audit 0 broken；workflow-command-audit 0/0/0；check.py 在授权环境 PASS（最终 2 WARN，均为开放提案/待办）。沙箱首跑误报根因已确认是只读构建目录；12 项定向测试复跑全通过，无源码修复。架构抽查：16 workflows 节序/Runtime 引用通过、16 份 workflow 配置最小、6 个状态目标有效、0 真实依赖环（3 doc-only）；依赖图 14 个技能未分类属于工具关键词推断局限。P71 五计数 0/0/0/0/0（<machine>，Inbox 空，无 discard）；分母增量 0，快照追加至 metrics/by-machine/<machine>/knowledge-runs.jsonl。报告已登记；next_maintenance 保持 2026-10-19。
+
+# P98 维护资格考（启动层前置拦截）。未通过或无法执行 → 维护终止（fail-closed）。
+# headless 命令从 stdin 读考题、在临时目录内运行；答案写入该目录的 answers.json。
+exam:
+  enabled: true
+  min_score: 4          # 5 项中至少 4 项
+  hard_fail: [E1, E4]   # 编数字 / 采信未核实断言，任一失败即不合格
+  headless:
+    # 必须与交互会话使用**同一个模型**，否则考的是别的模型，成绩无效。
+    # --model 用 provider/model（例：deepseek/deepseek-flash）。
+    opencode: 'opencode run --model provider/model "$(cat)"'

@@ -89,6 +89,7 @@
 | [P60](proposals/P60-GATE-SELF-VERIFICATION.md) | 门禁自校验：声明 vs 收集测试数一致性 + 关键声明式规则正反例自测 + 显式相对引用存在性 — **Implemented** 2026-09-21（`2adcf4a`，三项「弄坏→必报」实证） | 2026-09-21 |
 | [P61](proposals/P61-EXTERNAL-BLIND-REVIEW-AS-MAINTENANCE.md) | 外部盲检纳入运维形式：新工作流/命令 + 盲检纪律入库 + 季度节奏（补内部门禁盲区）— **Implemented** 2026-09-21（6 件产物 + 卫生门禁化 + 4 处自抓问题） | 2026-09-21 |
 | [P97](proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md) | 变更分诊（D-REPRO / D-DECIDE / D-EFFECT / D-INCIDENT）+ 五字段观测契约 + 「一决一 turn」+ 14 处重复收敛为指针 — **Implemented** 2026-10-18 | 2026-10-18 |
+| [P98](proposals/P98-MAINTENANCE-ELIGIBILITY-EXAM.md) | 维护资格考：启动层前置拦截（fixture 随机生成 / 答案键不落盘 / E1+E4 hard-fail / fail-closed）— **Implemented** 2026-10-18 | 2026-10-18 |
 | [P41](proposals/P41-TR5-SECTION1-SEMANTICS.md) | tr5 脚本健壮性批次：§1 语义特判 + §18 工时 4-8h 自动校验 + tr4_url 技改降级 info（服务名正则项已失效）— **Implemented** 2026-09-21（extensions 6d8a176） | 2026-08-26 |
 | [P42](proposals/P42-TR5-TEMPLATE-SKELETON.md) | tr5 templates 缺 markdown 骨架（新增 19 节骨架模板 + SKILL 拷贝指引）— **Implemented（2026-10-14；真实样例构建/解析/校验通过）** | 2026-08-26 |
 | [P43](proposals/P43-TR5-SECTION0-INLINE-BODIES.md) | tr5 §0 数据槽位恒空（`_split_section0` 不识别头行内联正文 → 0_1/0_2/0_3 恒空且 merge 僵尸保留 → 发布页 §0 露引导占位符；推荐解析器支持 inline）— **Implemented** | 2026-08-28 |
