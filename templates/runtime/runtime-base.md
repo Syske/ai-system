@@ -1,5 +1,19 @@
 # Runtime: Base
 
+## Scope of this document (2026-10-18)
+
+Only lines marked `<!-- @keep -->` are injected into a runtime prompt; every
+other section describes **design intent for maintainers**, not an executed
+subsystem. Measured: 2 of 276 lines survive skeletonisation (the language gate
+and the Reflection observe-only rule), and the generated `develop` prompt
+contains none of the sections below.
+
+At execution time there is **no runtime object, no state machine and no
+programmatic API surface** — the executing agent is the runtime, and "state"
+means the artifacts it writes (report, diagnostic log, working notes). Sections
+that read like an interface contract are narrative; do not implement against
+them without a proposal.
+
 ## Purpose
 
 Runtime Base defines the common execution contract for all Runtime implementations.
@@ -121,6 +135,9 @@ Runtime-specific configuration overrides global configuration.
 
 Every Runtime maintains an execution state.
 
+> Implementation note: no state store exists. The names below are descriptive
+> stages of a run, not persisted values; the durable record is the diagnostic log.
+
 Minimum states:
 
 Initialized
@@ -140,6 +157,9 @@ State changes MUST be persisted.
 # Runtime APIs
 
 Every Runtime SHOULD expose common capabilities.
+
+> Implementation note: these are responsibilities of the executing agent, not a
+> callable API surface.
 
 Required:
 
