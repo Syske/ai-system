@@ -66,28 +66,26 @@ Reflection generates a structured report:
 
 ---
 
-## Self-Evaluation (Optional Quality Score)
+---
 
-For non-trivial work, supplement the checklist with a 5-axis self-rating.
-This is a deliberate reflection step that catches omissions and flags
-overconfidence before the user has to.
+## Removed: Optional 5-axis self-rating (2026-10-18)
 
-| Axis | Question | What it catches |
-|---|---|---|
-| **Accuracy** | Are the facts, claims, and outputs correct? | Hallucinations, wrong names, incorrect syntax, false statements |
-| **Completeness** | Did it cover everything the user asked for? | Missed edge cases, unhandled errors, forgotten requirements |
-| **Clarity** | Is the explanation understandable and well-structured? | Confusing explanations, jargon, missing context |
-| **Actionability** | Can the user act on the output immediately? | Vague suggestions, missing steps, no verification path |
-| **Conciseness** | Did it use the minimum words/tokens needed? | Redundancy, over-explanation, filler |
+An optional "5-axis quality score" (Accuracy / Completeness / Clarity /
+Actionability / Conciseness, 1–5, with an evidence rule for scores below 5)
+used to live here. It was removed after measurement:
 
-Scale: 5 = exceptional, 4 = good, 3 = adequate, 2 = weak, 1 = poor.
+- **Zero uses** across 190 run records (`logs/`) — no report, review or verify
+  step ever consumed it.
+- It was resident cost on every run (`REFLECTION_RULES` is Always Load) with no
+  observed consumer.
+- Its shape (score yourself first, then justify the score) is the pattern where
+  LLM self-preference bias is measured (Panickssery, Bowman & Feng,
+  "LLM Evaluators Recognize and Favor Their Own Generations", NeurIPS 2024,
+  arXiv 2404.13076).
 
-**Evidence rule:** every score below 5 MUST cite specific evidence — show the
-gap, don't just name it. A score of 3 cannot say "could be better"; it must say
-exactly what is missing or wrong.
-
-Self-evaluation is optional and does not replace the mandatory Reflection
-checklist above.
+The mandatory five-question checklist above is unchanged and remains the
+reflection contract. History: introduced 2026-08-01 (`c601552`) from a
+third-party skill assessment; removed under the maintenance burden review.
 
 ---
 
