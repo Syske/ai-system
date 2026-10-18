@@ -29,8 +29,8 @@ Use during Stage 4 of the workflow.
 | No single file exceeds 1000 lines (aggregated reference files exempt) | Per-file line count | Exceeds limit |
 | No Maven command literals (unless java-maven) | Grep for bare Maven CLI words in non-java-maven skills | Prohibited command literals |
 | Workflow ≥ 3 stages (if workflow.md exists) | Stage count | Insufficient stages |
-| No shared checklist duplication | Compare checklist headings with `.opencode/checklists/` | Duplicate checklist |
-| No shared playbook duplication | Cross-reference with `.opencode/playbooks/` | Duplicate knowledge |
+| No shared checklist duplication | Compare checklist headings with `checklists/` (N/A when absent) | Duplicate checklist |
+| No shared playbook duplication | Cross-reference with `playbooks/` (N/A when absent) | Duplicate knowledge |
 
 ### Maven Delegation Convention (P17)
 
@@ -57,7 +57,7 @@ non-`java-maven` Skill. See `reports/proposals/P17-MAVEN-DELEGATION-GOVERNANCE.m
 | Check | Method | Violation |
 |---|---|---|
 | Orchestration-only | Grep for implementation patterns | Contains implementation |
-| Skill references exist | Cross-reference with `.opencode/skills/` | Non-existent Skill reference |
+| Skill references exist | Cross-reference with `skills/` | Non-existent Skill reference |
 | Stopping conditions defined | Check for stop/failure conditions | Missing |
 | ≤ 100 lines | Line count | Exceeds limit |
 | No embedded knowledge | Cross-reference with Playbooks | Knowledge duplicated |
@@ -78,7 +78,7 @@ non-`java-maven` Skill. See `reports/proposals/P17-MAVEN-DELEGATION-GOVERNANCE.m
 | Rule | Check | Violation |
 |---|---|---|
 | Skill directory: kebab-case | Regex `^[a-z][a-z0-9-]*$` | Invalid name |
-| Entrypoint: skill.md | lowercase | SKILL.md (uppercase) |
+| Entrypoint: `SKILL.md` | exact name | missing or misnamed entrypoint |
 | RFC: `RFC-NNNN-<title>.md` | Regex | Invalid format |
 | ADR: `NNNN-<title>.md` | Regex | Invalid format |
 | No spaces in directory names | Grep for space | Space in name |
@@ -87,7 +87,7 @@ non-`java-maven` Skill. See `reports/proposals/P17-MAVEN-DELEGATION-GOVERNANCE.m
 
 | Rule | Check | Violation |
 |---|---|---|
-| `.opencode/skills/` Skills not removed | Compare with baseline | Skill removed |
-| `.opencode/skills/` Skills not renamed | Compare with baseline | Skill renamed |
-| `.opencode/commands/` files not removed | Compare with baseline | Command removed |
+| `skills/` Skills not removed | Compare with baseline | Skill removed |
+| `skills/` Skills not renamed | Compare with baseline | Skill renamed |
+| `cli/commands/` files not removed | Compare with baseline | Command removed |
 | No Skills moved to different directories | Compare with baseline | Skill moved |

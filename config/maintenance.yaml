@@ -18,10 +18,58 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-16
+last_run: 2026-10-18
 mode: on-demand
 next_maintenance: '2026-10-19'   # weekly 节奏 +7d 不变（on-demand 不重置周检节奏）
 last_findings:
+- >-
+  **修复批（2026-10-18 授权，R2/R6/R7/R8）**：4 项单点缺陷 + 2 项连带修正全部落地。R8 = issue-pointers 锚点
+  接受行区间 `:start,end`（原 `:\d+$` 把真实存在的 73KB 证据判为 path not found）；修好后门禁又暴露第二层
+  真实缺陷——ISSUE-20261016-06/07 的提交号缺「仓库」标注，已补 `仓库 \`knowledge-api\`` 与
+  `仓库 \`resource-manager\``；`TestRealRegistry` 的 `unverifiable=0` 改为登记当前值 4（P91：诊断计数非
+  finding），保留 records/fields 解析锁定防假绿。R2 = context-audit 活动上下文改取 provider 对
+  **最后一次调用**的计量（input+cacheRead+cacheWrite），无 usage 才回退；累计花费单列；补 `--window`
+  （原代码引用该参数但从未定义）。真机同一会话由 `0.0% GREEN` → `29.3% GREEN（292,685 tok）`，
+  `--window 2000` 正确显示 50.0%。**偏离**：报告原文写「无压缩时 active=全历史」，实施改为 provider 计量
+  ——全历史是累计值（3.46M），按原文实施会把假绿换成假红。R7 = path-audit 新增退役布局前缀检测
+  （`.opencode`/`.ai`/`methodologies`/`playbooks`/`checklists`/`knowledge`，目录真实存在则放行），
+  真实仓库**前后对比 0 → 4 处真实死引用 → 清理后 0**（4 处含 maintenance.yaml 自身两段式 token、
+  README 历史项）；RFC-0001/ADR-0002 明示的 playbooks 前向引用登记为 EXAMPLE_ONLY（ADR 不可回改）。
+  R6 = repository-maintainer 36 处死引用改真实路径 + 不存在资产类标 N/A + `skill.md`→`SKILL.md` +
+  metrics 落盘改 `<workspace>/metrics`；连带 repository-governor 9 处、spec-updater 的 Windows 死命令。
+  门禁：check.py **PASS**（2 warning）· 新增 12 例单测（1277→1277+12 基线）· repo-lint 0-0-**206**
+  （基线 209，−3）· path-audit 0 broken · quick-check OK · language-gate PASS(0.70)。
+  **AI 优先再评估（用户同轮指示）**：按「效果优先于流程 / AI 视角主导 / 包袱及时删」重排后，
+  R3 由「改写为事件触发」升级为**整段删除** Read ≤2×/≤1×（它授权在证据不足时收工，是幻觉的合规借口）；
+  R10 由「收敛」升级为**删除**五轴自评与诊断日志「风险」强制字段；karpathy 由「降级」升级为删到只剩
+  独立条目。**待裁定**：四条准则尚无载体，建议落 `OPERATIONS.md` §14 之上新增 AI-First Criterion
+  （A1 效果相关性 / A2 AI 负载 / A3 可执行性 / A4 交互摩擦）并在维护输出加「删除/降级清单」必填项（L2）。
+  遗留：M1/M2/M3/M4 未动；health.md 的 lint 阈值（>20 判 critical vs 实际 206）待政策裁定；
+  P71 6 候选晋升仍待裁定（第 3 轮）。next_maintenance 保持 2026-10-19。
+- >-
+  **负约束专项评估（2026-10-18，Scope = 以当前 AI 水平评估哪些规则不产生约束却诱发幻觉）**：结论 = 存在成体系负约束，
+  归为 **K1–K7** 七类：K1 无判据的自我报告禁令（Never guess / Never hide uncertainty，实测 2026-10-15 code-review
+  违反 runtime 逐字 `never guess` 且未记偏差，见 logs/code-review-20261015-102355.md:229）；K2 需要不可得遥测的规则
+  （40/60/80、50%、Read ≤2×/≤1×、每 3 步）；K3 多源重复冲突（三套权威顺序并存、Never guess 7+ 处、Never redesign 8 处、
+  Never load entire tree 8 个 workflow 各一遍）；K4 不可计数（每会话一次 / 2–3 条 <120 字符）；K5 无消费者仪式
+  （五轴自评 + 固定「风险/偏差」字段，P79-D2 §E3 已记无机器消费者；P71 triage 有计数无闭环）；K6 架构虚构
+  （runtime-base 的 Runtime State 状态机与 Runtime APIs 无实现，runtime_state.py 仅两个路径常量）；K7 空判据祈使
+  （"只加载需要的""有疑问时压缩"）。判据 = T1 机器可判 / T2 产物可查 / T3 决策点可触发，三者全无即负约束。
+  量化基线：治理 74 文件 8,727 行（≈94k tok）· 语料合计 ≈313k tok · develop 单次常驻 ≈29k tok · 86 条祈使句中
+  67 条（78%，启发式）同句无可观测判据 · 19 个 check 模块全在结构/格式/安全面，行为面 0 · 跨文件重复语句 98 条。
+  **三个 ERROR 级缺陷（均未修，待授权）**：① `check.py` FAIL 2 errors = issue-pointers 对 `:107,624` 行区间形态
+  假阳性（ANCHOR 仅认 `:\d+$`，证据文件实际存在 73KB），引用真实精确证据反被判违规；② `context-audit.py` 对
+  **未压缩** 290 消息会话输出 ACTIVE 0 tok / **0.0% GREEN**（post_compact 仅在压缩后累加），使三条上下文阈值规则
+  建立在反向信号上；③ path-audit 白名单外前缀盲区 —— repository-maintainer 技能内 36 处 `.opencode/` 死引用
+  （实际布局为 skills、workflows、templates 三个顶层目录；playbooks、checklists、knowledge 三类资产不存在）在 `0 broken` 下不可见。
+  建议 R1–R10（约束形式声明 / 修假绿 / 事件触发替代遥测 / 降级 karpathy / 权威顺序单源 / 修 36 处死引用 /
+  补 path 覆盖面 / 修锚点正则 / P71 闭环判据 / 收敛自评字段）已按层与成本排序入报告，本轮 **零修复动作**。
+  门禁：quick-check OK(0 findings) · repo-lint 0-0-209 · path-audit 0 broken（覆盖面缺口见上） · extensions 0-0 ·
+  workflow-command-audit 0-0-0 · proposal-audit 0/0（15 开放） · language-gate PASS(0.70) · check.py FAIL 2 errors
+  （单测 1277 项 1 failure，即同一假阳性）。一致性抽查 5 过 / 2 失败（path 覆盖面、doc-vs-reality）。
+  P71 五计数 **0/7/0/1/0**（Inbox 6 文件 7 候选源核验通过；1 条转向 P92 F6-2 重复；晋升需受保护路径写入授权，
+  连续第 3 轮未闭环 → 记为 M4 建议加闭环判据）；运行分母较 10-15T22:15 新增 0，快照已追加。
+  报告 reports/maintenance/MAINTENANCE-2026-10-18.md，索引已登记。next_maintenance 保持 2026-10-19。
 - >-
   **收口（P96 批 2 + 外部评估裁定 + owner 终裁）**：本轮最终为 6 笔提交（43a9f6c P90 · d2e6a35 P96 立项 ·
   03329df ISSUE-20261016-05 · d68c287 P96 批 1 · b4b3e32 P96 批 2 · 6d06002 Q2 裁定 · 0841caf 悬空引用修正）。
@@ -319,7 +367,7 @@ last_findings:
   （check.py PASS/325 单测/八段 15/15/path 0 broken/extensions 0-0/workflow-command-audit 0-0）。
   周度专项：依赖图 33 技能/4 层、真实依赖无环（3 条 doc-only 提及环复核为指引非依赖）；
   孤儿资产 0；权威层（199 文件）跨资产标题级重复 0（唯一重合=八段契约结构）、逐字重复段 0；
-  健康评分 13 通过/0 失败/2 N/A（无 playbooks//checklists/）→ 固定公式 86.7 落 DEGRADED 但扣分
+  健康评分 13 通过/0 失败/2 N/A（无 playbooks 与 checklists 两类资产）→ 固定公式 86.7 落 DEGRADED 但扣分
   全为 N/A，生效维度 13/13=HEALTHY（建议 health.md 明确 N/A 口径）。指标 09-17→09-21：
   Skills 30→33（methodologies 迁移 3 技能）、Governance 59→60、Templates 22→24（tasks-template
   + templates/README.md）、平均行数 494→478（复杂度下降）；lint WARN 26→28 全为「无 workflow.md」类

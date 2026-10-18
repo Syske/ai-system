@@ -6,17 +6,17 @@
 
 **Steps:**
 
-1.1 Scan `.opencode/skills/` — list all Skill directories and their files.
+1.1 Scan `skills/` — list all Skill directories and their files.
 
-1.2 Scan `.opencode/workflows/` — list all Workflow directories and their files.
+1.2 Scan `workflows/` — list all Workflow directories and their files.
 
-1.3 Scan `.opencode/playbooks/` — list all Playbook files.
+1.3 Scan `playbooks/` — list all Playbook files (absent in this repository → N/A).
 
-1.4 Scan `.opencode/knowledge/` — list all Knowledge files.
+1.4 Scan `knowledge/` — list all Knowledge files (absent → N/A).
 
-1.5 Scan `.opencode/templates/` — list all Template files.
+1.5 Scan `templates/` — list all Template files.
 
-1.6 Scan `.opencode/checklists/` — list all shared Checklist files.
+1.6 Scan `checklists/` — list all shared Checklist files (absent → N/A).
 
 1.7 Scan `<repo-root>/rfc` — list all RFC and ADR files.
 
@@ -99,7 +99,7 @@ python3 tools/repo-metrics.py --repo-root .
 **Steps:**
 
 4.1 Cross-reference each Skill's checklist headings with
-`.opencode/checklists/` shared checklists.
+`checklists/` shared checklists (N/A when absent).
 
 4.2 Identify duplicate checklist items (same heading, same structure).
 

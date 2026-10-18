@@ -101,6 +101,11 @@ EXAMPLE_ONLY = {
     "skills/openeuler-docker-fault",
     # skills/index-project/SKILL.md：$HOME/.claude 工具路径（运行时环境）ime env)
     "tools/code-indexer/reindex_cli.py",
+    # RFC-0001 / ADR-0002：`playbooks/` 是文档中**明示的前向引用**
+    # （原文 "Status note: planned … forward reference, not a broken link"），
+    # 不是布局漂移；退役布局检查据此放行，避免与文档自身的声明矛盾。
+    "playbooks/maven.md",
+    "playbooks/reflection-test-utils.md",
 }
 
 # 运行时数据根：workspace 级目录，保存运行时创建的内容oject/workspace
@@ -135,6 +140,29 @@ PATH_RE = re.compile(
 # 负向后顾：避免命中省略号路径 `.../x.java` 的尾部（实测误报）。
 DOT_REL_RE = re.compile(
     r"(?<![\w./])\./[\w{}$./*\-]+\.(?:md|yaml|yml|py|sh|json|txt|xml|java|js|template)"
+)
+
+
+# 已退役布局的前缀检测（2026-10-18 维护 H2）
+#
+# 为什么需要单独一条：PATH_RE 只匹配白名单里的顶层目录名，任何**不在白名单**
+# 的相对路径（`.opencode/skills/…`、`.ai/rfc/…`）在结构上不可能被审计 ——
+# 2026-10-18 实测：36 处指向不存在布局的引用，path-audit 仍输出 0 broken。
+# 名单只收「本仓曾经/曾经声称拥有、现已不存在」的目录；目录若真实存在则跳过
+# （自愈，不误伤未来重建）。
+RETIRED_LAYOUT_DIRS = (
+    ".opencode",
+    ".ai",
+    "methodologies",
+    "playbooks",
+    "checklists",
+    "knowledge",
+)
+
+RETIRED_LAYOUT_RE = re.compile(
+    r"(?<![\w./\\-])("
+    + "|".join(re.escape(d) for d in RETIRED_LAYOUT_DIRS)
+    + r")/[\w{}$./*\-]+"
 )
 
 
@@ -364,6 +392,26 @@ def main():
                 if is_runtime_reference(tok):
                     continue
                 missing.setdefault(tok, set()).add(rel)
+
+        for m in RETIRED_LAYOUT_RE.finditer(text):
+
+            tok = m.group(0).rstrip(".,;:)`'\"*")
+
+            if "{" in tok or "*" in tok or "$" in tok or "<" in tok:
+                placeholders += 1
+                continue
+
+            if tok in FALSE_POSITIVES or tok in EXAMPLE_ONLY:
+                continue
+
+            top = tok.split("/", 1)[0]
+
+            if (root / top).exists():
+                # 目录真实存在 → 不是退役布局，交给 PATH_RE 正常审计。
+                continue
+
+            checked += 1
+            missing.setdefault(tok, set()).add(rel)
 
     for target, source in reports_markdown_link_errors(root):
         checked += 1

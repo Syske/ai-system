@@ -298,6 +298,48 @@ class TestWorktreeRelativePath(unittest.TestCase):
         self.assertIn("unverifiable=1", info)
 
 
+class TestLineRangeAnchor(unittest.TestCase):
+    """行区间锚点 `:start,end` 与单行 `:line` 必须等价解析（2026-10-18）。
+
+    缺陷背景：`ANCHOR = r":\\d+$"` 只剥离单行锚点，`file.md:107,624`
+    剥离后仍带 `:107,624` → 文件明明存在却判 `path not found`（ERROR）。
+    症状是**引用越精确越被判违规**，会反向训练作者删掉行号。
+    """
+
+    def setUp(self):
+        self.fx = WorkspaceFixture()
+        self.fx.add_repo("acme")
+        target = self.fx.ws_root / "workspaces" / "demo" / "contracts.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("a\nb\nc\n", encoding="utf-8")
+        self.rel = "workspaces/demo/contracts.md"
+
+    def tearDown(self):
+        self.fx.cleanup()
+
+    def test_line_range_anchor_resolves(self):
+        self.fx.write_registry([record(
+            "ISSUE-20260101-01", VALID_SOURCE, f"`{self.rel}:1,2`",
+        )])
+        checker, _ = self.fx.run_check()
+        self.assertEqual([], checker.errors)
+
+    def test_single_line_anchor_still_resolves(self):
+        self.fx.write_registry([record(
+            "ISSUE-20260101-01", VALID_SOURCE, f"`{self.rel}:2`",
+        )])
+        checker, _ = self.fx.run_check()
+        self.assertEqual([], checker.errors)
+
+    def test_missing_file_with_range_anchor_still_errors(self):
+        self.fx.write_registry([record(
+            "ISSUE-20260101-01", VALID_SOURCE,
+            "`workspaces/demo/gone.md:1,2`",
+        )])
+        checker, _ = self.fx.run_check()
+        self.assertTrue(any("path not found" in e for e in checker.errors))
+
+
 class TestCommandBoundary(unittest.TestCase):
     """Q4：命令文本不是指针；仅反引号内根帧候选进入路径解析。"""
 
@@ -400,7 +442,13 @@ class TestRealRegistry(unittest.TestCase):
         self.assertIn(f"records={len(headings)}", info)
         self.assertIn(f"fields={2 * len(headings)}", info)
         self.assertIn("uncovered=1", info)
-        self.assertIn("unverifiable=0", info)
+        # unverifiable 是**诊断计数**，不是 finding（P91 §docstring：未覆盖与
+        # 无法判定为独立计数，不映射 warn/error）。当前值 4 = 3 处相对代码证据
+        # （tasks/cards、mapper XML、省略号形式的 contracts）+ 1 处省略号形式的
+        # completion-report；其中 mapper XML 位于未在本机检出的分支上，结构上
+        # 不可判定。断言精确值仍是必要的：它把「指针解析能力」的变化暴露出来，
+        # 但数值随注册表内容变化，登记新证据时须同步（2026-10-18）。
+        self.assertIn("unverifiable=4", info)
 
 
 class TestWiring(unittest.TestCase):

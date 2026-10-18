@@ -11,8 +11,8 @@ Before recommending any change, verify:
 - [ ] No orphaned assets (Playbook, Template, Checklist with zero references)
 - [ ] No circular dependencies in the dependency graph
 - [ ] No duplicated engineering knowledge (content that belongs in a Playbook)
-- [ ] No duplicated checklist items (checklists that duplicate `.opencode/checklists/`)
-- [ ] No duplicated templates (templates that duplicate `.opencode/templates/`)
+- [ ] No duplicated checklist items (checklists that duplicate `checklists/` (N/A when the directory is absent))
+- [ ] No duplicated templates (templates that duplicate `templates/`)
 - [ ] No naming convention violations
 - [ ] No backward compatibility violations
 - [ ] Each recommendation has: action, asset, reason, effort, risk, impact
@@ -21,14 +21,14 @@ Before recommending any change, verify:
 
 ## Repository Structure Checklist
 
-- [ ] All Skills in `.opencode/skills/`
-- [ ] All Workflows in `.opencode/workflows/`
-- [ ] All Playbooks in `.opencode/playbooks/`
-- [ ] All Knowledge in `.opencode/knowledge/`
-- [ ] All Templates in `.opencode/templates/`
-- [ ] All Checklists in `.opencode/checklists/`
-- [ ] All RFCs in `.ai/rfc/`
-- [ ] All governance docs in `.ai/governance/`
+- [ ] All Skills in `skills/`
+- [ ] All Workflows in `workflows/`
+- [ ] Playbooks in `playbooks/` — N/A if the directory is absent
+- [ ] Knowledge documents in `knowledge/` — N/A if the directory is absent
+- [ ] All Templates in `templates/`
+- [ ] Checklists in `checklists/` — N/A if the directory is absent
+- [ ] All RFCs in `rfc/`
+- [ ] All governance docs in `governance/`
 - [ ] All tools in `tools/`
 
 ---

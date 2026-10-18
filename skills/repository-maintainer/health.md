@@ -11,7 +11,7 @@ recommendation, priority, and estimated impact.
 | Attribute | Value |
 |---|---|
 | **Question** | Is every asset in its correct directory? |
-| **Check** | Skills in `.opencode/skills/`, Workflows in `.opencode/workflows/`, etc. |
+| **Check** | Skills in `skills/`, Workflows in `workflows/`, Templates in `templates/` |
 | **Risk if failing** | Assets are undiscoverable; tooling breaks |
 | **Data source** | Stage 2 scan |
 
@@ -55,7 +55,7 @@ recommendation, priority, and estimated impact.
 
 | Attribute | Value |
 |---|---|
-| **Question** | Is project knowledge in `.opencode/knowledge/` and separated from Skills? |
+| **Question** | Is project knowledge in `governance/memory/` (or `knowledge/` when that dir exists) and separated from Skills? |
 | **Check** | No project-specific content inside Skills |
 | **Risk if failing** | Skills are not reusable across projects |
 | **Data source** | Stage 2 scan + Stage 7 review |
@@ -74,7 +74,7 @@ recommendation, priority, and estimated impact.
 | Attribute | Value |
 |---|---|
 | **Question** | Are common checklists shared rather than duplicated? |
-| **Check** | Validation, completion, retry checklists in `.opencode/checklists/`, referenced |
+| **Check** | Validation, completion, retry checklists in `checklists/`, referenced — **N/A** when the directory is absent |
 | **Risk if failing** | Inconsistent quality gates; duplicated maintenance |
 | **Data source** | Stage 9 analysis |
 
@@ -83,7 +83,7 @@ recommendation, priority, and estimated impact.
 | Attribute | Value |
 |---|---|
 | **Question** | Are report templates shared rather than embedded? |
-| **Check** | Templates in `.opencode/templates/`, referenced from Skills |
+| **Check** | Templates in `templates/`, referenced from Skills |
 | **Risk if failing** | Inconsistent report formats |
 | **Data source** | Stage 9 analysis |
 
@@ -136,7 +136,7 @@ recommendation, priority, and estimated impact.
 
 | Attribute | Value |
 |---|---|
-| **Question** | Are `.opencode/skills/` and `.opencode/commands/` unchanged? |
+| **Question** | Are `skills/` and `cli/commands/` unchanged? |
 | **Check** | No Skills moved or removed; no commands renamed |
 | **Risk if failing** | Broken AI agent invocations |
 | **Data source** | Stage 4 analysis |

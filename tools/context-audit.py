@@ -10,6 +10,7 @@ Usage:
     python tools/context-audit.py --session <path-to-session.jsonl>
     python tools/context-audit.py --recent            # most recent session
     python tools/context-audit.py --recent --json     # machine-readable
+    python tools/context-audit.py --recent --window 200000
 
 The audit answers the CONTEXT_LOADING "audit after changes" discipline and
 the Session Health Levels thresholds:
@@ -19,8 +20,13 @@ the Session Health Levels thresholds:
     > 60%   actively compact with focus; consider session boundary
     > 80%   split session now; keep only essential conclusions
 
-Token estimation is heuristic (chars / 3 for mixed CJK/Latin, code-heavy
-content chars / 4). It is a budget signal, not an exact meter.
+ACTIVE context is the provider's own accounting for the **last** call
+(input + cacheRead + cacheWrite), i.e. what the model actually holds.
+For sessions with no recorded usage it falls back to the post-compaction
+summary + content, or to the whole content when no compaction happened.
+The cumulative per-call spend is reported separately and is NOT a context
+size (2026-10-18: the previous version reported 0 for uncompacted sessions
+and summed per-call usage for compacted ones — a false green).
 """
 
 import argparse
@@ -74,6 +80,7 @@ def audit_session(path):
         "messages": 0,
         "total_chars": 0,
         "estimated_tokens": 0,
+        "last_context_tokens": 0,
         "by_type": {},
         "largest": [],
         "compactions": [],
@@ -119,6 +126,17 @@ def audit_session(path):
                 entry_tokens = (
                     usage.get("input") or usage.get("totalTokens") or usage.get("output")
                 )
+                # 活动上下文 = provider 对**最后一次调用**的计量
+                # （input + 缓存前缀 + cache write）。把各次 usage 求和得到的是
+                # 累计花费，比真实上下文大一个数量级，不能用来判健康度
+                # （2026-10-18 维护 H1）。
+                ctx = (
+                    (usage.get("cacheRead") or 0)
+                    + (usage.get("input") or 0)
+                    + (usage.get("cacheWrite") or 0)
+                )
+                if ctx:
+                    stats["last_context_tokens"] = int(ctx)
             n = len(content)
             stats["total_chars"] += n
             if entry_tokens:
@@ -153,6 +171,11 @@ def main():
     parser.add_argument("--recent", action="store_true", help="Audit the most recent session")
     parser.add_argument("--project", default="ai-workspace", help="Project dir name for --recent")
     parser.add_argument("--json", action="store_true", help="Machine-readable output")
+    parser.add_argument(
+        "--window", type=int, default=1_000_000,
+        help="Model context window in tokens (default: 1000000, a generic "
+             "approximation — session files do not store the real window)",
+    )
     args = parser.parse_args()
 
     _import_re()
@@ -175,21 +198,43 @@ def main():
 
     s = audit_session(path)
 
-    # Compute active context: compaction summaries + messages after the last
-    # compaction (pi keeps only summaries + recent window in the live model
-    # context). Full history is reported separately.
+    # 活动上下文 = 模型此刻实际持有多少。
+    #
+    # 首选来源：provider 对最后一次调用的计量（input + cacheRead + cacheWrite）。
+    # 这是唯一反映真实上下文的数字，且与是否压缩过无关。
+    # 回退（会话文件未记录 usage 时）：
+    #   压缩过 → 摘要 + 压缩后内容；
+    #   未压缩 → 全部内容（没有任何东西被丢弃）。
+    #
+    # 2026-10-18 之前：未压缩会话恒为 0（假绿——最该压缩的会话反而判 GREEN）；
+    # 压缩过的会话则把各次 usage 求和当成上下文。
+    uncompacted = not s["compactions"]
     active_chars = 0
     active_tokens = 0
-    for c in s["compactions"]:
-        active_chars += c.get("summary_chars", 0)
-        active_tokens += c.get("summary_tokens", 0)
-    active_chars += s.get("post_compact_chars", 0)
-    active_tokens += s.get("post_compact_tokens", 0)
+    if s.get("last_context_tokens"):
+        active_tokens = s["last_context_tokens"]
+        active_chars = (
+            s["post_compact_chars"] if s["compactions"] else s["total_chars"]
+        )
+        source = "provider usage of the last call"
+    elif uncompacted:
+        active_chars = s["total_chars"]
+        active_tokens = s["estimated_tokens"]
+        source = "char heuristic (no usage recorded)"
+    else:
+        for c in s["compactions"]:
+            active_chars += c.get("summary_chars", 0)
+            active_tokens += c.get("summary_tokens", 0)
+        active_chars += s.get("post_compact_chars", 0)
+        active_tokens += s.get("post_compact_tokens", 0)
+        source = "compaction summary + post-compaction content"
 
     if args.json:
         out = {
             "path": str(path),
-            "full_history": {
+            "uncompacted": uncompacted,
+            "active_source": source,
+            "cumulative_usage": {
                 "chars": s["total_chars"],
                 "estimated_tokens": s["estimated_tokens"],
             },
@@ -222,15 +267,16 @@ def main():
         print("  none")
     print("")
     # Active context (what the model currently holds after compaction)
-    # R2：窗口不再硬编码（可用 --window 覆盖；缺省 1e6 为通用近似值）
-    window = getattr(args, "window", None) or 1_000_000
+    window = args.window or 1_000_000
     pct = active_tokens / window * 100
-    print(f"ACTIVE context (compaction summaries + recent window):")
+    label = "no compaction yet" if not s["compactions"] else "post-compaction"
+    print(f"ACTIVE context ({label}; source: {source}):")
     print(f"  ~{active_tokens:,} tokens / {window:,} window = {pct:.1f}%")
     print(f"  {health_level(pct)}")
     print("")
     hist_pct = s["estimated_tokens"] / window * 100
-    print(f"FULL history (all messages ever): {s['estimated_tokens']:,} tokens ≈ {hist_pct:.0f}% of window")
+    print(f"CUMULATIVE usage across all calls: {s['estimated_tokens']:,} tokens "
+          f"(not a context size; {hist_pct:.0f}% of window)")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ rules. Use during Stages 4-5 of the workflow.
 ### Checklist Duplication
 
 For each `checklists.md` file in a Skill, compare each heading with
-shared checklists in `.opencode/checklists/`:
+shared checklists in `checklists/` (N/A when the directory is absent):
 
 | Shared checklist | Skill checklist | Overlap | Action |
 |---|---|---|---|
@@ -67,11 +67,11 @@ For each checklist in <repo-root>/checklists:
   grep all skill checklists.md for headings matching checklist name
   if count == 0 → flag as UNREFERENCED
 
-For each template in .opencode/templates/:
+For each template in templates/:
   grep all skill files for "templates/<template_name>"
   if count == 0 → flag as UNREFERENCED
 
-For each workflow in .opencode/workflows/:
+For each workflow in workflows/:
   grep workflow.md for "`<skill_name>`" patterns
   for each match, verify skill directory exists
   if not → flag as BROKEN_REFERENCE

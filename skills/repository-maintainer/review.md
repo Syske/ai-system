@@ -16,7 +16,7 @@ Stages 6-7 of the workflow.
 | 5 | Decision rules | MEDIUM | Stopping conditions + delegation rules defined |
 | 6 | Delegation correctness | HIGH | Delegates to existing Skills only |
 | 7 | Knowledge duplication | HIGH | No content that belongs in a Playbook |
-| 8 | Checklist duplication | MEDIUM | No checklists that duplicate `.opencode/checklists/` |
+| 8 | Checklist duplication | MEDIUM | No checklists that duplicate `checklists/` (N/A when absent) |
 | 9 | Playbook references | MEDIUM | References Playbooks when referencing engineering knowledge |
 | 10 | Total size | MEDIUM | No single file exceeds 1000 lines (aggregated reference files exempt) |
 | 11 | Dependency complexity | MEDIUM | ≤ 3 direct dependencies |
@@ -41,7 +41,7 @@ Stages 6-7 of the workflow.
 | # | Criterion | Pass condition |
 |---|---|---|
 | 1 | Orchestration-only | No Maven commands, no test logic, no fix patterns |
-| 2 | Skill references exist | All referenced Skills exist in `.opencode/skills/` |
+| 2 | Skill references exist | All referenced Skills exist in `skills/` |
 | 3 | Execution order clear | Numbered stages or directed graph |
 | 4 | Handoff conditions | Defined for each Skill transition |
 | 5 | Stopping conditions | Defined for normal and failure paths |

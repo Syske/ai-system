@@ -51,7 +51,7 @@ ANNOTATIONS = {
 }
 
 BACKTICK = re.compile(r"`([^`\n]+)`")
-ANCHOR = re.compile(r":\d+$")
+ANCHOR = re.compile(r":\d+(?:,\d+)?$")
 WORD_TAIL = re.compile(r"([A-Za-z\u4e00-\u9fff]+)\s*$")
 WORD_HEAD = re.compile(r"\s*([A-Za-z\u4e00-\u9fff]+)")
 # 7–40 位十六进制；纯数字串视为编号而非提交号（假阳性围栏）。

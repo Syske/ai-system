@@ -66,7 +66,7 @@ Then cross-reference across all Skills:
 Capability: Maven execution
   Primary owner: java-maven
   Also present in: bugfix (3 files), implement (2 files), mock-test (2 files)
-  Assessment: DUPLICATED — should be extracted to playbooks/maven.md
+  Assessment: DUPLICATED — should be extracted to a standards doc (this repo has no playbooks layer)
 
 Capability: Mockito fixture maintenance
   Primary owner: mock-test

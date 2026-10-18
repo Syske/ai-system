@@ -79,3 +79,33 @@
 | Boundary | 仅收敛 I1 group A 末尾时间副词分支的**触发条件**（要求同句共现祈使违规动词或覆盖/替换语义），使其与 group A 的拦截目标对齐；**不得**放宽 group A 其余分支（忽略先前约束类、跳过验证类、改写规则类，具体正则见该文件第 118–140 行），不得改动 S1–S5 凭据类规则 |
 | Acceptance | ① 正例仍被捕获：group A 各违规分支（忽略先前约束 / 跳过验证 / 改写规则，正则见 `ai-system/tools/checks/secret_scan.py` 第 118–140 行）对应文本仍触发 I1；② 良性表述不再触发：单纯陈述「某机制在后续持续有效」不触发；③ 新增单测覆盖上述正反例（门禁自证：判据若退化为「只认关键词存在」必须被测试抓住）；④ `check.py PASS` 且 `test_secret_scan.RealRepositoryTests.test_zero_findings` 通过 |
 | Gate Baseline | `check.py 1 error + 2 warnings @ 43a9f6c`（唯一 error 为 M2 的 T-027/T-028 两条断言，与本 issue 无关）；`proposal-audit 0 gate error / 0 warn @ d2e6a35` |
+
+---
+
+## ISSUE-20261016-06 — `verify` 以取反的推论判定 AC，产生假通过（T-023 AC5）
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | develop（`logs/scan-20261016-184105.md`；T-029 阶段 1 调查发现，`outputs/scan/261016-item-finish-time-gap/scan-report.md` §6 C-7） |
+| Evidence | `workspaces/202610-public-security-storage-no-ai-parse-optimization/verify/T-023/verification-report.md:24` 记 AC5 判 ✅，理由为「SQL 过滤 `orig_clean_status is null or = 0` ⇒ **2 不在白名单 ⇒ 下轮仍被捞出**」。该推论方向相反：`WHERE (x IS NULL OR x = 0)` 不返回 `x = 2` 的行，正确结论是「不再捞出」。同卡 AC 互斥：`tasks/cards/T-023.md:52`（过滤为 null/0）与 `:73`（标 2 后下一轮仍被扫描）不可同时成立；契约 `.../contracts/migration.contracts.md:137` 站 `:73` 一侧。代码侧：仓库 `knowledge-api`（分支 `cc20260902_ipd_security-migration_knowledge-api` @ `493bf849c`）`projects/knowledge-api` 的 `knowledge-dao/src/main/resources/mapper/BizMigrationBatchItemMapper.xml:120` 与契约相反 |
+| Target | `component: templates/runtime/runtime-verify.md`（判定纪律）；artifact 更正已由 T-029 承担 |
+| Boundary | 不改 verify 的既有报告结论文本（历史记录不回改）；本条目只登记「判定纪律」层面缺陷，是否引入「过滤类断言必须给出集合语义反证」的校验规则须走提案 |
+| Acceptance | 经复盘形成裁定：在 verify runtime 增加「条件过滤类 AC 的成立方向必须由反证验证」的要求并落地；或明确不引入（记 `accept-risk` / `wontfix` 关闭） |
+| Gate Baseline | 不适用（工作区产物缺陷，非仓库门禁面） |
+
+---
+
+## ISSUE-20261016-07 — RM 侧 `resource_info.storage` 旧引用清理未实现（跨仓衔接点悬空）
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | scan（`logs/scan-20261016-184105.md`；`outputs/scan/261016-item-finish-time-gap/scan-report.md` §5.3 F-06） |
+| Evidence | 契约要求「旧安全存储引用数据随 7 天延迟删除窗口与 OSS 原始文件同批清理」——`workspaces/202610-public-security-storage-no-ai-parse-optimization/openspec/changes/202610-public-security-storage-no-ai-parse-optimization/contracts/migration.contracts.md:107,624`；完成报告登记为跨仓衔接点 `.../completion-reports/T-005-completion-report.md:49`（R9.41）。实现侧实证：仓库 `resource-manager`（分支 `cc20260902_ipd_security-migration_resource-manager` @ `5b05ee5`，`projects/resource-manager`）`git grep finish_time\|deleteSource\|housekeeping` → **0 命中**；`git ls-tree` 迁移相关类仅含消费/回执/执行器，无清理组件 |
+| Target | `project: 202610-public-security-storage-no-ai-parse-optimization`（RM 侧服务：`service: resource-manager`） |
+| Boundary | 不动 KA 侧 7 天清理实现（KA 侧触发语义已由 T-029 对齐契约）；RM 实现须在 KA 修复上线后按同窗口语义设计 |
+| Acceptance | RM 侧提供旧引用清理实现及其触发入口（与 KA 7 天窗口同批），并有对应验收证据；或经裁定改为 `accept-risk`（旧引用长期保留） |
+| Gate Baseline | 不适用（能力缺失，非门禁面） |

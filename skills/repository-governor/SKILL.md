@@ -15,7 +15,7 @@ description: >
 ## Overview
 
 repository-governor is the **self-governance Skill** for this AI Engineering
-Repository. It analyzes the entire `.opencode/` structure, cross-references
+Repository. It analyzes the entire asset tree (`skills/`, `workflows/`, `templates/`), cross-references
 RFC compliance, detects duplication and dead references, and produces
 evolution reports.
 

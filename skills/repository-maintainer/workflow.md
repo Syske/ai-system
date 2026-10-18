@@ -11,7 +11,7 @@ user request.
 
 1.2 Load the previous maintenance report (if any) from `ai-system/reports`.
 
-1.3 Load the previous metrics snapshot from `ai-system/metrics`.
+1.3 Load the previous metrics snapshot from `<workspace>/metrics` (runtime state; outside the repo).
 
 **Output:** `{trigger, previousReport, previousMetrics}`
 
@@ -23,17 +23,17 @@ user request.
 
 **Steps:**
 
-2.1 Scan `.opencode/skills/` — list every Skill, count files, total lines.
+2.1 Scan `skills/` — list every Skill, count files, total lines.
 
-2.2 Scan `.opencode/workflows/` — list every Workflow.
+2.2 Scan `workflows/` — list every Workflow.
 
-2.3 Scan `.opencode/playbooks/` — list every Playbook.
+2.3 Scan `playbooks/` — list every Playbook (absent in this repository → N/A).
 
-2.4 Scan `.opencode/knowledge/` — list every Knowledge document.
+2.4 Scan `knowledge/` — list every Knowledge document (absent → N/A).
 
-2.5 Scan `.opencode/templates/` — list every Template.
+2.5 Scan `templates/` — list every Template.
 
-2.6 Scan `.opencode/checklists/` — list every shared Checklist.
+2.6 Scan `checklists/` — list every shared Checklist (absent → N/A).
 
 2.7 Scan `ai-system/rfc` — list all RFCs and ADRs.
 
@@ -42,6 +42,8 @@ user request.
 2.9 Scan `ai-system/reports` — list all reports.
 
 2.10 Scan `tools/` — list all tools.
+
+> Asset classes whose directory does not exist in this repository are recorded as **N/A**, never as `0 assets` (2026-10-18: the previous paths pointed at a layout this repo never had).
 
 **Output:** `{skills: [...], workflows: [...], playbooks: [...], knowledge: [...],
 templates: [...], checklists: [...], rfc: [...], adr: [...], governance: [...],
@@ -57,7 +59,7 @@ reports: [...], tools: [...]}`
 
 3.1 Run `python3 tools/repo-metrics.py --repo-root . --json` and parse output.
 
-3.2 If a previous snapshot exists at `ai-system/metrics`, load and compare.
+3.2 If a previous snapshot exists at `<workspace>/metrics` (runtime state lives outside the repo), load and compare.
 
 3.3 Record baseline metrics (see `metrics.md` for full list).
 
@@ -79,7 +81,7 @@ reports: [...], tools: [...]}`
 
 4.4 Verify directory conventions — all assets in correct directories.
 
-4.5 Verify backward compatibility — `.opencode/skills/` and `.opencode/commands/` untouched.
+4.5 Verify backward compatibility — `skills/` and `cli/commands/` untouched.
 
 **Output:** `{architectureViolations: [{violation, severity, component}]}`
 
@@ -313,7 +315,7 @@ NEXT MAINTENANCE: <date>
 | Simplify | Reduce Skill scope, extract knowledge to Playbooks |
 | Split | Create new Skill(s), redistribute content |
 | Merge | Consolidate two Skills into one, archive old |
-| Extract | Move duplicated knowledge to Playbook |
+| Extract | Move duplicated knowledge to a standards doc or a skill reference file (this repo has no Playbooks) |
 | Archive | Move deprecated assets to archive/ |
 
 14.2 After all changes, run validation:
@@ -323,7 +325,7 @@ python3 tools/repo-lint.py --repo-root .
 
 14.3 Save metrics snapshot:
 ```shell
-python3 tools/repo-metrics.py --repo-root . --snapshot ai-system/metrics/<date>.json
+python3 tools/repo-metrics.py --repo-root . --snapshot ../metrics/<date>.json
 ```
 
 14.4 Generate change summary.

@@ -201,7 +201,7 @@ Spec 和场景清单已更新。现在调用 contract-maintainer 的生成脚本
 
 ```powershell
 pip install pyyaml  # 确保依赖安装
-python .opencode\skills\contract-maintainer\scripts\generate_contract.py `
+python skills\contract-maintainer\scripts\generate_contract.py `
   --spec-dir openspec/changes/<change-name>/specs/ `
   --switch openspec/changes/<change-name>/specs/switch_scenarios.yml `
   --manual openspec/changes/<change-name>/contracts/contract_manual.yml `

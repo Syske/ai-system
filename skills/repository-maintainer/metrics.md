@@ -9,12 +9,12 @@ Use during Stage 3 of the workflow.
 
 | Metric | Source | Data type |
 |---|---|---|
-| Number of Skills | `.opencode/skills/` directory count | Integer |
-| Number of Workflows | `.opencode/workflows/` directory count | Integer |
-| Number of Playbooks | `.opencode/playbooks/` file count | Integer |
-| Number of Knowledge documents | `.opencode/knowledge/` file count | Integer |
-| Number of Templates | `.opencode/templates/` file count | Integer |
-| Number of Checklists | `.opencode/checklists/` file count | Integer |
+| Number of Skills | `skills/` directory count | Integer |
+| Number of Workflows | `workflows/` directory count | Integer |
+| Number of Playbooks | `playbooks/` file count (N/A when absent) | Integer |
+| Number of Knowledge documents | `knowledge/` file count (N/A when absent) | Integer |
+| Number of Templates | `templates/` file count | Integer |
+| Number of Checklists | `checklists/` file count (N/A when absent) | Integer |
 | Number of RFCs | `<repo-root>/rfc/RFC-*` file count | Integer |
 | Number of ADRs | `<repo-root>/rfc/NNNN-*` file count | Integer |
 | Number of governance documents | `<repo-root>/governance` file count | Integer |
@@ -23,7 +23,7 @@ Use during Stage 3 of the workflow.
 
 | Metric | Calculation |
 |---|---|
-| Total repository lines | Sum of all lines in `.opencode/`, `<repo-root>`, `tools/` |
+| Total repository lines | Sum of all lines in the scanned asset dirs, `<repo-root>`, `tools/` |
 | Average Skill size | Total Skill lines / Number of Skills |
 | Largest Skill | Max(Skill total lines) |
 | Smallest Skill | Min(Skill total lines) |
@@ -98,8 +98,8 @@ Metric: Linter ERROR count
 
 ```shell
 # Collect all metrics via the metrics tool
-python3 tools/repo-metrics.py --repo-root . --snapshot <repo-root>/metrics/<date>.json
+python3 tools/repo-metrics.py --repo-root . --snapshot <workspace>/metrics/<date>.json
 
 # Compare with previous snapshot
-python3 tools/repo-metrics.py --repo-root . --compare <repo-root>/metrics/<previous>.json
+python3 tools/repo-metrics.py --repo-root . --compare <workspace>/metrics/<previous>.json
 ```
