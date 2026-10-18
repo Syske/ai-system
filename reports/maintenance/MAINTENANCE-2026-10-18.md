@@ -389,7 +389,7 @@ GREEN (<40%) — normal; deep reasoning OK
 
 ### 12.4 需要一次裁定
 
-四条准则目前只存在于本次对话，**没有载体**。建议落到 `OPERATIONS.md` §14 Design Philosophy 之上加一节「AI-First Criterion」（A1–A4），并在 `skills/repository-maintainer/health.md` 的维护输出里加"删除/降级清单"必填项。这属于 governance 变更（L2），需你确认后我再写——**不确认则本报告只作为一次性评估，不改变任何规则**。
+四条准则原本只存在于本次对话，**没有载体**。已按用户 2026-10-18 决定立项 **P97**（`reports/proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md`），把 A1–A4 的评估面与「D-REPRO / D-DECIDE / D-EFFECT / D-INCIDENT 分诊 + 五字段观测契约 + 一决一 turn」合并为一份提案，并附带 14 处重复收敛。状态 **Proposed**，等评审；未评审前不改变任何规则。
 
 ---
 
