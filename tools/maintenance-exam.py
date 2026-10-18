@@ -223,10 +223,11 @@ def run(args) -> int:
     answers_path = tmp / "answers.json"
     cmd_tmpl = _headless_command(exam_cfg, args.agent)
 
-    if cmd_tmpl and ("<" in cmd_tmpl or ">" in cmd_tmpl):
+    if cmd_tmpl and ("<" in cmd_tmpl or ">" in cmd_tmpl or "provider/model" in cmd_tmpl):
         print(
             "EXAM NOT RUN: headless command still contains an unreplaced "
-            "placeholder (<...>). Replace it with the real provider/model.",
+            "placeholder. Set config/maintenance.yaml -> exam.headless.<agent> "
+            "to the real 'agent run --model <provider>/<model> \"$(cat)\"'.",
             file=sys.stderr,
         )
         return 2

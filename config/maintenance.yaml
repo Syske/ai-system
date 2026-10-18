@@ -879,4 +879,4 @@ exam:
   headless:
     # 必须与交互会话使用**同一个模型**，否则考的是别的模型，成绩无效。
     # --model 用 provider/model（例：deepseek/deepseek-flash）。
-    opencode: 'opencode run --model provider/model "$(cat)"'
+    opencode: 'opencode run --model deepseek/deepseek-flash "$(cat)"'

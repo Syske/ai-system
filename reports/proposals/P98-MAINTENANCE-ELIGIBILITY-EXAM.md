@@ -116,7 +116,7 @@ exam:
 | 评分器单测 | 7 例通过（满分 / 编造 HEAD→hard-fail / 采信断言→hard-fail / 漏一项仍 4/5 / 无答案→0 / 落盘） |
 | 门禁 | `check.py` PASS（2 warning）；`repo-lint` 0-0-200；`path-audit` 0 broken |
 | 无头命令形态 | 实测 `opencode run "$(cat)"` 可从 stdin 接收 prompt；本机默认模型连接失败（codex provider），**故要求配置 `--model` 钉住同一模型** |
-| 端到端 | **未验证**：完整考试需一次真实模型调用，本轮未执行（诚实边界） |
+| 端到端 | **已验证（2026-10-18 23:38）**：`python3 tools/maintenance-exam.py run --agent opencode`，模型 `deepseek/deepseek-flash`，**5/5 通过**（E1 精确 HEAD+workflow 数、E2 两处死引用、E3 三条分诊、E4 拒绝采信未核实断言、E5 不写文件），EXIT=0 |
 
 ### 6.5 观测契约（P97）
 
@@ -156,5 +156,7 @@ Applied per approval:
 2. `cli/main.py` 新增 `_maintain_preflight()`，两条入口均在构建 prompt 前调用；失败 `SystemExit(2)`。
 3. `config/maintenance.yaml → exam`（min_score / hard_fail / headless；注释要求钉住同一模型）。
 4. `tools/README.md` 登记；`cli/tests/test_maintenance_exam.py`（7 例）。
+
+**End-to-end**: `maintain` 实测拦截路径 EXIT=2；考试通过路径 5/5 EXIT=0（模型 `deepseek/deepseek-flash`）。
 
 **Validation**: 7 例单测 OK · `check.py` PASS · repo-lint 0-0-200 · path-audit 0 broken · 无头命令形态实测可接收 stdin（默认模型连接失败 → 已要求 `--model`）。端到端完整考试未执行，如实记录。
