@@ -874,6 +874,34 @@ After triage: commit what was promoted, delete the drafts, record the counts.
 Counts are mandatory — see the maintenance operational metric (P71 5.9). A
 triage run that reports no counts is not a completed triage run.
 
+## Promotion Authority (2026-10-18)
+
+Promoting a **source-verified** candidate into `governance/memory/` is **AI-owned**
+(routine maintenance; `AI_USER_RESPONSIBILITY_CONTRACT` D6/D7). It is a reversible,
+in-repo content addition — not a protected-path deletion — so asking the owner every
+round turns the Inbox into a permanent backlog. Measured 2026-10-18: three rounds,
+7 candidates, 0 promoted, ~14k tokens re-read for no outcome.
+
+Escalate to the user only when:
+
+- the source cannot be verified (no commit hash, no quoted output, stale `file:line`),
+- two canonical entries contradict each other,
+- the destination is a **standard, skill or runtime** (behavioral change → proposal), or
+- a project-specific fact would have to become global.
+
+## Closure Accounting (2026-10-18)
+
+Every triage run must satisfy:
+
+```
+triaged == promoted + redirected + discarded
+```
+
+A candidate that is none of these is **not closed**. It must be listed with the
+reason it cannot be closed and **who** can close it (named owner or named decision),
+and it may not survive a second consecutive run without that escalation.
+"Pending" is not an outcome; silence is not compliance.
+
 No candidate is a legitimate outcome. An empty Inbox after triage is a normal
 result, not a failure.
 

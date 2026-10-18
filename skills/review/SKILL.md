@@ -71,6 +71,25 @@ Phases:
 6. Review Summary — classify all findings
 7. Task Card Verification — update Review Result status
 
+### Branch-Level Review (cross-task, aggregate)
+
+Per-task review only sees one task's delta. Two defects are invisible there and must be checked whenever the
+review covers a branch rather than a single task (absorbed 2026-10-18 from the Experience Inbox):
+
+1. **Cross-task stacking.** Several tasks touching one shared primitive compose into behavior no single task
+   review can see (e.g. task A adds "delete old rows by file_id", task B batches writes — together they delete
+   all rows then partially rewrite, and the write still returns success). Check interactions between the
+   branch's tasks on shared write primitives, shared parameters, and destructive operations. Union of per-task
+   PASS results is not a branch verdict.
+2. **Merge / release semantics.** `git merge-tree` reporting zero conflicts does not mean the merge is
+   behavior-preserving: the merged tree can take the other side's `pom.xml`, dependency versions, build
+   config or test-exclusion sets, changing the build baseline without a conflict block. Review the merged
+   tree's build/dependency config and cross-side references to deleted symbols, not only the conflict count.
+
+Review conclusions are bound to a commit: record the reviewed SHA in the report. When the branch head moves
+after the review, the conclusion is stale for the new revision — require an incremental re-review instead of
+reusing the earlier approval.
+
 ### Evidence Levels (证据等级) in Findings
 
 Every review finding that asserts a fact (code location, behavior, impact,

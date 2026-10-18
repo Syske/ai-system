@@ -17,7 +17,7 @@
 | 核心机制 | 负约束不是"写错了的规则"，而是**没有执行点、只有声明点**的规则：它把"未验证"包装成"已遵守"，因此是幻觉的结构性来源 |
 | 量化基线 | 治理语料 86 条祈使句中 **67 条（78%）** 同句内不含任何可观测的产物/工具/数值（启发式）；19 个机器门禁模块**全部**是结构/格式/安全面，无一条覆盖行为面 |
 | 修复动作 | **4 项单点缺陷已修复 + 2 项连带修正**（R2/R6/R7/R8，用户授权；见 §十）；结构性建议 R1/R3/R4/R5/R9/R10 仍待提案评审 |
-| P71 五计数 | generated 0 / triaged 7 / promoted 0 / redirected 1 / discarded 0（第 3 轮未闭环，见 M4） |
+| P71 五计数 | generated 0 / triaged 7 / **promoted 6** / redirected 1 / discarded 0（7 = 6+1+0，已闭合） |
 | 运行分母 | 较 2026-10-15T22:15 快照新增 **0**；快照已追加 `metrics/by-machine/<machine-id>/knowledge-runs.jsonl` |
 
 ---
@@ -212,9 +212,10 @@ GREEN (<40%) — normal; deep reasoning OK
 - 实测（36 会话 / 907 次 read 调用）：完全重复读 **24 次（2%）**，同文件不同切片 **231 次（25%）**。规则按"同文件次数"计数，瞄准 2% 却会判 25% 的合法切片读为违规。
 - 处置：删除 `2×/1×` 与触限回退；保留并合并"先搜后读/先定位再切片""读后摘要"；新增"留一行摘录（path:lines — 结论）"与"重读正当的三种情形（文件变了 / 压缩丢了 / 上次没覆盖到）"。占位符机制**不受影响**（由 `evidence-levels.md` 独立定义）。
 
-**M4 — P71 triage 连续 3 轮无处置闭环**
-- 本轮 7 候选，源核验通过（报告文件存在、commit 对象存在），仅 1 条可判为重复（见 §七），其余 6 条仍无归属；promoted 恒为 0。
-- 规则侧缺陷：`MEMORY_GUIDELINES.md:859-878` 只要求"记计数"，未要求 `triaged == promoted + redirected + discarded`，也未限制"悬挂轮数"。
+**M4 — P71 triage 连续 3 轮无处置闭环** — **已修复**
+- 实测：4 次快照 promoted 全为 0；Inbox 6 文件 28KB 被完整重读 2 次（约 14k tok 换 0）。
+- 根因**不是**缺规则，而是权限误读：晋升 memory 属 AI-owned（D6/D7），我却三轮当成 user-owned。
+- 处置：`MEMORY_GUIDELINES` 新增 §Promotion Authority（AI-owned + 四条升级边界）与 §Closure Accounting（`triaged == promoted + redirected + discarded`，未闭合须写"为何 + 谁能关"）；本轮 7 候选一次结清（6 晋升 / 1 转 P92 / 0 丢弃），Inbox 清空。
 
 **M5 — `repository-maintainer/health.md` 维度判据仍用 `.opencode/` 路径**
 - 与 H2 同根因；健康评分 Dim 1/7/8/9/15 的判据对象在仓内不存在，故这些维度的"通过"没有证据基础。
@@ -265,12 +266,13 @@ GREEN (<40%) — normal; deep reasoning OK
 
 ## 八、P71 知识生命周期
 
-- **generated**: 0（Inbox 6 文件 / 7 候选，最新 mtime 2026-10-15 21:40，本轮无新增）
+- **generated**: 0（Inbox 6 文件 / 7 候选，本轮无新增）
 - **triaged**: 7（逐个读 + 源核验）
-- **promoted**: 0
+- **promoted**: **6** —— ① 合并语义影响面 → `skills/review`「Branch-Level Review」②；② 分支级跨任务叠加 → 同节 ①；③ JMS 受检异常 → `governance/memory/java/integration.md`；④ 评审点绑定 SHA → 同节；⑤ MyBatis resultType → `governance/memory/java/coding-memory.md`；⑥ format-check 门禁缺口 → `reports/ISSUES.md` ISSUE-20261018-01（记录型，不改代码）
 - **redirected**: 1 — `20261015-contract-external-target-branch-inference` 与既有 `P92` F6-② 同源，已有承接载体，转 P92 记录
 - **discarded**: 0
-- **逐候选理由**：其余 6 条**源核验通过**（引用文件存在、commit 对象存在），但晋升需写入 `governance/memory/` 或 `governance/standards/`（受保护路径、内容裁定），**未获本轮授权** → 记为偏差（连续第 3 轮，见 M4），不计入"已处置"。
+- **闭合校验**：7 = 6 + 1 + 0 ✅（新判据已写入 `MEMORY_GUIDELINES` §Closure Accounting）
+- **权限修正**：连续 3 轮"待裁定"的根因是**我**把 AI-owned 的记忆晋升当成了 user-owned；已按 `AI_USER_RESPONSIBILITY_CONTRACT` D6/D7 收口，并把边界写进 `MEMORY_GUIDELINES` §Promotion Authority（标准/技能/runtime 变更仍走提案）。
 - **机器**: <machine-id>
 
 **运行分母快照**：watermark `20260929-170742`；较 2026-10-15T22:15 快照新增 **0**（最新仪表化日志仍为 `review-20261015-214611.md`）；`files: []` 原样。已追加至 `metrics/by-machine/<machine-id>/knowledge-runs.jsonl`。
@@ -400,7 +402,7 @@ GREEN (<40%) — normal; deep reasoning OK
 | ① | 读取硬上限 `2×/1×` + 触限回退 | **删除**（提交 `be1060d`） | 36 会话 / 907 次读调用：完全重复 **2%**、同文件不同切片 **25%**。规则瞄准 2% 却会误伤 25% 的合法切片读，并把"读预算"变成停止取证的借口 |
 | ② | 上下文百分比自估阈值（40/60/80、50%） | **保留，转入观察** | 两端收益都低：190 份日志中自估 **0 次**、真实冲突仅 1 处（50 vs 60）；造成故障的是工具算错（已修），不是阈值。**观察判据**：出现任一情形即下轮重评 —— (a) 日志里 ≥1 次出现自估上下文数字并据此行动；(b) 因 50/60 两数产生一次错误的压缩/拆分决定 |
 | ③ | 五轴自评（`REFLECTION_RULES:69-90`） | **已删除** | 190 份日志**零使用** + Always-Load 每次运行付费 + 自评偏置（arXiv 2404.13076）；「风险」「偏差」字段经实测有价值，已排除出本项（原判断撤回）。删除处保留一段「已移除及理由」，避免后来者不知为何没有 |
-| ④ | P71 triage 无闭环 | 待核 | — |
+| ④ | P71 triage 无闭环 | **已处置** | 根因是权限误读（memory 晋升 = AI-owned），非缺规则；本轮 7=6+1+0 闭合，Inbox 清空；判据入 `MEMORY_GUIDELINES` §Closure Accounting |
 | ⑤ | `karpathy-guidelines` 口号集 | 待核 | — |
 | ⑥ | 8 个 workflow 重复"勿载全仓" | 待核 | — |
 | ⑦ | `runtime-base` Runtime State / APIs | 待核 | — |

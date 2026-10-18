@@ -69,8 +69,11 @@ last_findings:
   门禁：quick-check OK(0 findings) · repo-lint 0-0-209 · path-audit 0 broken（覆盖面缺口见上） · extensions 0-0 ·
   workflow-command-audit 0-0-0 · proposal-audit 0/0（15 开放） · language-gate PASS(0.70) · check.py FAIL 2 errors
   （单测 1277 项 1 failure，即同一假阳性）。一致性抽查 5 过 / 2 失败（path 覆盖面、doc-vs-reality）。
-  P71 五计数 **0/7/0/1/0**（Inbox 6 文件 7 候选源核验通过；1 条转向 P92 F6-2 重复；晋升需受保护路径写入授权，
-  连续第 3 轮未闭环 → 记为 M4 建议加闭环判据）；运行分母较 10-15T22:15 新增 0，快照已追加。
+  P71 五计数 **0/7/6/1/0**（7 = 6 晋升 + 1 转 P92 + 0 丢弃，**已闭合**；Inbox 清空）。连续 3 轮"待裁定"的根因是
+  **权限误读**：memory 晋升属 AI-owned（D6/D7），非 user-owned。已把 §Promotion Authority（AI-owned + 四条升级
+  边界：源不可核 / 条目互斥 / 目标是标准·技能·runtime / 项目事实要全球化）与 §Closure Accounting
+  （triaged == promoted + redirected + discarded，未闭合须写"为何 + 谁能关"）写入 MEMORY_GUIDELINES；
+  运行分母较 10-15T22:15 新增 0，快照已追加。
   报告 reports/maintenance/MAINTENANCE-2026-10-18.md，索引已登记。next_maintenance 保持 2026-10-19。
 - >-
   **收口（P96 批 2 + 外部评估裁定 + owner 终裁）**：本轮最终为 6 笔提交（43a9f6c P90 · d2e6a35 P96 立项 ·

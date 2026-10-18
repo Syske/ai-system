@@ -441,7 +441,10 @@ class TestRealRegistry(unittest.TestCase):
         # 防假绿：解析出的记录数与真实标题数一致，每个记录两个检测字段。
         self.assertIn(f"records={len(headings)}", info)
         self.assertIn(f"fields={2 * len(headings)}", info)
-        self.assertIn("uncovered=1", info)
+        # uncovered 是内容相关的诊断计数（当前 2 = 1 个无指针记录 + 1 个 Source
+        # 字段只写文字、未带反引号路径的记录）。数值随注册表内容变化，新增记录
+        # 时须同步；保留精确值是为让解析能力的变化可见。
+        self.assertIn("uncovered=2", info)
         # unverifiable 是**诊断计数**，不是 finding（P91 §docstring：未覆盖与
         # 无法判定为独立计数，不映射 warn/error）。当前值 4 = 3 处相对代码证据
         # （tasks/cards、mapper XML、省略号形式的 contracts）+ 1 处省略号形式的

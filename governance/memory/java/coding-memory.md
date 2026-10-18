@@ -225,3 +225,41 @@ Related:
   still carries its annotation.
 - **Instance**: adding `OssClientService` to `MigrationJobServiceImpl` stripped `@Autowired`
   from `PrivateOssClientService` (fixed in `fedf58884`).
+
+## [MyBatis] collection type in single-column resultType fails only when rows exist
+
+Date: 2026-10-15
+
+Priority: P1
+
+Context:
+
+`select distinct old_resource_id ...` mapped with `resultType="java.util.List"` instead of the element type
+`java.lang.Long`. The SQL succeeded; the failure happened while handling results.
+
+Problem:
+
+MyBatis builds one row object from `resultType`. For a `List` it creates an `ArrayList`, then tries automatic
+column mapping onto it; `CollectionWrapper.findProperty` throws `UnsupportedOperationException`. Empty result
+sets never fail, so the defect is invisible to compile, to mocked-mapper unit tests, and to any run that
+returns zero rows. The stack ("Error querying database", "data access failed") points at the DB, the wrong layer.
+
+Solution:
+
+Use the element type in `resultType` (`java.lang.Long`). Recognise the signature: `CollectionWrapper.findProperty`
+in the stack means mapping configuration, not connection/schema. Lock the class of defect mechanically with the
+existing `MapperXml*GuardTest` family (reads XML text with a regex; no DB, no new dependency) rather than inventing
+a new mechanism.
+
+Lesson:
+
+A single-column query must declare an element type, never a container. Result-mapping defects surface only on
+non-empty results, and their error text misdirects to the database; the stack frame is the reliable discriminator.
+
+Scope:
+
+- MyBatis mapper XML in migration/reporting queries
+- Any `resultType` on a `select distinct`/single-column projection
+
+Instance: knowledge-api `8ff97a6c` (fix), introduced by `2aa097dc`; mapper
+`BizResourceReplaceRecordPrivateMapper.xml:9`.

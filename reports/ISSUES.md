@@ -109,3 +109,18 @@
 | Boundary | 不动 KA 侧 7 天清理实现（KA 侧触发语义已由 T-029 对齐契约）；RM 实现须在 KA 修复上线后按同窗口语义设计 |
 | Acceptance | RM 侧提供旧引用清理实现及其触发入口（与 KA 7 天窗口同批），并有对应验收证据；或经裁定改为 `accept-risk`（旧引用长期保留） |
 | Gate Baseline | 不适用（能力缺失，非门禁面） |
+
+---
+
+## ISSUE-20261018-01 — `format-check` 的提交信息 leg 实际从未执行
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | develop（Experience Inbox 候选 `20261015-t027-mapper-resulttype.md` 第 2 条；源核验 2026-10-18） |
+| Evidence | 读源码实证：① `ai-system/tools/format-check.py:497` 注释表明 `--changed` 语义仅针对 `.java`，纯 XML/mapper 改动在 Gate Runner 上得到 `not-applicable (changed:0)`，属覆盖面外而非假通过；② `--check-commit` 段位于 `:602-604`「0 个改动 .java 即早退」之后（`:620`），提交后工作树干净时整条 leg 不执行。净效果：`ai-system/governance/standards/common/commit-content.md` 的提交 subject 约定没有被任何门禁实际覆盖 |
+| Target | `ai-system/tools/format-check.py`（覆盖判定与 leg 顺序） |
+| Boundary | 不改变现有 Java 格式检查的判定语义；不改提交信息规则本身；不为 XML 引入新的格式化要求 |
+| Acceptance | ① 非 Java 改动时输出明确的"该 leg 不适用（无 .java）"而非静默 `changed:0`；② `--check-commit` 在目标提交存在时必定执行（不被早退跳过），并有回归测试证明"提交后复跑仍校验该提交"；③ `check.py` PASS |
+| Gate Baseline | `check.py PASS（2 warning）@ 62e3621` |

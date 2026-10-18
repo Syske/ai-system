@@ -166,3 +166,38 @@ Scope:
 - **Discipline**: "key" is the most per-layer-named word in a cross-system chain. A contract locks field names,
   not business meaning. When ≥2 candidate fields exist, derive the answer from the read-side parsing code
   (`BizCourseResourceService.java:5248-5252`), never from a doc comment.
+
+## [Integration] JMS: checked vs unchecked exceptions hide behind similar API names
+
+Date: 2026-10-15
+
+Priority: P2
+
+Context:
+
+Review judged `LoginNotificationService.senTopicMessage`'s `throws Exception` redundant, on the basis that
+`JmsTemplate#convertAndSend` throws Spring's unchecked `JmsException`. Removing it failed to compile.
+
+Problem:
+
+The checked exception came from a *different* API called inside the same catch block:
+`ActiveMQTopic#getTopicName()` inherits `javax.jms.Topic#getTopicName() throws JMSException`. Two similarly
+named APIs sit on opposite sides of the checked/unchecked divide, so judging from the originally-thrown
+method's signature is unsound.
+
+Solution:
+
+`javap` both jars before touching `throws`/try-catch, covering every call inside the block, not only the one
+that threw. Replace `getTopicName()` with `ActiveMQDestination#getPhysicalName()` (unchecked, same value for
+`ActiveMQTopic`), then restore the three `throws Exception` clauses.
+
+Lesson:
+
+Removing a `throws` or a try-catch is a whole-block judgement. Verify the exception signature of every call
+that would become uncovered; never infer from the method that originally threw. Evidence form: `javap` output
+per class, recorded in the finding.
+
+Scope:
+
+- Spring JMS + ActiveMQ clients
+- Any "remove redundant throws" review comment
