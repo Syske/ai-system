@@ -30,7 +30,7 @@ Purpose
 
 6. AI Coding Rules
 
-7. Karpathy Guidelines
+7. Karpathy Guidelines — **reference only, not loaded** (binding rules: ai-coding-rules)
 
 8. Runtime Required Standards
 

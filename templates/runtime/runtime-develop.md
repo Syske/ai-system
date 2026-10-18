@@ -129,8 +129,8 @@ During context loading / investigation:
 
 During investigation / inference, if a **contradiction** is found — spec vs
 contract vs Task Card vs existing code conflicts, missing requirements,
-ambiguous behavior, or architecture uncertainty (AI_OPERATING_RULES Stop
-Conditions / karpathy Stop Conditions):
+ambiguous behavior, or architecture uncertainty (AI_OPERATING_RULES
+§Failure Handling / §Change Control):
 
 - STOP immediately. Do NOT auto-resolve, do NOT fold it into the plan by
   self-inference, do NOT keep investigating around it.
@@ -154,7 +154,7 @@ Output:
 - Risks
 - Test Strategy
 - Method-Granularity Design Summary (P50): for design-critical methods (interface/contract surface) — signature, return granularity & failure-branch representation, resource/error semantics (refactor / resource-class cards extend to internal critical semantics: finally/reset, key state transitions)
-- Reuse Decision (P50): every planned method marked reuse / extend / new — after a mandatory existing-implementation scan (REPOSITORY_FIRST / karpathy Read Existing Code); discovered similar implementations surface an explicit reuse decision for confirmation (no silent copy or re-implementation)
+- Reuse Decision (P50): every planned method marked reuse / extend / new — after a mandatory existing-implementation scan (REPOSITORY_FIRST / ai-coding-rules Rule 7 Prefer Reuse); discovered similar implementations surface an explicit reuse decision for confirmation (no silent copy or re-implementation)
 
 Wait for confirmation. Present the confirmation request in the system language (config/menu.yaml → locale). The plan confirmation includes the method-granularity design summary: AI self-checks the plan against the P49 checklists (return-granularity / non-necessary entities) first, then presents. <!-- @keep -->
 

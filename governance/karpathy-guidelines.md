@@ -2,17 +2,23 @@
 
 Version: 1.0
 
-Status: Global Governance
+Status: **Reference only — NOT loaded**
 
 ---
 
 # Purpose
 
-These guidelines define the mandatory engineering principles for every AI-generated code change.
+This is a **reference / teaching document**, not a loaded rule set. The loader
+does not load it and no runtime inherits it (2026-10-18).
 
-All workflows, skills and agents MUST comply with these rules.
+The binding rules for AI-generated code live in:
 
-These guidelines are global and immutable during normal development.
+- `governance/AI_OPERATING_RULES.md` (behavior, change control, validation)
+- `governance/SOURCE_OF_TRUTH.md` (authority order)
+- `governance/standards/common/ai-coding-rules.md` (Rules 1–20, Always Load)
+
+Anything below that is not covered there is illustrative, not binding. Where the
+two disagree, the loaded rules win — this file carries no authority.
 
 ---
 

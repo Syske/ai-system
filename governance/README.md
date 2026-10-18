@@ -24,7 +24,7 @@ Quality gates, policies, naming conventions, and review standards for the AI rep
 | `repo-lint.md` | Structural naming rules for all components |
 | `review-standard.md` | Skill review workflow and checklists |
 | `violation-rules.md` | Violation severity classification |
-| `karpathy-guidelines.md` | Coding guidelines to reduce LLM mistakes |
+| `karpathy-guidelines.md` | Coding guidelines — **reference only, not loaded** (binding: `standards/common/ai-coding-rules.md`) |
 | `DIRECTORY-RESPONSIBILITY.md` | Per-directory responsibilities, new-asset decision tree, violation handling |
 
 ## Policies

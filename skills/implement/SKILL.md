@@ -196,7 +196,7 @@ Before coding:
    (interface/contract surface) — signature, return granularity
    & failure-branch representation, resource/error semantics; plus the Reuse
    Decision from a mandatory existing-implementation scan (REPOSITORY_FIRST /
-   karpathy Read Existing Code): each planned method marked reuse / extend /
+   ai-coding-rules Rule 7 Prefer Reuse): each planned method marked reuse / extend /
    new; discovered similar implementations surface an explicit reuse decision
    (no silent copy or re-implementation). Self-check the plan against the P49
    checklists (return-granularity / non-necessary entities-methods) before
