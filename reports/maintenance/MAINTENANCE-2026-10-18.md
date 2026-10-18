@@ -406,7 +406,7 @@ GREEN (<40%) — normal; deep reasoning OK
 | ⑤ | `karpathy-guidelines` 口号集 | **已处置（C）** | 实测**不加载**：Always-Load 清单无它、16 个 runtime 无加载语句 → 删除的运行时收益为 0。真实病灶是 **6 处把它当已加载权威的悬空指针**。处置：文件头改为「Reference only — NOT loaded」并指明绑定规则；`runtime-develop`×2、`aic-task`×2、`implement`×2 的指针改指 `ai-coding-rules Rule 7` / `AI_OPERATING_RULES §Communication`；`standards-loader` 第 7 项与 `governance/README` 标注 reference。A/B（迁移/瘦身）按收益不足暂不做 |
 | ⑥ | 8 个 workflow 重复"勿载全仓" | **已删除** | 逐条问"是否提供别处没有的东西"：SSOT 在 Always-Load 的 `CONTEXT_LOADING`，上一行 *only* 已排除全仓加载 → 无独立价值。删 8 行；`code-review` / `change-impact` 的变体带 "or every branch" 额外约束，保留 |
 | ⑦ | `runtime-base` Runtime State / APIs | **已处置（标注降级）** | 实测仅 **2/276 行**（`@keep`）进入 prompt，生成 prompt 中 Runtime State/APIs/Responsibilities **全部为 False**。作为"契约"无价值（不是契约），作为"设计说明"有价值 → 加 Scope 说明（99% 是意图、非执行子系统；无运行时对象/状态机/API），并在 State、APIs 两节就地注明"无状态存储 / 非可调用 API" |
-| ⑧ | Answer-Layer Nudge 计数约束 | 待核 | — |
+| ⑧ | Answer-Layer Nudge 计数约束 | **已压缩（B）** | 190 份日志 0 次触发；成本每次 ~500 tok。属**用户面行为**，不留痕是设计使然，故不能仅凭"无日志"判定无价值 → 保留意图、压缩表述：1,610 → 581 字符（−约 320 tok/run），删掉"每会话一次 / <120 字符"等不可计数项与 6 类排除清单，保留触发条件与"沉默是默认" |
 
 **② 的观察命令**（下轮维护直接跑，无需新工具）：
 
