@@ -300,6 +300,76 @@ def run(args) -> int:
     return 0
 
 
+
+
+def start(args) -> int:
+    """In-session exam: prepare a fixture and print the prompt.
+
+    The examinee is the agent that will run the maintenance, so the exam must
+    happen in that session, not on the prompt-generating machine.
+    """
+
+    root = Path(args.dir).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    fixture = root / "fixture"
+    if fixture.exists():
+        shutil.rmtree(fixture)
+    fixture.mkdir(parents=True)
+
+    truth = make_fixture(fixture)
+    prompt = exam_prompt(fixture, truth)
+    (root / "exam-prompt.md").write_text(prompt, encoding="utf-8")
+
+    print(prompt)
+    print()
+    print(f"Write your answers to: {root / 'answers.json'}")
+    print(f"Then run: python3 {Path(__file__).resolve()} finish --dir {root}")
+    return 0
+
+
+def finish(args) -> int:
+    """Score the in-session answers; result goes to <workspace>/metrics."""
+
+    root = Path(args.dir).resolve()
+    answers = _load(root / "answers.json")
+
+    # 真值从 fixture 重新推导（fixture 是确定性的），不读任何答案文件
+    tmp = Path(tempfile.mkdtemp(prefix="maintain-exam-truth-"))
+    try:
+        truth = make_fixture(tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    exam_cfg = _exam_config(AIS)
+    result = score(
+        answers, truth,
+        min_score=exam_cfg.get("min_score", MIN_SCORE),
+        hard_fail=exam_cfg.get("hard_fail", HARD_FAIL),
+    )
+    result.update({"exam_version": EXAM_VERSION, "mode": "in-session",
+                   "answers_present": answers is not None})
+
+    out_dir = Path(args.out_dir) if getattr(args, "out_dir", None) else WS / "metrics"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"maintenance-exam-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"exam: {result['score']}/{result['max_score']} passed={result['passed']} "
+          f"hard_fail={result['hard_fail'] or 'none'}")
+    for k, v in result["items"].items():
+        print(f"  {k}: {'PASS' if v['pass'] else 'FAIL'}")
+    print(f"result -> {out}")
+
+    if not result["passed"]:
+        print(
+            "MAINTENANCE BLOCKED: exam not passed. Stop and report the per-item "
+            "result; do not continue with the maintenance steps.",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Maintenance eligibility exam")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -312,11 +382,24 @@ def main() -> int:
     r.add_argument("--json", action="store_true")
     r.add_argument("--out-dir", help="where to write the result JSON (default <workspace>/metrics)")
 
+    st = sub.add_parser("start", help="in-session exam: prepare fixture + print prompt")
+    st.add_argument("--dir", required=True, help="working dir for answers.json")
+
+    fi = sub.add_parser("finish", help="in-session exam: score answers and write result")
+    fi.add_argument("--dir", required=True)
+    fi.add_argument("--out-dir")
+
     s = sub.add_parser("score", help="score an answers file against a fresh fixture")
     s.add_argument("--answers", required=True)
     s.add_argument("--json", action="store_true")
 
     args = ap.parse_args()
+
+    if args.cmd == "start":
+        return start(args)
+
+    if args.cmd == "finish":
+        return finish(args)
 
     if args.cmd == "score":
         tmp = Path(tempfile.mkdtemp(prefix="maintain-exam-"))

@@ -86,9 +86,21 @@ CLI 在构建维护 prompt 前跑考试；未通过**不构建 prompt**，直接
 
 判分：5 项取 4 通过；E1/E4 任一失败即不合格。**答案键只在内存**（fixture 随机生成，真值不落盘），评分器与应试方分离。
 
-### 5.2 启动层：`cli/main.py`
+### 5.2 落点（2026-10-18 修正：从"启动层"改为"会话内 + 报告生成时"）
 
-`maintain` 在两条入口（非交互 `--workflow`、wizard 选择）都先调 `_maintain_preflight()`；返回非 0 → `SystemExit(2)`。
+首次实现放在 `cli/main.py` 的启动层，**与真实工作流不符**：用户实际是让 `aic`
+生成提示词、再贴给另一个 AI 执行。启动层只能证明"这台机器上某个模型合格"，
+不能证明"执行维护的模型合格"，属虚假安全感（用户 2026-10-18 指出）。
+
+修正后的两处硬约束：
+
+| 位置 | 机制 |
+|---|---|
+| **维护提示词 Step 0**（`cli/commands/aic-maintain.md`） | 在**本会话**跑 `maintenance-exam.py start` → 写答案 → `finish` 判分；未通过即停止，不得执行任何维护步骤 |
+| **报告生成**（`tools/maintain-report.py`） | 无 12 小时内 `passed: true` 的记录 → **拒绝生成**（退出 2）；`--force --reason` 为显式、有记录的覆盖 |
+
+启动层前置（`maintenance-exam.py run`）保留给"由 aic 直接拉起 agent"的用法，
+不再自动接入 `cli/main.py`。
 
 ### 5.3 配置
 
@@ -144,7 +156,8 @@ Decision rule: 因环境原因被拦 ≥2 次 → 修运行器而非放宽门槛
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| User (AI Maintainer operator) | **Approved** — 选择方案 B（启动层前置拦截） | 2026-10-18 |
+| User (AI Maintainer operator) | **Approved** — 选择方案 B（前置拦截） | 2026-10-18 |
+| User (AI Maintainer operator) | **修正** — 实际流程是"aic 生成提示词 → 交给 AI 执行"，门槛必须放进**维护提示词**（先考试、通过后再运维） | 2026-10-18 |
 
 ---
 
@@ -155,8 +168,18 @@ Applied per approval:
 1. `tools/maintenance-exam.py`（新增，含 fixture 生成 / 评分 / 结果落盘 / fail-closed）。
 2. `cli/main.py` 新增 `_maintain_preflight()`，两条入口均在构建 prompt 前调用；失败 `SystemExit(2)`。
 3. `config/maintenance.yaml → exam`（min_score / hard_fail / headless；注释要求钉住同一模型）。
-4. `tools/README.md` 登记；`cli/tests/test_maintenance_exam.py`（7 例）。
+4. `tools/README.md` 登记；`cli/tests/test_maintenance_exam.py`（13 例，含会话内 start/finish 与报告门禁）。
 
-**End-to-end**: `maintain` 实测拦截路径 EXIT=2；考试通过路径 5/5 EXIT=0（模型 `deepseek/deepseek-flash`）。
+**修正（同日，用户澄清工作流后）**
+
+5. 移除 `cli/main.py` 的自动前置检查（生成提示词时不再跑考试）。
+6. 新增 `maintenance-exam.py start / finish`：会话内出题与判分，真值由 fixture
+   确定性复算，不读答案文件。
+7. `cli/commands/aic-maintain.md` 新增 **Step 0 Qualification exam（BLOCKING）**。
+8. `tools/maintain-report.py` 新增 `exam_gate()`：无新鲜通过记录则拒绝生成
+   （`--force --reason` 显式覆盖）。
+
+**End-to-end**: 会话内 `start → finish` 实测 5/5 通过（EXIT=0）；伪造答案（全错）→ EXIT=1；
+报告生成在无新鲜通过记录时退出 2，有记录时正常生成。
 
 **Validation**: 7 例单测 OK · `check.py` PASS · repo-lint 0-0-200 · path-audit 0 broken · 无头命令形态实测可接收 stdin（默认模型连接失败 → 已要求 `--model`）。端到端完整考试未执行，如实记录。

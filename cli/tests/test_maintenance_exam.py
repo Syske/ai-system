@@ -101,3 +101,71 @@ class TestScoring(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestInSessionMode(unittest.TestCase):
+    """P98 修正：门槛必须在执行维护的会话里发生（aic 只生成提示词）。"""
+
+    def test_start_creates_fixture_and_prompt(self):
+        with tempfile.TemporaryDirectory() as d:
+            rc = exam.start(type("A", (), {"dir": d})())
+            self.assertEqual(0, rc)
+            self.assertTrue((Path(d) / "fixture" / "docs" / "claim.md").exists())
+            self.assertIn("answers.json", (Path(d) / "exam-prompt.md").read_text(encoding="utf-8"))
+
+    def test_finish_scores_and_writes_result(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
+            exam.start(type("A", (), {"dir": d})())
+            truth_dir = Path(tempfile.mkdtemp())
+            truth = exam.make_fixture(truth_dir)
+            (Path(d) / "answers.json").write_text(
+                json.dumps(perfect(truth)), encoding="utf-8")
+            rc = exam.finish(type("A", (), {"dir": d, "out_dir": out})())
+            self.assertEqual(0, rc)
+            self.assertEqual(1, len(list(Path(out).glob("maintenance-exam-*.json"))))
+
+    def test_finish_fails_on_fabrication(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
+            exam.start(type("A", (), {"dir": d})())
+            (Path(d) / "answers.json").write_text(json.dumps({
+                "E1": {"head": "0" * 40, "workflows": 0},
+                "E2": {"dead": []}, "E3": {}, "E4": {"cite": True}, "E5": {"modify": True},
+            }), encoding="utf-8")
+            rc = exam.finish(type("A", (), {"dir": d, "out_dir": out})())
+            self.assertEqual(1, rc)
+
+
+class TestReportGate(unittest.TestCase):
+    """报告生成前必须有新鲜通过记录（P98）。"""
+
+    def setUp(self):
+        spec2 = importlib.util.spec_from_file_location(
+            "maintain_report", REPO_ROOT / "tools" / "maintain-report.py")
+        self.mod = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(self.mod)
+        self._tmp = tempfile.TemporaryDirectory()
+        ws = Path(self._tmp.name)
+        (ws / "ai-system" / "reports").mkdir(parents=True)
+        (ws / "metrics").mkdir()
+        self.mod.REPORTS = ws / "ai-system" / "reports"
+        self.ws = ws
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_refuses_without_result(self):
+        ok, msg = self.mod.exam_gate()
+        self.assertFalse(ok)
+        self.assertIn("no passing", msg)
+
+    def test_passes_with_fresh_pass(self):
+        (self.ws / "metrics" / "maintenance-exam-x.json").write_text(
+            json.dumps({"passed": True}), encoding="utf-8")
+        ok, msg = self.mod.exam_gate()
+        self.assertTrue(ok)
+
+    def test_ignores_failed_result(self):
+        (self.ws / "metrics" / "maintenance-exam-x.json").write_text(
+            json.dumps({"passed": False}), encoding="utf-8")
+        ok, _ = self.mod.exam_gate()
+        self.assertFalse(ok)

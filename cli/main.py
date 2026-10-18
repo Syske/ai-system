@@ -140,35 +140,6 @@ def _run_interactive(builder, args, name, mode=None, project=None):
         return None
 
 
-_KNOWN_AGENTS = {"opencode", "pi", "claude", "codex", "qoder", "aider", "gemini"}
-
-
-def _maintain_preflight(agent="opencode"):
-    """P98：维护资格考（启动层前置拦截）。
-
-    没通过（或无法执行）就**不构建维护 prompt**，直接终止。
-    fail-closed：没有无头运行器时不允许继续，避免"跳过考试仍能维护"。
-    """
-
-    root = Path(__file__).resolve().parents[1]
-    tool = root / "tools" / "maintenance-exam.py"
-
-    print()
-    print("维护资格考（P98）：未通过将终止本次维护。")
-
-    code = subprocess.call(
-        [sys.executable, str(tool), "run", "--agent", agent, "--repo-root", str(root)]
-    )
-
-    if code != 0:
-
-        print()
-        print("⛔ 维护资格考未通过或无法执行 —— 本次维护已终止。")
-        print("   原因与逐项结果见控制台输出与 <workspace>/metrics/maintenance-exam-*.json")
-
-        raise SystemExit(2)
-
-
 def main():
 
     parser = argparse.ArgumentParser()
@@ -291,10 +262,6 @@ def main():
 
     builder = PromptBuilder(environment=getattr(args, "environment", None))
 
-    if getattr(args, "workflow", None) == "maintain":
-
-        _maintain_preflight()
-
     if args.workflow in _INTERACTIVE_COMMANDS:
 
         result = _run_interactive(
@@ -348,13 +315,6 @@ def main():
                     ).run()
                 )
 
-                if name == "maintain":
-
-                    _agent = launch if isinstance(launch, str) else ""
-
-                    _maintain_preflight(
-                        agent=(_agent if _agent in _KNOWN_AGENTS else "opencode")
-                    )
 
             except (EOFError, KeyboardInterrupt):
 

@@ -104,7 +104,8 @@ class TestMaintainReport(unittest.TestCase):
         target.parent.mkdir(parents=True)
         target.write_text("existing", encoding="utf-8")
 
-        sys.argv = ["maintain-report.py", "--date", "2099-01-01"]
+        sys.argv = ["maintain-report.py", "--date", "2099-01-01",
+                    "--force", "--reason", "unit test"]
         rc = self.report.main()
         self.assertEqual(rc, 0)
         self.assertEqual(
@@ -115,7 +116,8 @@ class TestMaintainReport(unittest.TestCase):
     def test_generates_when_missing(self):
         self.report.REPORTS = Path(self._tmp.name) / "reports"
         self.report.REPORTS.mkdir(parents=True)
-        sys.argv = ["maintain-report.py", "--date", "2099-01-02"]
+        sys.argv = ["maintain-report.py", "--date", "2099-01-02",
+                    "--force", "--reason", "unit test"]
         rc = self.report.main()
         self.assertEqual(rc, 0)
         target = self.report.REPORTS / "maintenance" / "MAINTENANCE-2099-01-02.md"

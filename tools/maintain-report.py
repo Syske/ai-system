@@ -195,11 +195,62 @@ def render(date):
     )
 
 
+
+def exam_gate(max_age_hours=12):
+    """P98：报告生成前必须有本次运行的新鲜通过记录。
+
+    返回 (ok, message)。ok=False 时 main 拒绝写报告（--force 可覆盖，须给理由）。
+    """
+
+    import json
+    import time
+
+    metrics = REPORTS.parent.parent / "metrics"  # <workspace>/metrics（仓库外）
+    if not metrics.is_dir():
+        return False, f"no metrics dir: {metrics}"
+
+    now = time.time()
+    fresh = []
+    for path in sorted(metrics.glob("maintenance-exam-*.json")):
+        age_h = (now - path.stat().st_mtime) / 3600
+        if age_h > max_age_hours:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if data.get("passed") is True:
+            fresh.append((path.name, round(age_h, 2)))
+
+    if fresh:
+        name, age = fresh[-1]
+        return True, f"exam pass: {name} ({age}h ago)"
+
+    return False, (
+        "no passing qualification exam within "
+        f"{max_age_hours}h. Run the exam first:\n"
+        "  python3 tools/maintenance-exam.py start --dir <workspace>/temp/maintain-exam\n"
+        "  # answer, then:\n"
+        "  python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--date", required=True, help="报告日期 YYYY-MM-DD")
     parser.add_argument("--dry-run", action="store_true", help="只打印不写盘")
+    parser.add_argument("--force", action="store_true",
+                        help="跳过资格考检查（必须同时给 --reason）")
+    parser.add_argument("--reason", default="")
     args = parser.parse_args()
+
+    ok, msg = exam_gate()
+    if not ok:
+        if not args.force or not args.reason.strip():
+            print(f"REFUSED: {msg}", file=sys.stderr)
+            print("Override (recorded): --force --reason '<why>'", file=sys.stderr)
+            return 2
+        print(f"WARNING: exam gate bypassed — {args.reason}")
 
     content = render(args.date)
 
