@@ -60,6 +60,11 @@
     `confluence_create_page(content_format="storage")`（直接以 storage HTML 建页）需回落到库函数
     `upload_confluence_image.create_page(...)`。
   → 两缺口都可在 `confluence-markdown-publisher` 内补齐（加 `--parent-id` / 加 create-from-storage 入口），**属结构改动，仅建议**。
+  - **G3｜create 主路径不携带模板样式（2026-10-19 追加，用户追问后核实）**：`template_content.md` 是 **Markdown** 副本
+    （管道表格），create 经 `markdown` 库渲染（实测输出 `<table><thead><tbody>`，**无 `class` / 无 `<colgroup>` 宽度**）；
+    而模板页 `595684344` 实测 storage 含 `colgroup`×16 / `fixed-table`×5 / `relative-table`×2 / `style="width`×26。
+    → **走 Markdown 路径建出的页，表格样式与模板不一致**（`WIKI-TABLES.md` 第 1 节即警告「缺 `<col>` 宽度会挤窄」）。
+    因此本次 B1 只是「把规范与工具备齐」，**并未保证 create 输出保留模板样式**（update 路径读回现页做定点替换，未触碰章节的样式天然保留）。
 
 - **M2｜用户身份/Review 人来源不统一**
   creater 用**本地配置** `~/.beisen-hotfix-onepage.json`（`user_name`/`repo_root`/`reviewer`），
@@ -147,9 +152,9 @@
 > 结构性改动一律**仅建议**（OPERATIONS 11：Analyze → Propose → Review → Approve）；
 > 需用户逐项确认后才落地。
 
-### 建议（待裁定，未执行）
+### 建议（状态见「决策与实施记录」；第 1 项已裁定为方案 A 并执行，2–5 项部分随 B5 落地）
 
-1. **【需你裁定｜关键】** `beisen-hotfix-onepage-creater` 的接入形态：
+1. **【已裁定｜方案 A 并入 hotfix-test-doc，已执行 B1–B6】** `beisen-hotfix-onepage-creater` 的接入形态：
    - **方案 A（推荐）｜并入 `hotfix-test-doc`**：把 creater 的增量资产
      （`WIKI-TABLES.md` 表格/storage 规范、Review 人配置、更新模式禁改章节白名单、5 维自检）
      收编进既有扩展，MCP→脚本，**不新增平铺扩展**。理由：单实现、单维护线，符合「最小变更 / 不搬职责」。
@@ -163,9 +168,34 @@
 5. **【提案处置】** 15 个 open proposal + 4 个 open action item 为存量（见 §三）；
    本次不逐项处置，建议在原属的 weekly/monthly 巡检中按 `reports/PROPOSALS.md` 逐条给出 approve/implement/reject/defer。
 
-### 已执行（本轮，非结构性）
+### 决策与实施记录（本轮）
 
-- 无 ai-system / extensions 代码改动。仅写：本报告 + 资格考记录 + P71 5.9 快照（均为 sanctioned 输出）。
+**用户裁定**：**方案 A —— 并入 `hotfix-test-doc`**（2026-10-19，逐项确认「全量执行 B1–B6」）。授权后实施批次落于 `extensions` 仓（提交 **`33622c3`**，10 文件 +497/−11）：
+
+| 批次 | 落点 | 说明 |
+|---|---|---|
+| B1 | `extensions/hotfix-test-doc/references/wiki-tables.md`（新） | 移植 creater 的 storage 表格/XHTML 规范（8 表 / `<col>` 宽度 / thead·tbody / 标签重叠坑 / XML 良构预校验） |
+| B2 | `extensions/hotfix-test-doc/references/mcp-to-scripts.md`（新） | MCP → 本地脚本对齐映射（Confluence + Codeup）+ 未吸收项与理由 |
+| B3 | `extensions/hotfix-test-doc/skills/update/SKILL.md` | 并入 §4.5 禁改章节白名单 + 变更类型映射 + 章节级 diff 确认 + 整页写回 |
+| B4 | `extensions/hotfix-test-doc/skills/create/SKILL.md` | 并入 §5.5 5 维业务测试自检 + 表格前必读 wiki-tables |
+| B5 | `extensions/confluence-markdown-publisher`（scripts + SKILL.md） | 补 **G1**（`get_confluence_page_tree.py --parent-id`）+ **G2**（新增 `create_confluence_page.py`，storage HTML 建页） |
+| B6 | `hotfix-test-doc` / `confluence-markdown-publisher` 两处 `OPTIMIZATION_LOG.md` | 记录本次吸收/增强决策 |
+
+**未做**：不改 `hotfix-test-doc` 标题格式（`verify_hotfix_page.py` 依赖既有正则）；**M2**（身份/Review 人来源统一）未吸收，另留一轮。
+**未闭合**：**G3**（create 主路径仍走 Markdown→HTML，不携带模板 `<colgroup>`/class 样式）——B5 的 G2 使「以模板 storage 为底建页」成为可行，但**尚未改 create 流程**，是否实施待用户裁定。
+**连带小修**：`confluence-markdown-publisher/SKILL.md` 环境示例占位 `CONFLUENCE_PERSONAL_TOKEN=<token>` 被 extensions 脱敏门禁误判 HIGH → 改 `${CONFLUENCE_PERSONAL_TOKEN}` 形式（仅占位示例，非真实凭据）。
+
+#### 实施验证（证据）
+
+- `python3 -m py_compile get_confluence_page_tree.py create_confluence_page.py` → **OK**
+- `get_confluence_page_tree.py --help` → `(--page-title X | --parent-id Y)` 互斥必选（既有 `--page-title` 用法不变）
+- **真实 wiki 只读冒烟**：`--parent-id 595667278` → 返回 4 个子页（`HotFix归档` / `26.08` / `26.09` / `26.10 Hotfix 一页纸`），exit 0；`--page-title "26.10 Hotfix"` → 返回 `693662928 26.10 Hotfix 一页纸`（既有路径**无回归**）
+- `python3 ai-system/tools/extensions-lint.py` → `0 errors, 1 warnings`（既有 `yapi-openapi`，未新增）
+- `extensions` pre-commit 全绿（extensions-lint + 脱敏扫描 `staged files clean`）
+
+### 已执行（ai-system 侧，非结构性）
+
+- 本报告 + `reports/README.md` 索引登记 + `config/maintenance.yaml` last_findings + 资格考记录 + P71 5.9 快照（均为 sanctioned 输出）。
 
 ---
 

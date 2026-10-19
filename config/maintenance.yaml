@@ -62,7 +62,15 @@ last_findings:
   恢复点：工作树 clean · 提交停在 `9c18763` · 增量基线 `head=9c18763`。
 - >-
   **on-demand 专项（2026-10-19 傍晚，Scope = extensions）**：评估 `coolcollege-skills/skills/beisen-hotfix-onepage-creater`
-  接入 extensions 并「把其中的 MCP 切换为本工作区已有能力」。**本次零修复动作**（全部为建议，待用户裁定）。
+  接入 extensions 并「把其中的 MCP 切换为本工作区已有能力」。**用户裁定方案 A（并入 hotfix-test-doc）并授权后，已实施校验批次 B1–B6 于 extensions 仓（提交 `33622c3`）**：
+  G1（`--parent-id` 列子页）/ G2（`create_confluence_page.py` storage 建页）已闭合；creater 增量资产
+  （表格/storage 规范、更新禁改白名单、5 维自检）已收编；**M2 身份/Review 人来源**未吸收，另留一轮。
+  **G3（用户追问后核实，追加）**：create 主路径仍走 Markdown→HTML，**不携带模板 `<colgroup>`/class 样式**
+  （`template_content.md` 为管道表格，`markdown` 库实测输出无 class/colgroup；模板页 `595684344` 实测含
+  `colgroup`×16/`fixed-table`×5/`relative-table`×2）—— B1 仅备齐规范与工具，**未保证 create 保留样式**；
+  是否改为「以模板 storage 为底建页」待裁定。
+  实施验证：两脚本 `py_compile` OK；`--parent-id 595667278` 真实 wiki 只读冒烟返回 4 子页、`--page-title` 无回归；
+  extensions-lint 仍 0 error/1 warning（既有）；extensions pre-commit 全绿。
   **H1（高）能力重叠**：creater 与既有 `extensions/hotfix-test-doc` 同为「HotFix 一页纸」——同模板
   pageId `595684344`、同目录层级、同触发词；以独立平铺扩展接入会形成双实现 → 须先裁定「并入 vs 并列」。
   **H2（高）MCP 缺失**：creater 依赖 `wiki-jira`（Confluence）+ 云效（Codeup）两个本工作区未登记 MCP，
