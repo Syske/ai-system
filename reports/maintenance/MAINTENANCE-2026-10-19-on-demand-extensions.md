@@ -245,6 +245,16 @@
 
 > `coolcollege-skills` 属**另一团队的仓**，本仓不擅自改动；上表除 M3 外均转为 hand-over 建议。
 
+#### 颜色/样式保真门禁（追加：用户反馈「颜色未保留」后，`extensions` 提交 `b902227`）
+
+**根因（取证，D-REPRO）**：用户页 `722728242` **v1 出生即** `color:` 25→**0**、表格为 `class="fixed-table" data-layout="default" style="width: 100.0%;"` → 正文**被重新生成**，非模板复用。
+**证伪「MCP 兼容性更好」**：MCP 与 REST 同打 `/rest/api/content`，MCP 仅薄封装。**受控测试**（用户授权；测试页 `722728257`，用后即删 204→404）：以模板 storage 经 REST 建页 → 读回**逐字节 IDENTICAL**（colgroup 8/8、`relative-table` 2/2、颜色 4/4）；对照页 `722703899` 亦为模板原样。→ **通道等价，不是兼容性问题，是「正文怎么生成」**。
+
+**实施**：新增 `check_hotfix_storage.py`（发布前签名校验：`data-layout`=重生成；模板**表头颜色**必填橙/红丢失）→ 建页**只走方式 A** → `verify_hotfix_page.py` 加同签名断言；**巡检服务改为「一个服务一行」**（create/update/wiki-tables）。
+**验证**：check 正例 PASS / 反例（注入 `data-layout`+去色）**FAIL(exit1)**；verify `722728242` **FAIL**、`722703899`（模板一致）**PASS**（不误杀）。
+
+**⏳ 并发会话归因**：本批与另一会话提交 `71c380b`（配置路径可配置化 `onepage_config.py`，闭合 M2）**同期且互补**（改不同文件/行），**未覆盖**；两批最终 lint 0/0、pre-commit 全绿。
+
 ### 已执行（ai-system 侧，非结构性）
 
 - 本报告 + `reports/README.md` 索引登记 + `config/maintenance.yaml` last_findings + 资格考记录 + P71 5.9 快照（均为 sanctioned 输出）。
