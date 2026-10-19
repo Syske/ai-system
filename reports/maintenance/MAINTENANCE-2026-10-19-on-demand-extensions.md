@@ -257,6 +257,19 @@
 
 **追加（结构宏层，`a60c0d5`）**：样式其实是多层次；除「表格结构 / 行内颜色」外，**结构宏**（`ac:structured-macro`）也是样式。用户指出模板「上线变更完成后…」行有样式效果 → 实为 **`tip` 宏提示面板**（模板宏集合 `['tip']`，页面为空）。→ 签名校验**新增「宏名集合必保留」**；并修复用户页 `722728242` 补回 `tip` 宏（**v3→v4**，文字零改动）。至此门禁覆盖三层：表格结构（INFO）/ 行内颜色 / 结构宏（+ 无 `data-layout`）。
 
+#### 模板处理重构：令牌化 storage + 字段填充器（方案 1，`extensions` 提交 `7e65dc1`）
+
+**背景**：保真（取模板 storage）与高效填充（Markdown 渲染）长期对立；用户要求「既保效果、又高效替换、且省略 md 模板」，并声明 **模板非我们可控、不可修改**。
+
+**方案（本地派生，线上模板只读）**：
+- `sync_template.py`：拉线上模板 → 按**锚点**注入 16 令牌 + 捕获**行原型** → `templates/*.tokens.html`；`--check` **漂移检测**；锚点缺失 / XML 良构失败 → **硬失败**。
+- `fill_hotfix_storage.py`：字段 JSON → 替换令牌；`services`/`impacts`/`monitor` **生成表格行**（克隆模板行原型、`rowspan` 随服务数调整）；**自动跑签名校验**；残留 `{{}}` → 失败。
+- **删除 `template_content.md`**（Markdown 模板彻底移除）；`create` SKILL / `SKILL.md` / `README.md` 改「填字段」语义；`check_hotfix_storage.py` 增「残留令牌」拦截。
+
+**实测**：填充产物 8 表 / 8 `colgroup` / `relative-table`×2、表头颜色齐全、宏 `tip` 保留、**监控表 `rowspan="3"` 每服务一行**、残留令牌 0、`data-layout` 0 → **签名校验 PASS**；`sync_template.py --check` → 模板未变。
+
+**影响**：保真 ✅✅ / 填充 ✅✅ / 去 md ✅；模板漂移由 `--check` + 锚点断言兜底（模板被他人改 → 报警或硬失败，**不产出坏页**）。
+
 ### 已执行（ai-system 侧，非结构性）
 
 - 本报告 + `reports/README.md` 索引登记 + `config/maintenance.yaml` last_findings + 资格考记录 + P71 5.9 快照（均为 sanctioned 输出）。
