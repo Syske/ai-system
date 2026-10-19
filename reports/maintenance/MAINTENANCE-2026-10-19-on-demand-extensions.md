@@ -72,6 +72,7 @@
   并在「十、方案Review记录」「闭环六、Review人最终确认」**预填 Review 人**；
   `hotfix-test-doc` 用 **git author → Confluence 显示名映射**，Review 人留待发布后填写。
   → 对齐需统一「身份 / Review 人」单一来源（两处各持一套是漂移隐患）。
+  → **用户裁定「原 skill 即需求、无条件吸收」后已吸收**（A2）：优先读 `~/.beisen-hotfix-onepage.json`，缺失回退 git author 映射；Review 人预填 `{reviewer}`。
 
 - **M3｜`extensions-lint` 既有告警：`yapi-openapi` 缺 SKILL.md**
   该目录是**符号链接**，指向 `coolcollege-skills/yapi-openapi`（**旧的顶层布局**）；
@@ -206,6 +207,21 @@
 - **真实 wiki 只读冒烟**：`--parent-id 595667278` → 返回 4 个子页（`HotFix归档` / `26.08` / `26.09` / `26.10 Hotfix 一页纸`），exit 0；`--page-title "26.10 Hotfix"` → 返回 `693662928 26.10 Hotfix 一页纸`（既有路径**无回归**）
 - `python3 ai-system/tools/extensions-lint.py` → `0 errors, 1 warnings`（既有 `yapi-openapi`，未新增）
 - `extensions` pre-commit 全绿（extensions-lint + 脱敏扫描 `staged files clean`）
+
+#### 吸收批次（A1/A2/A4/A5，原则「原 skill 即需求、唯一改造=MCP→本地脚本」，`extensions` 提交 `60c06a0` + `6348a9f`）
+
+用户纠正：应**无条件吸收**原 skill，只把 MCP 换成本地脚本；此前把身份/Review 人/标题格式当差异项搁置是错的。补齐吸收：
+
+| 项 | 落点 |
+|---|---|
+| 原 skill 头部（triggers / 核心原则 / 关键 Wiki 地址含根目录 `595667278` / 本地配置 §0 / 模式判断） | `hotfix-test-doc/SKILL.md` |
+| 信息收集三轮（分析来源/服务分支/修复细节）· 标题格式 `YYYYMMDD - 问题简述HotFix - 姓名` · **Review 人预填** + 「Review 人≠Jira 评论人」· §8 上传附件 · 核心规则速查表 · 建页后记录 pageId | `skills/create/SKILL.md` |
+| **代码 / 分支 / PR 委派**（A4）：分支走 `plain` 预设、代码走 bugfix hotfix、PR 走 `codeup-submit-mr`（不重实现） | `skills/create/SKILL.md` §1.5 |
+| U1 页面定位优先级 · §4.6 取变更事实（不信记忆信仓库）· §4.7 更新自检 2 条 · 「不加更新记录行」 | `skills/update/SKILL.md` |
+| 标题**双格式兼容**（不破坏既有页与校验） | `scripts/verify_hotfix_page.py` |
+| 硬编码人名 → `{user_name}`；描述去外部扩展引用 | `skills/create/SKILL.md`、`README.md` |
+
+**验证**：标题正则实测两种格式均 PASS、无效格式 FAIL；`extensions-lint` 0 error/1 warning（未新增）；`py_compile` 无告警；`grep` 核对章节齐全、无新增硬编码人名。**A4 明确只委派不重实现**（分支格式与 ai-system `plain` 预设一致）。
 
 ### 已执行（ai-system 侧，非结构性）
 

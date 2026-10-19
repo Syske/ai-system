@@ -72,6 +72,12 @@ last_findings:
   与 `create_confluence_page.py`（storage 建页），create SKILL 增「方式 A 保样式 / 方式 B Markdown」分支，
   并同步 `get_confluence_page_tree.py` 副本（消除漂移）。实测 `fetch_hotfix_template.py` 拉取模板
   `version:20 / tables:8 / colgroups:8`、XML 良构 PASS → **建页可保留模板表格样式**。
+  **补充吸收（用户纠正原则「原 skill 即需求、无条件吸收，唯一改造=MCP→本地脚本」）**：此前被误当差异项搁置的
+  **本地配置 `~/.beisen-hotfix-onepage.json`（user_name/repo_root/reviewer）+ Review 人预填 + 标题格式
+  `YYYYMMDD - 问题简述HotFix - 姓名`**，以及 triggers/核心原则/三轮信息收集/模式判断/附件步骤/速查表/
+  U3 取变更事实/U6 不加更新记录行/更新自检，均已吸收（extensions 提交 `60c06a0` + `6348a9f`）；
+  **代码 / 分支 / PR 按 A4 委派**（`plain` 预设 + bugfix hotfix + `codeup-submit-mr`，不重实现）；
+  标题双格式兼容（不破坏既有校验）。**M2 随之闭合**。
   实施验证：两脚本 `py_compile` OK；`--parent-id 595667278` 真实 wiki 只读冒烟返回 4 子页、`--page-title` 无回归；
   extensions-lint 仍 0 error/1 warning（既有）；extensions pre-commit 全绿。
   **H1（高）能力重叠**：creater 与既有 `extensions/hotfix-test-doc` 同为「HotFix 一页纸」——同模板
