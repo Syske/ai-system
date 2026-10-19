@@ -119,8 +119,10 @@
 ## 七、吸收决策选项（已决策：派生扩展）
 
 > **决策结果（2026-10-16 后续）**：用户选择 **派生扩展**。已在 `extensions/codeup-submit-mr` 原生化落地——
-> `codeup-mr.py` 新增 `patches` / `comments` / `comment` / `comment-update` / `review` 子命令，
-> `SKILL.md` 增「Code Review (comments)」工作流；读路径经真实 MR 只读实测，写路径按官方文档实现（未实测）。
+> `codeup-mr.py` 新增 `patches` / `comments` / `comment` / `comment-update` / `comment-delete` / `review` 子命令，
+> `SKILL.md` 增「Code Review (comments)」工作流。读路径经真实 MR 只读实测；写路径已在真实 MR
+> （`coolcollege/backend/third-ability` MR 18）验证：新建全局/行内评论、线程回复（自动继承父评论类型）、
+> 标记已解决、删除评论均成功（`review` 结论未提交）。
 > 详见该扩展 `OPTIMIZATION_LOG.md` 与运行诊断 `logs/skill-source-20261016-115156.md`（追加阶段）。
 
 <!-- 以下为决策前的选项分析，保留作决策依据 -->

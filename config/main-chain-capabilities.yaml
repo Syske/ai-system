@@ -30,7 +30,11 @@ capabilities:
       enabled: true
   dev-setup: []
   develop: []
-  review: []
+  review:
+    - skill: codeup-submit-mr
+      path: extensions/codeup-submit-mr
+      desc: "Publish review findings to a Codeup MR as inline/global comments (approval-gated, one-shot batch submit): resolves repoId/localId from the MR URL, clones + diffs for accurate line anchors, and posts via codeup-mr.py"
+      enabled: true
   verify: []
   release:
     - skill: archive-ipd-workspace
