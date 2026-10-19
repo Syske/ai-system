@@ -16,7 +16,7 @@
 | quick-check | verdict **OK**（findings 0；Skills 39 / Files 39 / BLOCKERS 0 / ERRORS 0 / WARNINGS 199＝baseline，new 0） |
 | lint（repo-lint） | Skills 39 \| Files 39 \| BLOCKERS 0 \| ERRORS 0 \| WARNINGS **199**（baseline 199，new 0） |
 | path（path-audit） | files=271 refs=1059 placeholders=136 known_debt=3；**BROKEN 0**，无越界绝对路径 |
-| extensions（extensions-lint） | 0 errors, **1 warning**（`yapi-openapi: missing SKILL.md`，既有债，非本次引入） |
+| extensions（extensions-lint） | **0 errors, 0 warnings**（本轮 M3 修复后；修复前为 `1 warning: yapi-openapi missing SKILL.md`） |
 | check.py（门禁） | **PASS**（2 warnings：15 个 open proposal + 4 个 open action item，均为既有存量） |
 | maintain-delta --check | verdict=**NO_CHANGES**（自 2026-10-19 完整巡检后 ai-system 无提交变化） |
 
@@ -76,8 +76,10 @@
 
 - **M3｜`extensions-lint` 既有告警：`yapi-openapi` 缺 SKILL.md**
   该目录是**符号链接**，指向 `coolcollege-skills/yapi-openapi`（**旧的顶层布局**）；
-  同仓现已迁移到 `skills/yapi-openapi`（新布局）。属既有债，但**与本次同源**（coolcollege-skills 接入），
-  建议随本专项一并治理：重指向到 `skills/yapi-openapi` 或补 SKILL.md。
+  同仓现已迁移到 `skills/yapi-openapi`（新布局）。属既有债，但**与本次同源**（coolcollege-skills 接入）。
+  → **已治理（方案 B）**：`extensions/yapi-openapi` 由「指向**未跟踪**旧布局的绝对路径软链」改为**复制的真实目录**（自包含）。
+  核实依据：软链目标 `coolcollege-skills/yapi-openapi` **未被 git 跟踪**（杂散目录、无 SKILL.md）；受跟踪的是 `skills/yapi-openapi`。
+  结果：`extensions-lint` **0 errors 0 warnings**（原告警消除）。
 
 ### 低 / 信息（Low / Info）
 
@@ -165,8 +167,9 @@
    - **方案 C｜仅登记为可选外部能力**（`config/main-chain-capabilities.yaml`）不做内容对齐 —— **不满足**「切换为已有能力」，仅列出备选。
 2. **【先决｜两方案共性】** 补齐 Confluence 能力缺口 **G1（`--parent-id` 列子页）** 与 **G2（storage HTML 建页入口）**。
 3. **【对齐规范】** 统一「身份/Review 人」单一来源（M2）；建议以配置（`~/.ai-env` 或 skill 配置）为单一源，两种技能共用。
-4. **【同源治理】** 修复 `extensions-lint` 告警 M3（`yapi-openapi` 软链重指向 `skills/yapi-openapi` 或补 SKILL.md）；
-   对 L1 列出的同源重复技能（codeup-submit-mr / codeup-create-merge-request / beisen-confluence-wiki / jira-hotfix-wiki）统一裁定去留。
+4. **【同源治理｜部分已执行】** `extensions-lint` 告警 **M3 已修复**（方案 B：`yapi-openapi` 软链 → 复制的真实目录，lint 归零）。
+   对 **L1** 列出的同源重复技能（`codeup-submit-mr` / `codeup-create-merge-request` / `beisen-confluence-wiki` / `jira-hotfix-wiki`）：
+   经核查，`coolcollege-skills` 属**另一团队的仓**，我们**不擅自改动**——已产出**去留口径**（见下表），建议以「设计建议 / hand-over」形式交给对方；其中 `beisen-hotfix-onepage-audit` 为本仓**缺失的新能力**，列为后续**候选吸收**项。
 5. **【提案处置】** 15 个 open proposal + 4 个 open action item 为存量（见 §三）；
    本次不逐项处置，建议在原属的 weekly/monthly 巡检中按 `reports/PROPOSALS.md` 逐条给出 approve/implement/reject/defer。
 
@@ -222,6 +225,25 @@
 | 硬编码人名 → `{user_name}`；描述去外部扩展引用 | `skills/create/SKILL.md`、`README.md` |
 
 **验证**：标题正则实测两种格式均 PASS、无效格式 FAIL；`extensions-lint` 0 error/1 warning（未新增）；`py_compile` 无告警；`grep` 核对章节齐全、无新增硬编码人名。**A4 明确只委派不重实现**（分支格式与 ai-system `plain` 预设一致）。
+
+#### 同源治理（M3 已执行；L1 口径见下，`extensions` 提交 `2bcdd32`）
+
+**M3 已修复**：`extensions/yapi-openapi` 由「指向**未跟踪**旧布局的绝对路径软链」改为**复制的真实目录**（方案 B）。
+验证：`extensions-lint` **0 errors 0 warnings**；`py_compile scripts/yapi.py` OK；未携带 `.yapi-token.env` / `__pycache__`；`SKILL.md` 两处 token 占位改为 `your_token_here`（原形态被脱敏门禁误判 HIGH）。
+
+**L1 去留口径（跨仓，建议 hand-over；本仓不执行）**：
+
+| 项 | 位置 | 处置口径 |
+|---|---|---|
+| `codeup-submit-mr` | 两边 | 我方版本更新更全（含 Code Review/评论段、`codeup_mr_test.py`；`codeup-mr.py` 亦不同）→ 建议对方同步我方为准 |
+| `codeup-create-merge-request` | coolcollege | MCP（user-yunxiao）版建 MR，与 codeup-submit-mr 重复 → 建议废弃/合并 |
+| `jira-hotfix-wiki` | coolcollege | MCP 版一页纸，**硬编码 26.06/韩朋/孟政国** → 已被 hotfix-test-doc 取代，建议废弃 |
+| `beisen-confluence-wiki` | coolcollege | 776 行 MCP 版通用建页，与 confluence-markdown-publisher/tr5 重叠 → 建议评估收敛 |
+| `beisen-hotfix-onepage-creater` | coolcollege | 已并入 hotfix-test-doc → 对方标 superseded |
+| `beisen-hotfix-onepage-audit` | coolcollege | **本仓缺失的新能力**（一页纸↔代码 diff 双向对账 / 夹带 / 高危红灯）→ 列为后续**候选吸收** |
+| `yapi-openapi` | 两边 | 本仓已自包含；对方旧顶层副本**未被 git 跟踪** → 建议清理 |
+
+> `coolcollege-skills` 属**另一团队的仓**，本仓不擅自改动；上表除 M3 外均转为 hand-over 建议。
 
 ### 已执行（ai-system 侧，非结构性）
 

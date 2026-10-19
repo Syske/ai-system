@@ -78,6 +78,10 @@ last_findings:
   U3 取变更事实/U6 不加更新记录行/更新自检，均已吸收（extensions 提交 `60c06a0` + `6348a9f`）；
   **代码 / 分支 / PR 按 A4 委派**（`plain` 预设 + bugfix hotfix + `codeup-submit-mr`，不重实现）；
   标题双格式兼容（不破坏既有校验）。**M2 随之闭合**。
+  **同源治理**：**M3 已修复** —— `extensions/yapi-openapi` 由「指向**未跟踪**旧布局的绝对路径软链」改为**复制的真实目录**（自包含），
+  `extensions-lint` 归零（**0 errors 0 warnings**，提交 `2bcdd32`）。**L1** 重复/近似技能（`codeup-submit-mr`〔对方为旧版〕、
+  `codeup-create-merge-request`、`jira-hotfix-wiki`〔硬编码人名〕、`beisen-confluence-wiki`）属 `coolcollege-skills`（**另一团队的仓**），
+  本仓不擅改 → 转 **hand-over 去留口径**；其中 **`beisen-hotfix-onepage-audit`**（一页纸↔代码 diff 对账/夹带/高危红灯）为本仓**缺失的新能力**，列**后续候选吸收**。
   实施验证：两脚本 `py_compile` OK；`--parent-id 595667278` 真实 wiki 只读冒烟返回 4 子页、`--page-title` 无回归；
   extensions-lint 仍 0 error/1 warning（既有）；extensions pre-commit 全绿。
   **H1（高）能力重叠**：creater 与既有 `extensions/hotfix-test-doc` 同为「HotFix 一页纸」——同模板
