@@ -108,13 +108,16 @@
 
 **B5 处置依据（为何既不清洗也不只改阈值）**：199 = **182** 英文代码注释（33 文件 / ~9.5k 字符）+ **16** 无 workflow.md（39 个 skill 里只有 7 个有 workflow.md → 阈值 >80 行与实践错配）+ **1** Maven 字面量（半误报）。其中 182 条是 **10-10 用户裁定「留债登记，不清洗存量」+ P81（Implemented）提交期增量门禁**的存量面——清洗它们等于推翻已实施决策且零运行时收益；真正缺的是**语义**：一个数同时当「存量债务」与「新增信号」，必然二者皆失。P100 把二者分离，并顺带补上 full-run 门禁（原先 `--no-verify` / 非 staged 路径的新增告警无门禁）。外部依据（RuboCop `.rubocop_todo.yml` / ESLint bulk suppressions / golangci-lint `new-from-rev` / SonarQube Clean-as-You-Code）与**不采纳**项见 `reports/proposals/P100-LINT-BASELINE-FREEZE.md` §3.1。
 
-待择机（需裁定）：
+待执行（**已裁定**）：
 
-| # | 建议 | 说明 |
-|---|---|---|
-| B3 | `maintain-delta.py --record` 只在维护 run 收尾调用；实现/收尾会话不写基线 | M5；防「未审计提交被增量豁免」——属**纪律/流程**，无单点强制点，需裁定是加机器判据还是只写文档 |
-| B4 | **已实施**：M4 归因完成（溯源 `logs/skill-source-20261016-115156.md`），3 文件随本轮提交（ai-system `11b719d` 2 文件 + extensions `02c2115` 1 文件） | 见 §M4；证据：真机 MR-18 写路径验证 + 10 单测 |
-| B7 | `config/maintenance.yaml` 的 `last_findings` 无界增长（收尾时 **68 条**）；建议轮换/摘要（最近 N 条 + 历史归档） | 承接 P75 同类命题；**需设计裁定**（归档到哪、保留几条） |
+| # | 裁定与计划 | 难度 / 工作量（估） | 状态 |
+|---|---|---|---|
+| **B3** | **做**（方案：把 P98 的「新鲜资格考通过」判定提到 `runtime_state.py` 作为共享 `fresh_exam_pass()`，`maintain-delta --record` 无新鲜通过记录即拒写 + `--force --reason` 逃生口）—— 复用 `maintain-report.py::exam_gate` 与两工具已 import 的 `runtime_state`，无新机制 | 低 · **1 轮** | **挂起**（用户 2026-10-19 15:09 指示：18:00 后先执行 B3） |
+| **B7** | **做，方案 A**（语义修正）：`last_findings` 恢复“最近一次”语义 + 单条长度上限；旧条目**归档**（非删除：68 条中仅 41 条带 report/log 定位，27 条无定位且 `logs/` 机机不可恢复；归档同时满足 P72 保护路径要求）—— 需小工具（YAML round-trip 安全写块标量） + 索引登记 + 一次性迁移（先给清单待确认） | 中低 · **1–2 轮** | **挂起**（B3 完成后接着做） |
+| B4 | **已实施**：M4 归因完成（溯源 `logs/skill-source-20261016-115156.md`），3 文件随本轮提交（ai-system `11b719d` 2 文件 + extensions `02c2115` 1 文件） | — | ✅ 完成 |
+
+> 挂起时的恢复点：工作树 clean，提交停在 `9c18763`，增量基线 `head=9c18763`；
+> 恢复口令 = “继续 B3”（若已完成则转 B7）。背景评估见本行下方的实测数据与 `logs/maintain-20261019-111727.md`。
 
 > 本轮自嘲记录（写报告过程自身命中已知陷阱）：首次写入 `last_findings` 时把 skill-source 报告路径**缩写成带省略号的 token**，**path-audit 立即报 1 broken**（两段式目录 token 无法解析）—— 与 10-18 条目所记陷阱同源；已改为完整真实路径，`check.py` 回到 PASS。说明该陷阱的**预防只能靠写作纪律**，本轮再次实证。
 
