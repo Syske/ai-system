@@ -1,0 +1,192 @@
+# 系统巡检报告 — 2026-10-19（on-demand / Scope: extensions）
+
+- 类型: 系统巡检（MAINTENANCE）
+- 模式: on-demand（临时专项）
+- 范围: `extensions` —— 专项评估 `coolcollege-skills/skills/beisen-hotfix-onepage-creater`
+  接入 extensions 的可行性，并将其中的 MCP 依赖对齐到本工作区已有能力
+- 日期: 2026-10-19
+- 资格考: `metrics/maintenance-exam-20261019-185145.json`（5/5，E1–E5 全过，本会话内完成）
+
+---
+
+## 一、工具校验结果（自动生成，AI 核对补充）
+
+| 检查 | 结果 |
+|---|---|
+| quick-check | verdict **OK**（findings 0；Skills 39 / Files 39 / BLOCKERS 0 / ERRORS 0 / WARNINGS 199＝baseline，new 0） |
+| lint（repo-lint） | Skills 39 \| Files 39 \| BLOCKERS 0 \| ERRORS 0 \| WARNINGS **199**（baseline 199，new 0） |
+| path（path-audit） | files=271 refs=1059 placeholders=136 known_debt=3；**BROKEN 0**，无越界绝对路径 |
+| extensions（extensions-lint） | 0 errors, **1 warning**（`yapi-openapi: missing SKILL.md`，既有债，非本次引入） |
+| check.py（门禁） | **PASS**（2 warnings：15 个 open proposal + 4 个 open action item，均为既有存量） |
+| maintain-delta --check | verdict=**NO_CHANGES**（自 2026-10-19 完整巡检后 ai-system 无提交变化） |
+
+### 指标对比（vs 上期快照 `2026-10-18T22:10:23`）
+
+| 指标 | 上期 | 本期 | 变化 | 说明 |
+|---|---|---|---|---|
+| Skills | 39 | 39 | = | 均 492→494 行（bugfix/review/repository-maintainer 微增，属 10-19 巡检修复） |
+| Workflows | 16 | 16 | = | — |
+| RFC | 14 | 14 | = | — |
+| Governance | 74 | 68 | **-6** | **已解释**：非删除。指标口径今日变更（`bc782ff`「指标噪声」修复）新增 `exclude=memory/drafts`，把 P71 Experience Inbox 草稿排除；10-18 快照计入的 6 份草稿于 10-18 晋升后已删。governance/ 无文件被删（`git log --diff-filter=D` 无记录） |
+| Templates | 27 | 27 | = | — |
+| Frontmatter | 32 有效 / 1 缺失 | 32 有效 / 1 缺失 | = | 既有 |
+
+---
+
+## 二、巡检发现（按严重度分级）
+
+### 高（High）
+
+- **H1｜能力重叠：`beisen-hotfix-onepage-creater` 与既有 `extensions/hotfix-test-doc` 同为「HotFix 一页纸」**
+  证据（同源事实）：二者目标页**同一模板**（Confluence pageId `595684344`）、同一目录层级
+  （`02 HotFix 一页纸 → YY.MM Hotfix一页纸 → YY.MM 姓名`）、同一触发词（"生成一页纸"/"更新一页纸"）。
+  `hotfix-test-doc` 已是一个**自包含**扩展（`skills/create` + `skills/update` + 校验/验证脚本 + 模板副本）。
+  → 若以**独立平铺扩展**接入 creater，将形成同一能力的两套实现与两条维护线（双写、易漂移）。
+  **接入前必须先裁定：并入既有（对齐收敛）还是并列独立。**
+
+- **H2｜MCP 依赖在本工作区不存在，直接接入即运行期失效**
+  creater 全程依赖两个 MCP：`wiki-jira`（Confluence）与**云效/Yunxiao**（Codeup）。
+  本工作区未登记这两个 MCP，其能力由**本地脚本扩展**提供：
+  `extensions/confluence-markdown-publisher`（+ `hotfix-test-doc/scripts`）与 `extensions/codeup-submit-mr`。
+  → 必须按下文 §2.2 映射表把 MCP 调用替换为既有能力（这正是本次 Scope 的「切换已有能力 + 对齐」）。
+
+### 中（Medium）
+
+- **M1｜对齐存在 2 处能力缺口（G1/G2）** —— 详见 §2.2 标注：
+  - **G1**：无「按 `parent_id` 列子页」CLI。`get_confluence_page_tree.py` 只支持按**标题子串**搜索（CQL `title ~`），
+    creater 的 `confluence_get_page_children(parent_id=...)`（已知父页 ID 直接列子页）无等价项。
+  - **G2**：无「用 **storage HTML** 建页」CLI。`publish_markdown_to_confluence.py` 只接受 Markdown；
+    `republish_storage.py` 只**更新已存在的页**（入参 page_id）。creater 的
+    `confluence_create_page(content_format="storage")`（直接以 storage HTML 建页）需回落到库函数
+    `upload_confluence_image.create_page(...)`。
+  → 两缺口都可在 `confluence-markdown-publisher` 内补齐（加 `--parent-id` / 加 create-from-storage 入口），**属结构改动，仅建议**。
+
+- **M2｜用户身份/Review 人来源不统一**
+  creater 用**本地配置** `~/.beisen-hotfix-onepage.json`（`user_name`/`repo_root`/`reviewer`），
+  并在「十、方案Review记录」「闭环六、Review人最终确认」**预填 Review 人**；
+  `hotfix-test-doc` 用 **git author → Confluence 显示名映射**，Review 人留待发布后填写。
+  → 对齐需统一「身份 / Review 人」单一来源（两处各持一套是漂移隐患）。
+
+- **M3｜`extensions-lint` 既有告警：`yapi-openapi` 缺 SKILL.md**
+  该目录是**符号链接**，指向 `coolcollege-skills/yapi-openapi`（**旧的顶层布局**）；
+  同仓现已迁移到 `skills/yapi-openapi`（新布局）。属既有债，但**与本次同源**（coolcollege-skills 接入），
+  建议随本专项一并治理：重指向到 `skills/yapi-openapi` 或补 SKILL.md。
+
+### 低 / 信息（Low / Info）
+
+- **L1｜coolcollege-skills 余下技能与本扩展仓存在重复/近似**，同源接入应统一决策：
+  `codeup-submit-mr`（≈ `extensions/codeup-submit-mr`）、`yapi-openapi`（已软链）、
+  `codeup-create-merge-request`（云效 MCP 版）、`beisen-confluence-wiki`/`jira-hotfix-wiki`（MCP 版一页纸）、
+  `beisen-hotfix-onepage-audit`（一页纸审计，本仓**无**对应能力，属增量价值）。
+- **I1｜denominator**：本次 P71 5.9 计数 0/0/0/0/0；快照见
+  `metrics/by-machine/<machine-id>/knowledge-runs.jsonl`（末行，ts 2026-10-19T18:55）。
+
+---
+
+## 二.2 MCP → 已有能力 对齐映射表（本次核心交付）
+
+### A. Confluence（`wiki-jira` MCP → `extensions/confluence-markdown-publisher` + `hotfix-test-doc/scripts`）
+
+| creater 中的 MCP 调用 | 本工作区已有能力 | 状态 |
+|---|---|---|
+| `confluence_get_page(page_id, convert_to_markdown=false, include_metadata=true)` | `confluence-markdown-publisher/scripts/get_confluence_page.py --page-id <id> --output <f> --json`（返回 storage 正文 + version） | ✅ 等价 |
+| `confluence_get_page_children(parent_id=...)` | `get_confluence_page_tree.py --page-title "<已知标题>" --space-key CoolAcademy --view tree` | ⚠️ **G1**：仅按标题，无 `--parent-id` |
+| `confluence_search(query='title ~ "..."')` | 同上 `get_confluence_page_tree.py --page-title <子串>`（CQL `title ~`） | ✅ 等价 |
+| `confluence_get_page` 取 `space.key` | `load_config_from_env()` → `CONFLUENCE_SPACE_KEY`（env `~/.ai-env/confluence.env`） | ✅ 等价（改用环境配置，不再硬编码） |
+| `confluence_create_page(space_key, parent_id, title, content, content_format="storage")` | 库函数 `upload_confluence_image.create_page(...)`（storage 正文）；`publish_markdown_to_confluence.py --exact-title`（**Markdown** 入口） | ⚠️ **G2**：无 storage 建页 CLI |
+| `confluence_update_page(page_id, title, content, content_format="storage")` | `update_confluence_page.py --page-id <id> --html-file <f>`（整页写回）／`--old-text/--new-text --dry-run`（定点改）；库函数 `update_page_storage(...)`（version+1，带 409 重试） | ✅ 等价 |
+| `confluence_upload_attachment(content_id, file_path, comment)` | `confluence-markdown-publisher/scripts/upload_confluence_image.py`／`hotfix-test-doc/scripts/upload_attachment.py` | ✅ 等价 |
+
+### B. Codeup/云效（Yunxiao MCP → `extensions/codeup-submit-mr`）
+
+| creater 中的 MCP 调用 | 本工作区已有能力 | 状态 |
+|---|---|---|
+| `get_current_organization_info` → organizationId | `codeup-mr.py` 凭据（`-o` / `ORG_ID` / `~/.codeup/credentials.json`） | ✅ 等价（配置化，不写进 skill） |
+| `list_repositories(search=...)` → repositoryId | `codeup-mr.py search-repos -q <关键词>` | ✅ 等价 |
+| `list_change_requests(projectIds, state="opened"/"merged", search=...)` | `codeup-mr.py -r <projectId> list -s opened\|merged -q <关键词>` | ✅ 等价（含 `-q` 标题搜索） |
+| `create_change_request(organizationId, repositoryId, title, sourceBranch, targetBranch, description)` | `codeup-mr.py -r <projectId> create --source-branch <> --target-branch <> --title <> --description-file <f>` | ✅ 等价 |
+
+> 结论：Codeup 侧 **100% 可对齐**；Confluence 侧除 **G1/G2** 两处需补工具外均可对齐。
+
+### C. 差异对比表（creater vs 既有 `hotfix-test-doc`）
+
+| 维度 | beisen-hotfix-onepage-creater | 既有 hotfix-test-doc + 脚本 | 对齐结论 |
+|---|---|---|---|
+| 传输 | `wiki-jira` MCP + 云效 MCP | 本地脚本（Confluence REST / Codeup OpenAPI） | **替换**（§2.2） |
+| 正文格式 | **storage HTML** 端到端（严格 XHTML） | Markdown → storage（publisher 渲染） | 需裁定：保留 storage 保真 vs 收敛到 Markdown |
+| 表格规范 | `WIKI-TABLES.md`：8 表 class/`<col>` 宽度/`<thead>`·`<tbody>`/标签重叠坑/XML 良构预校验 | 模板 md + `<td></td>→<br/>` 空单元守卫 | creater **增量资产**，建议收编 |
+| 模板来源 | 运行时抓取线上模板页 storage | 仓内 `template_content.md` canonical 副本 + 版本追踪 | creater 取线上、hotfix-test-doc 取仓内 → 二选一 |
+| 标题格式 | `YYYYMMDD - 问题简述HotFix - 姓名` | `YYYYMMDD-概述-用户名` | 二者均「日期-概述-姓名」，仅分隔符不同 |
+| 身份来源 | `~/.beisen-hotfix-onepage.json`（user_name/repo_root/reviewer） | git author→显示名映射 | 见 M2，需统一 |
+| Review 人 | 预填 `{reviewer}`（十节 + 闭环六） | 留待发布后 | creater 增量，建议收编 |
+| 代码比对 | 云效 MCP 建 PR，**禁止** Compare 地址 | git compare URL 兜底 / 会话内 MR 复用 | 对齐到 codeup-submit-mr（建/复用 MR） |
+| 分支规范 | `cc{YYYYMMDD}_{desc}_{service}` | 自动识别 `cc(\d{8})` | 与 ai-system `plain` 预设一致，兼容 |
+| 建页前质量门 | **5 维业务测试自检**（现象/根因/根因解/设计/影响点） | `validate_hotfix_doc.py`（占位符/章节） | 二者互补，建议合并 |
+| 更新模式 | 「更新补充」U1–U6：读回为基线 → **禁改章节白名单**（九节测试环节/签字列/十节/底部流程）零触碰 → 章节级 diff 用户确认 → 整页写回 | fetch → 探测标题 → 正则替换章节 → 确认 → version 重试 | creater 的**白名单/零触碰**更严，建议收编 |
+| 页面结构 | 一页纸八节 + 闭环 | 同（同一模板） | 一致 |
+
+---
+
+## 三、一致性抽查结论
+
+| 检查项 | 结论 |
+|---|---|
+| workflows/*.md 八节结构与术语 / Runtime 引用 / Preconditions→Next 链 | ✅ 通过（check.py 16 workflows / 14 commands；`check_registry`/`check_next_sections` 无报错） |
+| config/workflows/*.yaml 注册表保持最小（name/workflow/runtime） | ✅ 通过（17 个 yaml 均 ≤130 字节，无 inputs/outputs/next 回涨） |
+| 被引用路径存在（governance/standards、loaders、templates/prompts、cli/commands） | ✅ 通过（path-audit BROKEN 0；quick-check 无断链） |
+| 文档-现实一致（AGENTS.md / CONTRACT 图 / OPERATIONS 章节 vs 实际布局） | ✅ 通过（quick-check：no broken path dependencies） |
+| 状态卫生（workspaces/.aic-state.yaml 项目/变更引用仍存在） | ✅ 通过（6 个项目键均对应现存工作区） |
+| 运行日志覆盖（未提交改动 vs logs/ 记录） | ✅ 通过（`git -C ai-system status` 与 `git -C extensions status` 均 clean，无未归属改动） |
+| 提案遗留（`proposal-audit --refresh-index`） | ⚠️ 存量 94 项；check.py 报 **15 open proposal + 4 open action item**（既有，非本次引入），处置见 §四 |
+| 知识生命周期（P71 5.9） | ✅ Inbox 为空，0/0/0/0/0；denominator 已快照（见 I1） |
+
+---
+
+## 四、修复动作与建议清单
+
+> 结构性改动一律**仅建议**（OPERATIONS 11：Analyze → Propose → Review → Approve）；
+> 需用户逐项确认后才落地。
+
+### 建议（待裁定，未执行）
+
+1. **【需你裁定｜关键】** `beisen-hotfix-onepage-creater` 的接入形态：
+   - **方案 A（推荐）｜并入 `hotfix-test-doc`**：把 creater 的增量资产
+     （`WIKI-TABLES.md` 表格/storage 规范、Review 人配置、更新模式禁改章节白名单、5 维自检）
+     收编进既有扩展，MCP→脚本，**不新增平铺扩展**。理由：单实现、单维护线，符合「最小变更 / 不搬职责」。
+   - **方案 B｜新建独立扩展**（如 `extensions/beisen-hotfix-onepage-creater`）：保留 skill 原结构，MCP→脚本。
+     代价：与 `hotfix-test-doc` 双实现，长期漂移。
+   - **方案 C｜仅登记为可选外部能力**（`config/main-chain-capabilities.yaml`）不做内容对齐 —— **不满足**「切换为已有能力」，仅列出备选。
+2. **【先决｜两方案共性】** 补齐 Confluence 能力缺口 **G1（`--parent-id` 列子页）** 与 **G2（storage HTML 建页入口）**。
+3. **【对齐规范】** 统一「身份/Review 人」单一来源（M2）；建议以配置（`~/.ai-env` 或 skill 配置）为单一源，两种技能共用。
+4. **【同源治理】** 修复 `extensions-lint` 告警 M3（`yapi-openapi` 软链重指向 `skills/yapi-openapi` 或补 SKILL.md）；
+   对 L1 列出的同源重复技能（codeup-submit-mr / codeup-create-merge-request / beisen-confluence-wiki / jira-hotfix-wiki）统一裁定去留。
+5. **【提案处置】** 15 个 open proposal + 4 个 open action item 为存量（见 §三）；
+   本次不逐项处置，建议在原属的 weekly/monthly 巡检中按 `reports/PROPOSALS.md` 逐条给出 approve/implement/reject/defer。
+
+### 已执行（本轮，非结构性）
+
+- 无 ai-system / extensions 代码改动。仅写：本报告 + 资格考记录 + P71 5.9 快照（均为 sanctioned 输出）。
+
+---
+
+## 五、quick-check 趋势（自动生成）
+
+| 日期 | verdict | findings |
+|---|---|---|
+| 2026-10-12 | OK | 0 |
+| 2026-10-13 | OK | 0 |
+| 2026-10-14 | OK | 0 |
+| 2026-10-15 | OK | 0 |
+| 2026-10-16 | OK | 0 |
+| 2026-10-18 | OK | 0 |
+| 2026-10-19 | OK | 0 |
+
+---
+
+## 附：本次报告字段纪律
+
+- P71 5.9 计数：generated 0 / triaged 0 / promoted 0 / redirected 0 / discarded 0（无丢弃，无需理由；无候选被当知识引用）。
+- 机器: `<machine-id>`。
+- 运行 denominator 快照: `metrics/by-machine/<machine-id>/knowledge-runs.jsonl`（末行）。
+- 指标快照: `metrics/maintain-2026-10-19.json`。
+- 资格考: `metrics/maintenance-exam-20261019-185145.json`（5/5）。

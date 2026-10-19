@@ -61,6 +61,31 @@ last_findings:
   B7 = `last_findings` 回归「最近一次」语义 + 条长上限，旧条目**归档不删**（68 条中仅 41 条有 report/log 定位，27 条无定位且 logs/ 机机不可恢复）。
   恢复点：工作树 clean · 提交停在 `9c18763` · 增量基线 `head=9c18763`。
 - >-
+  **on-demand 专项（2026-10-19 傍晚，Scope = extensions）**：评估 `coolcollege-skills/skills/beisen-hotfix-onepage-creater`
+  接入 extensions 并「把其中的 MCP 切换为本工作区已有能力」。**本次零修复动作**（全部为建议，待用户裁定）。
+  **H1（高）能力重叠**：creater 与既有 `extensions/hotfix-test-doc` 同为「HotFix 一页纸」——同模板
+  pageId `595684344`、同目录层级、同触发词；以独立平铺扩展接入会形成双实现 → 须先裁定「并入 vs 并列」。
+  **H2（高）MCP 缺失**：creater 依赖 `wiki-jira`（Confluence）+ 云效（Codeup）两个本工作区未登记 MCP，
+  直接接入即运行期失效 → 必须对齐到 `extensions/confluence-markdown-publisher`（+ hotfix-test-doc scripts）
+  与 `extensions/codeup-submit-mr`。对齐表已产出：Codeup 侧 100% 可对齐（search-repos / list -s -q / create）；
+  Confluence 侧除 **M1 两缺口**外均可对齐。
+  **M1（中）能力缺口**：G1 无「按 parent_id 列子页」CLI（`get_confluence_page_tree.py` 仅按标题）；
+  G2 无「用 storage HTML 建页」CLI（publisher 吃 Markdown、republish 只更新已有页，需走库函数
+  `upload_confluence_image.create_page`）——补齐属结构改动，仅建议。**M2（中）身份/Review 人来源不统一**
+  （creater 用 `~/.beisen-hotfix-onepage.json` 且预填 Review 人；hotfix-test-doc 用 git author→显示名）。
+  **M3（中）既有债**：`extensions-lint` 告警 `yapi-openapi` 缺 SKILL.md（软链指向 coolcollege-skills 旧顶层布局，
+  现仓已迁 `skills/`）—— 与本次同源，建议一并治理。**L1**：coolcollege-skills 内 `codeup-submit-mr` /
+  `codeup-create-merge-request` / `beisen-confluence-wiki` / `jira-hotfix-wiki` 与本仓重复或近似，同源需统一裁定；
+  `beisen-hotfix-onepage-audit` 本仓无对应能力，属增量价值。
+  **指标口径变更已解释**：Governance 74→68 非删除 —— 今日 `bc782ff` 指标噪声修复新增
+  `exclude=memory/drafts`（P71 Inbox 草稿不再计入），`git log --diff-filter=D` 无 governance 删除记录。
+  门禁：check.py PASS(2 warning) · repo-lint 0-0-**199** · path-audit 0 broken · quick-check OK ·
+  extensions-lint 0 error/**1 warning** · language-gate PASS(0.47) · 资格考 5/5
+  （`metrics/maintenance-exam-20261019-185145.json`）。P71 五计数 0/0/0/0/0（Inbox 空），运行分母 +0
+  （最新仪表化日志仍 `review-20261015-214611.md`），快照已追加。一致性抽查 8 项：7 过，仅提案存量遗留
+  （15 开放提案 + 4 open item）。报告 reports/maintenance/MAINTENANCE-2026-10-19-on-demand-extensions.md（索引已登记）。
+  **on-demand 不重置周检节奏**：next_maintenance 保持 2026-10-26。
+- >-
   **修复批（2026-10-18 授权，R2/R6/R7/R8）**：4 项单点缺陷 + 2 项连带修正全部落地。R8 = issue-pointers 锚点
   接受行区间 `:start,end`（原 `:\d+$` 把真实存在的 73KB 证据判为 path not found）；修好后门禁又暴露第二层
   真实缺陷——ISSUE-20261016-06/07 的提交号缺「仓库」标注，已补 `仓库 \`knowledge-api\`` 与

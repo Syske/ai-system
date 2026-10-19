@@ -14,6 +14,7 @@
 | 状态 | 提案 | 创建 | 文件 |
 |---|---|---|---|
 | Implemented | skill-optimizer 脚本拆分（消除 3 个超限文件 + 双入口重复） | 2026 | `proposals/P10-SKILL-OPTIMIZER-SPLIT.md` |
+| Implemented | repo-lint 存量告警基线化（存量冻结 / 新增可行动） | 2026 | `proposals/P100-LINT-BASELINE-FREEZE.md` |
 | Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `proposals/P11-SKILL-OPTIMIZER-ABSORPTION.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
@@ -106,7 +107,6 @@
 | Implemented | 变更分诊与交互纪律（效果门 + 一决一 turn） | 2026 | `proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md` |
 | Implemented | 维护资格考（启动层前置拦截） | 2026 | `proposals/P98-MAINTENANCE-ELIGIBILITY-EXAM.md` |
 | Implemented | Prompt Testability: Answer Replay + Golden Contract | 2026 | `proposals/P99-PROMPT-TESTABILITY-ANSWER-REPLAY-AND-GOLDEN.md` |
-| Implemented | repo-lint 存量告警基线化（存量冻结 / 新增可行动） | 2026 | `proposals/P100-LINT-BASELINE-FREEZE.md` |
 
 ## 当前遗留（未关闭）
 
