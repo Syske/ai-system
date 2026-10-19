@@ -65,6 +65,7 @@
     而模板页 `595684344` 实测 storage 含 `colgroup`×16 / `fixed-table`×5 / `relative-table`×2 / `style="width`×26。
     → **走 Markdown 路径建出的页，表格样式与模板不一致**（`WIKI-TABLES.md` 第 1 节即警告「缺 `<col>` 宽度会挤窄」）。
     因此本次 B1 只是「把规范与工具备齐」，**并未保证 create 输出保留模板样式**（update 路径读回现页做定点替换，未触碰章节的样式天然保留）。
+    → **用户裁定方案 ① 后已闭合**（见下方「决策与实施记录 · G3 批」）：create 改为以模板 storage 为底。
 
 - **M2｜用户身份/Review 人来源不统一**
   creater 用**本地配置** `~/.beisen-hotfix-onepage.json`（`user_name`/`repo_root`/`reviewer`），
@@ -182,7 +183,20 @@
 | B6 | `hotfix-test-doc` / `confluence-markdown-publisher` 两处 `OPTIMIZATION_LOG.md` | 记录本次吸收/增强决策 |
 
 **未做**：不改 `hotfix-test-doc` 标题格式（`verify_hotfix_page.py` 依赖既有正则）；**M2**（身份/Review 人来源统一）未吸收，另留一轮。
-**未闭合**：**G3**（create 主路径仍走 Markdown→HTML，不携带模板 `<colgroup>`/class 样式）——B5 的 G2 使「以模板 storage 为底建页」成为可行，但**尚未改 create 流程**，是否实施待用户裁定。
+
+#### G3 批（用户追问「是否保留样式」后裁定方案 ①，已闭合，`extensions` 提交 `9f7dcd9`）
+
+| 动作 | 落点 | 说明 |
+|---|---|---|
+| G3-1 | `extensions/hotfix-test-doc/scripts/fetch_hotfix_template.py`（新） | 取线上模板 storage（pageId 来自 `template_version.json`）+ XML 良构预校验 + 写「填充用 base」 |
+| G3-2 | `extensions/hotfix-test-doc/scripts/create_confluence_page.py`（新，自包含副本） | 从 storage HTML 建页 |
+| G3-3 | `extensions/hotfix-test-doc/scripts/get_confluence_page_tree.py`（改） | 同步 `--parent-id`，消除 B5 引入的**副本漂移** |
+| G3-4 | `extensions/hotfix-test-doc/skills/create/SKILL.md`（改） | §4 增「**方式 A 以模板 storage 为底（推荐，保样式）**/ 方式 B Markdown（不保样式）」；§5/§6 按方式分支；guardrails 增样式首选 |
+| G3-5 | `references/wiki-tables.md` §2 + `SKILL.md` + `OPTIMIZATION_LOG.md` | 补实测（线上 storage 已良构）、依赖路径、决策记录 |
+
+**G3 验证（证据）**：`fetch_hotfix_template.py` 真实拉取模板 → `{"title":"HotFix后端一页纸模板","version":20,"tables":8,"colgroups":8}`，**XML 良构 PASS**，`exit 0`；本地 base 8 `colgroup` / 5 `fixed-table`；两处脚本副本 `diff` 一致；`py_compile` OK；extensions pre-commit 全绿。
+
+**关键结论**：模板页 storage 实测含 `colgroup`×16 / `fixed-table`×5 / `relative-table`×2，而 Markdown 渲染输出为 **0** —— 故 create 默认路径改为「以模板 storage 为底填充」，可**保留模板表格样式**（列宽/class 不丢）。
 **连带小修**：`confluence-markdown-publisher/SKILL.md` 环境示例占位 `CONFLUENCE_PERSONAL_TOKEN=<token>` 被 extensions 脱敏门禁误判 HIGH → 改 `${CONFLUENCE_PERSONAL_TOKEN}` 形式（仅占位示例，非真实凭据）。
 
 #### 实施验证（证据）
