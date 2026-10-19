@@ -94,11 +94,27 @@ def _walk(base, suffix=None):
                 yield p
 
 
-def count_md_files(root, subdir):
+def count_md_files(root, subdir, exclude=()):
+    """统计子目录下 `*.md` 数量。
+
+    `exclude` 是相对 `subdir` 的路径前缀（如 `("memory/drafts",)`），用于排除
+    **不是治理资产**的 git-ignored 暂存区：`governance/memory/drafts/` 是 P71
+    Experience Inbox（未核验候选），计入会让 governance 计数随草稿增删抖动
+    （2026-10-15 §9.5 建议；2026-10-19 74→68 波动二次证实）。
+    """
+
     d = root / subdir
     if not d.exists():
         return 0
-    return len(list(d.rglob("*.md")))
+
+    n = 0
+    for p in d.rglob("*.md"):
+        rel = str(p.relative_to(d))
+        if any(rel == e or rel.startswith(e + "/") for e in exclude):
+            continue
+        n += 1
+
+    return n
 
 
 def average_skill_size(root):
@@ -193,7 +209,7 @@ def collect_metrics(root):
             "count": count_md_files(root, "rfc"),
         },
         "governance": {
-            "count": count_md_files(root, "governance"),
+            "count": count_md_files(root, "governance", exclude=("memory/drafts",)),
         },
         "templates": {
             "count": count_md_files(root, "templates"),

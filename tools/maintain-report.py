@@ -42,6 +42,16 @@ def load_json(path):
         return None
 
 
+def _cell(v):
+    """Markdown 表格单元格：转义 `|`。
+
+    `lint_summary` 形如 `Skills: 39 | Files: 39 | BLOCKERS: 0 | ...`，未转义会把
+    一个单元格拆成多列（2026-10-12 曾就地手改报告；2026-10-19 定为生成器缺陷，本轮根治）。
+    """
+
+    return str(v).replace("|", "\\|")
+
+
 def quick_check_section(date):
     qc = load_json(METRICS / f"quick-check-{date}.json")
     if qc is None:
@@ -52,7 +62,7 @@ def quick_check_section(date):
         ("path", qc.get("path_summary", "?")),
         ("extensions", qc.get("extensions_summary", "?")),
     ]
-    return "\n".join(f"| {k} | {v} |" for k, v in rows) + "\n"
+    return "\n".join(f"| {_cell(k)} | {_cell(v)} |" for k, v in rows) + "\n"
 
 
 def metrics_diff_section(date):

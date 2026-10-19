@@ -9,7 +9,7 @@
 ## 一、工具校验结果（自动生成，AI 核对补充说明）
 
 | quick-check | verdict **OK**（findings 0） |
-| lint | Skills: 39 | Files: 39 | BLOCKERS: 0 | ERRORS: 0 | WARNINGS: 200 |
+| lint | Skills: 39 \| Files: 39 \| BLOCKERS: 0 \| ERRORS: 0 \| WARNINGS: 199 |
 | path | OK: no broken path dependencies |
 | extensions | Summary: 0 errors, 0 warnings |
 
@@ -27,7 +27,7 @@
 
 **指标变化说明（AI 核对，非机器生成）**
 
-- **Governance 74 → 68（−6）**：**不是治理资产减少**。上期 74 = 真实治理文档 68 + `governance/memory/drafts/`（Experience Inbox，git-ignored）中 6 份候选草稿；本轮 Inbox 已清空（目录为空）→ 计数回到 68。10-15 报告 §9.5 已提出「把 drafts/ 从 governance 计数剔除」的建议，**仍未实施**（见第四节）。
+- **Governance 74 → 68（−6）**：**不是治理资产减少**。上期 74 = 真实治理文档 68 + `governance/memory/drafts/`（Experience Inbox，git-ignored）中 6 份候选草稿；本轮 Inbox 已清空（目录为空）→ 计数回到 68。10-15 报告 §9.5 已提出「把 drafts/ 从 governance 计数剔除」的建议，**本轮随 B2 实施**（见第四节）。
 - Skills 39 / Workflows 16 / RFC 14 / Templates 27 均与上期持平；Skills 平均 492 → 493 行（`bugfix` +1、`repository-maintainer` +2、`review` +19，为 P97/P98 措辞与门禁文案改动）。
 - **增量基线（maintain-delta）判定 `NO_CHANGES`，本轮仍执行全量**：`metrics/maintain-delta-state.json` 记录于 **2026-10-19 10:49**（HEAD `0c718e2`），由 P99 收尾会话写入、**非维护 run**；上期维护报告（10-18）之后落地的 P97/P98/P99 六个提交（`1d284b8`…`0c718e2`）只有诊断日志、**从未进入任何维护报告**。周检到期（`next_maintenance: 2026-10-19`），故按 SOP 全量执行。基线写入纪律见第四节 B3。
 
@@ -48,10 +48,10 @@
 
 | # | 观察 | 状态 |
 |---|---|---|
-| M1 | `repo-lint` WARN **200**（上期 206，−6）。构成：**182** 条 Rule 2「英文代码注释」（P81 留债，仅新条目约束）、**16** 条「skill.md N 行但无 workflow.md」、1 条 `skills/idea-build/SKILL.md:119` Maven 命令字面量、1 条 `cli/commands/aic-env-init.md` Guardrails 含中文（3 行）。**上期报告「全部为 Rule 2 英文注释」的口径不精确**（16+2 条非 Rule 2）。 | 留债维持（存量不清洗） |
+| M1 | `repo-lint` WARN **200**（上期 206，−6）。构成：**182** 条 Rule 2「英文代码注释」（P81 留债，仅新条目约束）、**16** 条「skill.md N 行但无 workflow.md」、1 条 `skills/idea-build/SKILL.md:119` Maven 命令字面量、1 条 `cli/commands/aic-env-init.md` Guardrails 含中文（3 行）。**上期报告「全部为 Rule 2 英文注释」的口径不精确**（16+2 条非 Rule 2）。 | 留债维持（存量不清洗）；**其中语言告警已随 B1 修复 → 200 → 199** |
 | M2 | 开放提案 **15** + open action item **4**，与上期同量级（P97/P98 已转 Implemented，未新增）。逐项处置见第四节表。 | 维持，待月度/季度批次 |
 | M3 | 开放 issue **8**（1 fixing / 7 open）。其中 `ISSUE-20261018-01`（`format-check` 提交信息 leg 从未执行）在本轮 `logs/explore-20261019-102904.md`（项目侧 T-029）被独立实测再次命中（`--check-commit` 在 0 个改动 `.java` 时早退）→ 佐证真实、仍开。 | 已登记，维持 |
-| M4 | **未提交在途变更，无专属运行日志，需先归因再提交**：`config/main-chain-capabilities.yaml`（为 `review` 阶段注册 `extensions/codeup-submit-mr`）、`reports/skill-sources/skill-source-2026-10-16-codeup-review/skill-source-report.md`（写路径真机验证回填）、以及仓库外 `extensions/codeup-submit-mr/SKILL.md`（+ `comment-delete` 等，`git -C extensions status` 显示 M）。三者是一组连贯改动；10-18 日志已标「待归因」，本轮仍悬空。 | **待归因（Step 3 run-log 覆盖）** |
+| M4 | **在途变更（3 文件 / 2 仓）—— 归因已查清（本轮 B4），属有日志但未提交的完成件，非无主改动**：`config/main-chain-capabilities.yaml`（为 `review` 阶段注册 `extensions/codeup-submit-mr`，mtime 10-16 17:48）、`reports/skill-sources/skill-source-2026-10-16-codeup-review/skill-source-report.md`（写路径真机验证回填，14:28）、`extensions/codeup-submit-mr/SKILL.md`（`comment-delete` + 分组逐条确认门禁，18:00；上次提交 `a9c2d32`）。**来源**：`logs/skill-source-20261016-115156.md` 的「追加阶段 / 追加阶段二」——用户指定在真实 MR（`coolcollege/backend/third-ability` MR 18）上走完整流程；写路径实测全部通过（行内/全局/回复/解决/删除），新增 `comment-delete`。**验证证据**：该日志 10 单测 + provider 契约 4 + `extensions-lint` 0/0 + `check.py` exit 0；本轮复跑 `test_main_chain_caps` 4 例 OK、`check.py` PASS。 | **已归因并提交（B4，ai-system `11b719d` · extensions `02c2115`）** |
 | M5 | **增量基线被非维护会话写入**：`maintain-delta-state.json`（head=`0c718e2`, date=2026-10-19, mtime 10:49）由 P99 收尾会话 `--record`，使本轮被判定 `NO_CHANGES`。工具行为正确，但基线语义是「上次**完整巡检**后」；由实现会话写入会**把未审计的提交豁免出增量审计**（本轮 P97/P98/P99 即如此）。 | 建议：`--record` 只由维护 run 收尾调用（第四节 B3） |
 | M6 | **`maintain-report.py` 指标表转义缺陷复现**：`tools/maintain-report.py:51` 把含 `\|` 的 `lint_summary` 直接写入表格行 → 第一节 lint 行被拆列。10-12 报告已就地修报告、未修生成器，故本轮再次生成同一坏行。 | 建议：生成器转义 + 回归（B6） |
 
@@ -75,7 +75,7 @@
 | 引用路径存在（governance/standards、loaders、templates/prompts、cli/commands）；junction/symlink 目标可解析 | ✅ 通过 | `path-audit.py`：files=270 / refs=1006 / placeholders=135 / known_debt=3，**broken 0**、absolute-outside 0；四个目录存在；仓内无 symlink，`projects/` 为工作区根真实目录 |
 | Doc-vs-reality：AGENTS.md 与 AI_DEVELOPMENT_CONTRACT 图示、OPERATIONS 第 9 节 vs 实际布局 | ✅ 通过 | AGENTS.md 39 个路径 token → 3 个「缺失」均为 `--flag/-x` CLI 参数（误报）；`AI_DEVELOPMENT_CONTRACT.md` 0 缺失；OPERATIONS §9-12 与实际布局一致；quick-check 0 findings |
 | 状态卫生：`workspaces/.aic-state.yaml` 中的 project / change 引用仍存在 | ✅ 通过 | 6 个 project 目录（`pywechat-live-2608`、`202610-cool-italent-sync-plus`、`202610-public-security-storage-no-ai-parse-optimization`、`202610-qa-housekeeping-optimization`、`202609-housekeeping-log-volume-reduction`、`202609-error-log-reduction`）**全部存在**；`last_project` 有效；missing = none |
-| Run-log 覆盖：未提交变更 vs logs/ 记录 | ⚠️ **2 项待归因** | `git status --short` = 2 修改文件（M4）；`logs/` 无对应专属运行记录，10-18 日志标「待归因」后未闭合 |
+| Run-log 覆盖：未提交变更 vs logs/ 记录 | ✅ **归因完成（B4）** | `git status` 的 2 个 ai-system 文件 + 仓外 1 个 extensions 文件均溯源到 `logs/skill-source-20261016-115156.md`（同名运行日志存在，含真机 MR-18 验证证据），已随 B4 提交；无无主改动 |
 | 提案遗留 | ⚠️ 已知遗留 | 15 开放提案 + 4 open action item + 8 issue，见第六节与第四节表 |
 | **命令层薄度（RFC-0003，附加项）** | ✅ **已修后通过** | 修复前 H1（118 行）+ H2（门禁未被消费）；本轮同批修复后：`workflow-command-audit` **0 blockers / 0 errors / 0 warnings，退出 0**；`aic-maintain.md` 正文 **99 行**（总 102，frontmatter 3 行不计）；命令/工作流两腿计数口径已对齐 |
 
@@ -83,7 +83,7 @@
 
 ## 四、修复动作与建议清单
 
-**本轮修复 A1/A2**（用户授权，同批实施）；其余（M1 存量留债、B 组建议）未动。
+**本轮修复 A1/A2/A3（第一批）+ B1/B2/B6（第二批）**（用户授权）；其余 B3/B4/B5/B7 待裁定，M1 存量留债未清洗。
 
 ### A. 已实施（本轮授权）
 
@@ -94,17 +94,24 @@
 | **A3** | **行数口径对齐**（单点一致性） | `tools/workflow-command-audit.py::audit_command` 按 `audit_workflow` / `tools/checks/workflow.py` 同口径**先剥 frontmatter 再计数**（同一条 RFC-0003，两腿此前一剥一不剥） | 新回归 `test_frontmatter_is_excluded_from_command_length`：99 正文 + 4 frontmatter → 不报 thin-command ✓ |
 | 回归 | 新增 2 例 | `cli/tests/test_workflow_command_audit.py`（frontmatter 计数 + H2 消费）；全量单测 **1310 → 1312 OK** | ✓ |
 
-### B. 建议（不阻塞，待确认后择机实施）
+### B. 已实施（本轮第二批）／待择机
+
+已实施 B1/B2/B6（均为单点、D-REPRO 级）：
+
+| # | 动作 | 落地 | 验证 |
+|---|---|---|---|
+| **B1** | `cli/commands/aic-env-init.md` Guardrails 末条 3 行中文 → 英文 | 该文件 Guardrails 全英文 | `repo-lint` WARN **200 → 199**（语言告警消失） |
+| **B2** | `repo-metrics.py` 的 governance 计数剔除 `governance/memory/drafts/` | `count_md_files(..., exclude=)` + governance 传 `("memory/drafts",)` | 新回归 2 例（direct + `collect_metrics`）：含 3 份草稿时计数 3、不含 6 |
+| **B6** | `tools/maintain-report.py` 表格单元格转义 `\|` | 新增 `_cell()` 并用于 quick-check 四行 | 新回归：`lint_summary` 含 4 个 `\|` 时该行仅 3 个未转义 `\|`；本报告 §一 lint 行已就地修正 |
+
+待择机（需政策裁定或设计）：
 
 | # | 建议 | 说明 |
 |---|---|---|
-| B1 | `cli/commands/aic-env-init.md` Guardrails 末条 3 行中文 → 英文（单点语言漂移，Issue Capture sizing：就地修复、不立 P 提案） | M1 / 本轮 repo-lint 唯一语言告警 |
-| B2 | `repo-metrics.py` 的 governance 计数剔除 `governance/memory/drafts/`（Experience Inbox 是 git-ignored 暂存区，不是治理资产） | 承接 10-15 §9.5；本轮 74→68 波动即由此产生，**指标噪声已二次现身** |
-| B3 | `maintain-delta.py --record` 只在维护 run 收尾调用；实现/收尾会话不写基线 | M5；防「未审计提交被增量豁免」 |
-| B4 | M4 在途变更先归因（谁、哪个 run、验证证据）再提交；建议同时提交 `extensions` 仓的 `SKILL.md`，保持三处一致 | Step 3 run-log 覆盖纪律（2026-09-01） |
-| B5 | `skills/repository-maintainer/health.md` 的 lint 阈值（>20 = critical vs 存量 200）做一次政策裁定；或承认留债并改阈值 | 承接 10-18 §M5/建议 4 |
-| B6 | `tools/maintain-report.py:51` 未转义 `qc["lint_summary"]` 内的 `\|` → 本节第一张表 lint 行被拆成 5 列（**同一缺陷 10-12 已就地改报告但未改生成器**，故复现）。建议生成器转义 + 1 条回归用例 | 单点缺陷（D-REPRO） |
-| B7 | `config/maintenance.yaml` 的 `last_findings` 无界增长（本轮后 **68 条 / 890+ 行**）；建议轮换/摘要（保留最近 N 条 + 历史归档） | 承接 P75（运行时/模板尺寸治理）同类命题；仅建议 |
+| B3 | `maintain-delta.py --record` 只在维护 run 收尾调用；实现/收尾会话不写基线 | M5；防「未审计提交被增量豁免」——属**纪律/流程**，无单点强制点，需裁定是加机器判据还是只写文档 |
+| B4 | **已实施**：M4 归因完成（溯源 `logs/skill-source-20261016-115156.md`），3 文件随本轮提交（ai-system `11b719d` 2 文件 + extensions `02c2115` 1 文件） | 见 §M4；证据：真机 MR-18 写路径验证 + 10 单测 |
+| B5 | `skills/repository-maintainer/health.md` 的 lint 阈值（>20 = critical vs 存量 199）做一次政策裁定；或承认留债并改阈值 | 承接 10-18 §M5/建议 4；**需用户裁定** |
+| B7 | `config/maintenance.yaml` 的 `last_findings` 无界增长（收尾时 **68 条**）；建议轮换/摘要（最近 N 条 + 历史归档） | 承接 P75 同类命题；**需设计裁定**（归档到哪、保留几条） |
 
 > 本轮自嘲记录（写报告过程自身命中已知陷阱）：首次写入 `last_findings` 时把 skill-source 报告路径**缩写成带省略号的 token**，**path-audit 立即报 1 broken**（两段式目录 token 无法解析）—— 与 10-18 条目所记陷阱同源；已改为完整真实路径，`check.py` 回到 PASS。说明该陷阱的**预防只能靠写作纪律**，本轮再次实证。
 

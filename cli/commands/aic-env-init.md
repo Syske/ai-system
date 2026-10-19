@@ -64,7 +64,7 @@ auto-derived — parent of `ai-system/`, never hardcode).
 - Workspace-scoped keys (`bugfix.mode`, `layers`) stay in the workspace
   `config/environments/{env}.yaml` — do not move them to the home config
   (cross-platform drift).
-- Full provisioning（metrics baseline / 审计等仍属完整 `setup`）；
-  但**目录骨架与外部仓库引导自 P36 起由 `env-init` 一并补齐**（幂等、非破坏）
-  —— 2026-09-21 外部盲检 T6a C7 同步文档
-  config-focused only.
+- Full provisioning (metrics baseline / audits) still belongs to the complete
+  `setup`; since P36, `env-init` also provisions the directory skeleton and the
+  external repo bootstrap (idempotent, non-destructive) — 2026-09-21 external
+  blind review T6a C7 sync. Config-focused only.

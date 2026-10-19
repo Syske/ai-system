@@ -12,6 +12,7 @@ Run:
 import importlib.util
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -193,6 +194,77 @@ class TestMaintainReportMetricsDiff(unittest.TestCase):
         self._snap("maintain-2099-03-08.json", "2099-03-08T10:00:00", rfc=15)
         out = self.report.metrics_diff_section("2099-03-08")
         self.assertIn("| RFC | 14 | 15 | +1 |", out)
+
+
+class TestQuickCheckSectionEscaping(unittest.TestCase):
+    """B6 回归（2026-10-19）：quick-check 节的单元格必须转义 `|`。
+
+    ​`lint_summary` 形如 `Skills: 39 | Files: 39 | BLOCKERS: 0 | ...`，未转义会把一行
+    拆成多列（10-12 报告曾就地手改，但生成器未改 → 10-19 复现；本轮根治）。
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.report = _load("maintain-report")
+        self.report.METRICS = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_pipes_in_lint_summary_are_escaped(self):
+        (self.report.METRICS / "quick-check-2099-01-02.json").write_text(
+            json.dumps({
+                "verdict": "OK",
+                "finding_count": 0,
+                "lint_summary": "Skills: 39 | Files: 39 | BLOCKERS: 0 | ERRORS: 0 | WARNINGS: 200",
+                "path_summary": "OK: no broken path dependencies",
+                "extensions_summary": "Summary: 0 errors, 0 warnings",
+            }),
+            encoding="utf-8",
+        )
+        out = self.report.quick_check_section("2099-01-02")
+        lint_line = [l for l in out.splitlines() if l.startswith("| lint |")][0]
+        # 行内必须只剩 3 个**未转义** `|`（行首 / key|value 分隔 / 行尾）；
+        # 值内部的 4 个 `|` 全为 `\|`，否则一行会被拆成 7 列。
+        unescaped = re.findall(r"(?<!\\)\|", lint_line)
+        self.assertEqual(len(unescaped), 3, lint_line)
+        self.assertIn("WARNINGS: 200", lint_line)
+
+
+class TestGovernanceCountExcludesInbox(unittest.TestCase):
+    """B2 回归（2026-10-19）：governance 计数排除 git-ignored 的 Experience Inbox。
+
+    `governance/memory/drafts/` 是 P71 未核验候选暂存区，不是治理资产；计入会使
+    governance 计数随草稿增删抖动（2026-10-15 §9.5 建议；10-19 74→68 波动证实）。
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        # collect_metrics → count_skills 会 `import skill_index`（同 tools/ 目录）
+        sys.path.insert(0, str(TOOLS))
+        self.addCleanup(sys.path.remove, str(TOOLS))
+        (self.root / "governance" / "memory" / "drafts").mkdir(parents=True)
+        (self.root / "governance" / "policies").mkdir(parents=True)
+        (self.root / "governance" / "AI_OPERATING_RULES.md").write_text("x", encoding="utf-8")
+        (self.root / "governance" / "policies" / "issue-policy.md").write_text("x", encoding="utf-8")
+        (self.root / "governance" / "memory" / "coding-memory.md").write_text("x", encoding="utf-8")
+        for i in range(3):
+            (self.root / "governance" / "memory" / "drafts" / f"20990101-c{i}.md").write_text("x", encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_drafts_excluded_from_count(self):
+        rm = _load("repo-metrics")
+        self.assertEqual(rm.count_md_files(self.root, "governance"), 6)
+        self.assertEqual(
+            rm.count_md_files(self.root, "governance", exclude=("memory/drafts",)), 3
+        )
+
+    def test_collect_metrics_governance_ignores_drafts(self):
+        rm = _load("repo-metrics")
+        self.assertEqual(rm.collect_metrics(self.root)["governance"]["count"], 3)
 
 
 class TestQuickCheckSeverityCollection(unittest.TestCase):
