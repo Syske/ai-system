@@ -1,0 +1,64 @@
+_doc: repo-lint 存量告警基线（P100，只减不增）。写一次即冻结：新增告警须修复；确需上移用 `python3 tools/repo-lint.py
+  --repo-root . --update-baseline` 并在提交信息里说明。口径/消费方见 skills/repository-maintainer/metrics.md。
+generated: '2026-10-19'
+total: 199
+rules:
+  english-comment:
+    total: 182
+    files:
+      cli/services/command_hooks.py: 4
+      cli/services/interactive.py: 2
+      cli/services/menu_config.py: 2
+      cli/services/prompt_builder.py: 7
+      cli/tests/test_capability_matrix.py: 1
+      cli/tests/test_chain.py: 3
+      cli/tests/test_checks_adr.py: 3
+      cli/tests/test_checkstyle_gate.py: 2
+      cli/tests/test_comment_lint.py: 3
+      cli/tests/test_contract_eval.py: 3
+      cli/tests/test_format_check.py: 5
+      cli/tests/test_format_jdt_gate.py: 1
+      cli/tests/test_knowledge_metric.py: 4
+      cli/tests/test_memory_drafts_exemption.py: 10
+      cli/tests/test_prompt_builder.py: 1
+      cli/tests/test_services.py: 10
+      cli/tests/test_skill_launcher.py: 4
+      cli/tests/test_skills_contracts.py: 1
+      cli/tests/test_state_store.py: 2
+      cli/tests/test_wizard_fields.py: 1
+      tools/checks/adr.py: 8
+      tools/checks/memory.py: 16
+      tools/checks/menu.py: 4
+      tools/checks/phase_contract.py: 17
+      tools/checks/secret_scan.py: 26
+      tools/checks/task_card.py: 2
+      tools/context-audit.py: 5
+      tools/contract-eval.py: 11
+      tools/extensions-lint.py: 2
+      tools/gate-runner.py: 2
+      tools/knowledge-metric.py: 2
+      tools/repo-ensure.py: 2
+      tools/repo-lint.py: 16
+  maven-literal:
+    total: 1
+    files:
+      skills/idea-build/SKILL.md: 1
+  skill-no-workflow:
+    total: 16
+    files:
+      skills/agent-debug-diagnosis/SKILL.md: 1
+      skills/architecture/design-review/SKILL.md: 1
+      skills/contract-maintainer/SKILL.md: 1
+      skills/deepseek-share-to-md/SKILL.md: 1
+      skills/explore/SKILL.md: 1
+      skills/handoff/SKILL.md: 1
+      skills/idea-build/SKILL.md: 1
+      skills/java-maven/SKILL.md: 1
+      skills/k8s-logs/SKILL.md: 1
+      skills/memory-capture/SKILL.md: 1
+      skills/openspec-archive-change/SKILL.md: 1
+      skills/openspec-explore/SKILL.md: 1
+      skills/review/SKILL.md: 1
+      skills/skill-benchmark-generator/SKILL.md: 1
+      skills/spec-updater/SKILL.md: 1
+      skills/wayfinder/SKILL.md: 1

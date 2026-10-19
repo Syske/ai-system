@@ -106,6 +106,7 @@
 | Implemented | 变更分诊与交互纪律（效果门 + 一决一 turn） | 2026 | `proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md` |
 | Implemented | 维护资格考（启动层前置拦截） | 2026 | `proposals/P98-MAINTENANCE-ELIGIBILITY-EXAM.md` |
 | Implemented | Prompt Testability: Answer Replay + Golden Contract | 2026 | `proposals/P99-PROMPT-TESTABILITY-ANSWER-REPLAY-AND-GOLDEN.md` |
+| Implemented | repo-lint 存量告警基线化（存量冻结 / 新增可行动） | 2026 | `proposals/P100-LINT-BASELINE-FREEZE.md` |
 
 ## 当前遗留（未关闭）
 

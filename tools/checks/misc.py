@@ -210,6 +210,14 @@ def check_build(c, workflows, commands):
             c.error(f"command '{name}' fails to build: {exc!r}")
 
 
+# repo-lint 默认输出的汇总行（P100：可选尾缀 `(baseline N, new M)`）。
+# 模块级常量：真实输出契约由 cli/tests/test_repo_lint_baseline.py 直接断言。
+_REPO_LINT_RE = re.compile(
+    r"Skills:\s*(\d+).*BLOCKERS:\s*(\d+)\s*\|\s*ERRORS:\s*(\d+)"
+    r".*?WARNINGS:\s*\d+(?:\s*\(baseline\s*(\d+),\s*new\s*(\d+)\))?"
+)
+
+
 def check_repo_lint(c):
     audit = ROOT / "tools" / "repo-lint.py"
 
@@ -222,10 +230,7 @@ def check_repo_lint(c):
     if out is None:
         return
 
-    m = re.search(
-        r"Skills:\s*(\d+).*BLOCKERS:\s*(\d+)\s*\|\s*ERRORS:\s*(\d+)",
-        out
-    )
+    m = _REPO_LINT_RE.search(out)
 
     if not m:
         c.error(
@@ -236,6 +241,7 @@ def check_repo_lint(c):
     skills = int(m.group(1))
     blockers = int(m.group(2))
     errors = int(m.group(3))
+    new_warnings = int(m.group(5)) if m.group(5) is not None else 0
 
     if skills == 0:
         c.error(
@@ -246,6 +252,14 @@ def check_repo_lint(c):
         c.error(
             f"repo-lint: {blockers} blocker(s), "
             f"{errors} error(s)"
+        )
+
+    # P100：存量告警基线之外的新增告警是**可行动信号**（存量已冻结，见
+    # config/lint-baseline.yaml）。与提交期 Rule 2 阻断同级：新增即 error。
+    if new_warnings:
+        c.error(
+            f"repo-lint: {new_warnings} new warning(s) above the frozen baseline "
+            f"—— 修复它们，或显式运行 'repo-lint --update-baseline' 并在提交信息说明"
         )
 
 

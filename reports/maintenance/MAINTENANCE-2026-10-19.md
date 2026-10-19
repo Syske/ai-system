@@ -9,7 +9,7 @@
 ## 一、工具校验结果（自动生成，AI 核对补充说明）
 
 | quick-check | verdict **OK**（findings 0） |
-| lint | Skills: 39 \| Files: 39 \| BLOCKERS: 0 \| ERRORS: 0 \| WARNINGS: 199 |
+| lint | Skills: 39 \| Files: 39 \| BLOCKERS: 0 \| ERRORS: 0 \| WARNINGS: 199 (baseline 199, new 0) |
 | path | OK: no broken path dependencies |
 | extensions | Summary: 0 errors, 0 warnings |
 
@@ -28,6 +28,7 @@
 **指标变化说明（AI 核对，非机器生成）**
 
 - **Governance 74 → 68（−6）**：**不是治理资产减少**。上期 74 = 真实治理文档 68 + `governance/memory/drafts/`（Experience Inbox，git-ignored）中 6 份候选草稿；本轮 Inbox 已清空（目录为空）→ 计数回到 68。10-15 报告 §9.5 已提出「把 drafts/ 从 governance 计数剔除」的建议，**本轮随 B2 实施**（见第四节）。
+- **lint 行格式变更（P100）**：本报告生成于基线落地前，§一起始值为 `WARNINGS: 199`；实施 P100 后统一为 `WARNINGS: 199 (baseline 199, new 0)`（存量冻结 / 新增可行动），本行已就地更新为终态。
 - Skills 39 / Workflows 16 / RFC 14 / Templates 27 均与上期持平；Skills 平均 492 → 493 行（`bugfix` +1、`repository-maintainer` +2、`review` +19，为 P97/P98 措辞与门禁文案改动）。
 - **增量基线（maintain-delta）判定 `NO_CHANGES`，本轮仍执行全量**：`metrics/maintain-delta-state.json` 记录于 **2026-10-19 10:49**（HEAD `0c718e2`），由 P99 收尾会话写入、**非维护 run**；上期维护报告（10-18）之后落地的 P97/P98/P99 六个提交（`1d284b8`…`0c718e2`）只有诊断日志、**从未进入任何维护报告**。周检到期（`next_maintenance: 2026-10-19`），故按 SOP 全量执行。基线写入纪律见第四节 B3。
 
@@ -83,7 +84,7 @@
 
 ## 四、修复动作与建议清单
 
-**本轮修复 A1/A2/A3（第一批）+ B1/B2/B6（第二批）**（用户授权）；其余 B3/B4/B5/B7 待裁定，M1 存量留债未清洗。
+**本轮修复 A1/A2/A3（第一批）+ B1/B2/B6（第二批）+ B5/P100（第三批，专项）**（用户授权）；其余 B3/B7 待裁定，M1 存量留债未清洗（现由 P100 基线冻结）。
 
 ### A. 已实施（本轮授权）
 
@@ -94,23 +95,25 @@
 | **A3** | **行数口径对齐**（单点一致性） | `tools/workflow-command-audit.py::audit_command` 按 `audit_workflow` / `tools/checks/workflow.py` 同口径**先剥 frontmatter 再计数**（同一条 RFC-0003，两腿此前一剥一不剥） | 新回归 `test_frontmatter_is_excluded_from_command_length`：99 正文 + 4 frontmatter → 不报 thin-command ✓ |
 | 回归 | 新增 2 例 | `cli/tests/test_workflow_command_audit.py`（frontmatter 计数 + H2 消费）；全量单测 **1310 → 1312 OK** | ✓ |
 
-### B. 已实施（本轮第二批）／待择机
+### B. 已实施（第二批 + B5 专项）／待择机
 
-已实施 B1/B2/B6（均为单点、D-REPRO 级）：
+已实施 B1/B2/B6（单点、D-REPRO 级）+ **B5（结构级，立项 P100）**：
 
 | # | 动作 | 落地 | 验证 |
 |---|---|---|---|
 | **B1** | `cli/commands/aic-env-init.md` Guardrails 末条 3 行中文 → 英文 | 该文件 Guardrails 全英文 | `repo-lint` WARN **200 → 199**（语言告警消失） |
 | **B2** | `repo-metrics.py` 的 governance 计数剔除 `governance/memory/drafts/` | `count_md_files(..., exclude=)` + governance 传 `("memory/drafts",)` | 新回归 2 例（direct + `collect_metrics`）：含 3 份草稿时计数 3、不含 6 |
 | **B6** | `tools/maintain-report.py` 表格单元格转义 `\|` | 新增 `_cell()` 并用于 quick-check 四行 | 新回归：`lint_summary` 含 4 个 `\|` 时该行仅 3 个未转义 `\|`；本报告 §一 lint 行已就地修正 |
+| **B5** | **存量债务的正确处置不是清洗，而是「基线冻结 + 新增可行动」** —— 立项 **P100** 并同日实施 | `config/lint-baseline.yaml`（199 冻结）+ `repo-lint` 输出/JSON 扩展 + `check.py` 消费点 + `metrics.md` 阈值改为对 new 生效 | 9 例回归；**变异实证**：新增 1 条英文注释 → `new 1`、`check.py` error（还原后 sha256 一致）；删 1 条 → `new 0` 不吸收 |
 
-待择机（需政策裁定或设计）：
+**B5 处置依据（为何既不清洗也不只改阈值）**：199 = **182** 英文代码注释（33 文件 / ~9.5k 字符）+ **16** 无 workflow.md（39 个 skill 里只有 7 个有 workflow.md → 阈值 >80 行与实践错配）+ **1** Maven 字面量（半误报）。其中 182 条是 **10-10 用户裁定「留债登记，不清洗存量」+ P81（Implemented）提交期增量门禁**的存量面——清洗它们等于推翻已实施决策且零运行时收益；真正缺的是**语义**：一个数同时当「存量债务」与「新增信号」，必然二者皆失。P100 把二者分离，并顺带补上 full-run 门禁（原先 `--no-verify` / 非 staged 路径的新增告警无门禁）。外部依据（RuboCop `.rubocop_todo.yml` / ESLint bulk suppressions / golangci-lint `new-from-rev` / SonarQube Clean-as-You-Code）与**不采纳**项见 `reports/proposals/P100-LINT-BASELINE-FREEZE.md` §3.1。
+
+待择机（需裁定）：
 
 | # | 建议 | 说明 |
 |---|---|---|
 | B3 | `maintain-delta.py --record` 只在维护 run 收尾调用；实现/收尾会话不写基线 | M5；防「未审计提交被增量豁免」——属**纪律/流程**，无单点强制点，需裁定是加机器判据还是只写文档 |
 | B4 | **已实施**：M4 归因完成（溯源 `logs/skill-source-20261016-115156.md`），3 文件随本轮提交（ai-system `11b719d` 2 文件 + extensions `02c2115` 1 文件） | 见 §M4；证据：真机 MR-18 写路径验证 + 10 单测 |
-| B5 | `skills/repository-maintainer/health.md` 的 lint 阈值（>20 = critical vs 存量 199）做一次政策裁定；或承认留债并改阈值 | 承接 10-18 §M5/建议 4；**需用户裁定** |
 | B7 | `config/maintenance.yaml` 的 `last_findings` 无界增长（收尾时 **68 条**）；建议轮换/摘要（最近 N 条 + 历史归档） | 承接 P75 同类命题；**需设计裁定**（归档到哪、保留几条） |
 
 > 本轮自嘲记录（写报告过程自身命中已知陷阱）：首次写入 `last_findings` 时把 skill-source 报告路径**缩写成带省略号的 token**，**path-audit 立即报 1 broken**（两段式目录 token 无法解析）—— 与 10-18 条目所记陷阱同源；已改为完整真实路径，`check.py` 回到 PASS。说明该陷阱的**预防只能靠写作纪律**，本轮再次实证。

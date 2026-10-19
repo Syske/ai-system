@@ -47,8 +47,12 @@ last_findings:
   B2 `repo-metrics` 的 governance 计数剔除 `governance/memory/drafts/`（10-15 §9.5 建议落地，指标噪声根除）；
   B4 = M4 归因+提交；B6 = `maintain-report.py` 新增 `_cell()` 转义表格 `|`。
   **待裁定**：B3 `maintain-delta --record` 只由维护 run 调用（纪律/机器判据待定）；
-  B5 `skills/repository-maintainer/health.md` lint 阈值（>20=critical vs 存量 199）政策裁定；
   B7 `last_findings` 无界增长（68 条 / 900+ 行）轮换设计。
+  **B5 → 立项 P100 并同日实施**（用户裁定「按①执行」）：`repo-lint` 存量告警基线化 ——
+  `config/lint-baseline.yaml` 冻结 199 条（类别+文件计数，不含行号/正文），
+  输出 `WARNINGS: 199 (baseline 199, new N)`，`check.py` 对 `new > 0` 报 error（补齐 full-run 门禁），
+  `metrics.md` 阈值改为对 new 生效。变异实证：新增 1 条 → new 1 + check.py error（还原后 sha256 一致）；
+  删 1 条 → new 0 不吸收；`--update-baseline` round-trip 逐字节一致；单测 1324 OK。
   周度专项：依赖图同构（3 处 doc-only 提及环）、孤儿资产 0、健康评分 **13/13=100（2 N/A）**，
   但 **15 维模型不含命令层薄度**（100 分与命令层门禁需分别读，不得互相推断）。
   一致性抽查 8 项：run-log 归因与命令层薄度均已转绿（B4/A1-A3），仅提案存量一项遗留。P71 五计数 0/0/0/0/0（Inbox 空），运行分母 +0。

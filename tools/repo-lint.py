@@ -30,6 +30,138 @@ SKILLS_SUBDIR = "skills"
 
 EXCLUDED_DIRS = {".venv", "node_modules", "__pycache__", "dist", "build", ".git"}
 
+# P100：存量告警基线（只减不增）。相对 repo-root 的路径。
+BASELINE_REL = "config/lint-baseline.yaml"
+
+
+def warning_class(message):
+    """告警归类 —— 基线身份 = 类别 + 文件（与行号/正文解耦）。
+
+    P100（2026-10-19）：行号随无关编辑漂移、正文随改写变化，用二者做身份会造出
+    假「新增」。口径与 P96（task-card 标记基线）/ ESLint bulk suppressions 一致：
+    **按文件计数**，文件级恶化即报、下降不吸收。
+    """
+
+    m = message
+    if m.startswith("English comment"):
+        return "english-comment"
+    if "no workflow.md found" in m:
+        return "skill-no-workflow"
+    if m.startswith("Maven command literal"):
+        return "maven-literal"
+    if m.startswith("Possible hardcoded path"):
+        return "hardcoded-path"
+    if "contains Chinese" in m:
+        return "flow-control-chinese"
+
+    # 兜底：首个分隔符前的稳定片段，去掉数字
+    head = re.split(r"[:(]", m, 1)[0]
+    return re.sub(r"\d+", "N", head).strip().lower().replace(" ", "-")[:40]
+
+
+def _rel_path(root, file_str):
+    try:
+        return str(Path(file_str).resolve().relative_to(root))
+    except Exception:
+        return Path(file_str).name
+
+
+def current_warning_counts(root, warnings):
+    """{rule_class: {relpath: count}}"""
+
+    counts = {}
+    for w in warnings:
+        cls = warning_class(w["message"])
+        rel = _rel_path(root, w.get("file") or "")
+        counts.setdefault(cls, {})
+        counts[cls][rel] = counts[cls].get(rel, 0) + 1
+
+    return counts
+
+
+def load_baseline(root):
+    """读基线；缺失/损坏 → None（行为退回「无基线」，不报错）。"""
+
+    p = root / BASELINE_REL
+    if not p.exists():
+        return None
+
+    try:
+        import yaml
+
+        data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return None
+
+    return data if isinstance(data, dict) else None
+
+
+def diff_baseline(root, warnings):
+    """返回 (baseline_total, new_items, new_total)；无基线 → (None, [], None)。"""
+
+    base = load_baseline(root)
+    if base is None:
+        return None, [], None
+
+    allowed = base.get("rules") or {}
+    new_items = []
+
+    for cls, files in current_warning_counts(root, warnings).items():
+        allow_files = ((allowed.get(cls) or {}).get("files") or {})
+        for rel, n in files.items():
+            a = int(allow_files.get(rel, 0) or 0)
+            if n > a:
+                new_items.append({
+                    "rule": cls,
+                    "file": rel,
+                    "current": n,
+                    "allowed": a,
+                    "new": n - a,
+                })
+
+    new_items.sort(key=lambda x: (-x["new"], x["file"]))
+
+    return int(base.get("total", 0) or 0), new_items, sum(i["new"] for i in new_items)
+
+
+def write_baseline(root, warnings):
+    """把当前告警写入基线文件（显式、可审查的 diff）。返回 (path, total)。"""
+
+    import datetime
+    import yaml
+
+    counts = current_warning_counts(root, warnings)
+    rules = {}
+
+    for cls in sorted(counts):
+        files = counts[cls]
+        rules[cls] = {
+            "total": sum(files.values()),
+            "files": {k: files[k] for k in sorted(files)},
+        }
+
+    total = sum(v["total"] for v in rules.values())
+
+    data = {
+        "_doc": (
+            "repo-lint 存量告警基线（P100，只减不增）。写一次即冻结：新增告警须修复；"
+            "确需上移用 `python3 tools/repo-lint.py --repo-root . --update-baseline` "
+            "并在提交信息里说明。口径/消费方见 skills/repository-maintainer/metrics.md。"
+        ),
+        "generated": datetime.date.today().isoformat(),
+        "total": total,
+        "rules": rules,
+    }
+
+    out = root / BASELINE_REL
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+
+    return out, total
+
 
 def walk_skill_files(skill_dir, suffix=None):
     """Yield files under a skill dir, skipping generated/vendor dirs."""
@@ -488,6 +620,12 @@ def main():
                                          "ERROR-level — used by the pre-commit hook)")
     parser.add_argument("--json", action="store_true", help="Output JSON")
     parser.add_argument("--verbose", action="store_true", help="Verbose output")
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help=f"Rewrite the存量告警基线 ({BASELINE_REL}) from the current tree. "
+             "只减不增：仅当确实需要上移且已在提交信息说明时才用。",
+    )
     args = parser.parse_args()
 
     root = Path(args.repo_root).resolve()
@@ -535,8 +673,27 @@ def main():
     check_language(root, results)
     check_line_endings(root, results)
 
+    if args.update_baseline:
+        _path, total = write_baseline(root, results.warnings)
+        print(f"baseline written: {BASELINE_REL} (total {total})")
+        sys.exit(0)
+
+    baseline_total, new_items, new_total = diff_baseline(root, results.warnings)
+
+    if baseline_total is None:
+        warn_suffix = " (no baseline)"
+    else:
+        warn_suffix = f" (baseline {baseline_total}, new {new_total})"
+
     if args.json:
-        print(json.dumps(results.to_dict(), indent=2))
+        data = results.to_dict()
+        data["baseline"] = {
+            "total": baseline_total,
+            "source": None if baseline_total is None else BASELINE_REL,
+        }
+        data["new_warning_count"] = new_total
+        data["new_warnings"] = new_items
+        print(json.dumps(data, indent=2))
     elif args.verbose:
         print(f"\nRepository Lint Report")
         print(f"{'='*60}")
@@ -547,18 +704,27 @@ def main():
             tag = item["severity"].ljust(8)
             loc = f" [{item['file']}]" if item["file"] else ""
             print(f"  [{tag}] {item['message']}{loc}")
+        if new_items:
+            print("")
+            for it in new_items:
+                print(f"  [NEW] {it['rule']}: {it['file']} "
+                      f"({it['current']} now, baseline {it['allowed']}, +{it['new']})")
         print(f"\nSummary: {len(results.blockers)} blockers, {len(results.errors)} errors, "
-              f"{len(results.warnings)} warnings, {len(results.infos)} infos")
+              f"{len(results.warnings)} warnings{warn_suffix}, {len(results.infos)} infos")
     else:
         print(f"Skills: {len(skills)} | Files: {results.files_checked} | "
               f"BLOCKERS: {len(results.blockers)} | ERRORS: {len(results.errors)} | "
-              f"WARNINGS: {len(results.warnings)}")
+              f"WARNINGS: {len(results.warnings)}{warn_suffix}")
         if results.blockers:
             for b in results.blockers:
                 print(f"  [BLOCKER] {b['message']}")
         if results.errors:
             for e in results.errors:
                 print(f"  [ERROR] {e['message']}")
+        if new_items:
+            for it in new_items:
+                print(f"  [NEW] {it['rule']}: {it['file']} "
+                      f"({it['current']} now, baseline {it['allowed']}, +{it['new']})")
 
     if results.blockers:
         sys.exit(2)
