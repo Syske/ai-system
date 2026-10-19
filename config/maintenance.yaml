@@ -34,21 +34,24 @@ last_findings:
   （命令内只留 2 行指针），正文 **99 行**、总 102；A2 = `misc.py` 新增 `errors` 消费 + `root` 可注入
   （变异验证：删掉消费块 → 新回归 FAILED；还原后 sha256 一致）；A3 = `audit_command` 先剥 frontmatter
   再计数，与 workflow 腿口径对齐。结果：`workflow-command-audit` **0/0/0，退出 0**；新增 2 例回归；
-  全量单测 **1312 OK**。
-  门禁：`check.py` PASS(2 warning) · repo-lint 0-0-**200**（182 Rule 2 英文注释留债
-  + 16 「无 workflow.md」+ 2 其他；上期「全为 Rule 2」口径不精确）· path-audit 0 broken · quick-check OK ·
+  全量单测 **1315 OK**（A1-A3 +2 → 1312；B1/B2/B6 +3 → 1315）。
+  门禁：`check.py` PASS(2 warning) · repo-lint 0-0-**199**（182 Rule 2 英文注释留债
+  + 16 「无 workflow.md」+ 1 Maven 字面量；上期「全为 Rule 2」口径不精确）· path-audit 0 broken · quick-check OK ·
   language-gate PASS(0.47)。
-  中：**M4** 两项在途变更无专属运行日志待归因（`config/main-chain-capabilities.yaml` 为 `review` 阶段注册
-  `codeup-submit-mr` + `reports/skill-sources/skill-source-2026-10-16-codeup-review/skill-source-report.md`，同源 `extensions` 仓 SKILL.md 亦未提交）；
-  **M5** 增量基线不得由实现/收尾会话写入；**M6** `maintain-report.py:51` 未转义 `|` → 指标表坏行复现；
+  中：**M4** 在途变更（3 文件 / 2 仓）**已归因并提交（B4）**：来源 `logs/skill-source-20261016-115156.md`
+  的「追加阶段二」——用户在真实 MR（`coolcollege/backend/third-ability` MR 18）上验完写路径；
+  提交 ai-system `11b719d` + extensions `02c2115`（非无主改动，而是有日志但未提交的完成件）；
+  **M5** 增量基线不得由实现/收尾会话写入；**M6** `maintain-report.py:51` 未转义 `|` → 指标表坏行复现（随 B6 修复；
   **M2** 15 开放提案 + 4 open items；**M3** 8 issue（1 fixing）。
-  低/建议（B1-B7，未动）：B1 `cli/commands/aic-env-init.md` Guardrails 末条 3 行中文（唯一语言告警，单点）；
-  B2 `repo-metrics` 的 governance 计数剔除 `governance/memory/drafts/`（本轮 74→68 波动即由此，指标噪声二次现身）；
-  B3 `maintain-delta --record` 只由维护 run 调用；B4 `skills/repository-maintainer/health.md` lint 阈值（>20=critical vs 存量 200）政策裁定；
-  B5 `last_findings` 无界增长（68 条 / 900 行）—— 建议轮换或摘要；B6 `maintain-report.py:51` 转义缺陷（同 M6）; B7 同 B5。
+  低/建议：**B1/B2/B4/B6 已实施** —— B1 `aic-env-init.md` Guardrails 3 行中文→英文（repo-lint 200→199）；
+  B2 `repo-metrics` 的 governance 计数剔除 `governance/memory/drafts/`（10-15 §9.5 建议落地，指标噪声根除）；
+  B4 = M4 归因+提交；B6 = `maintain-report.py` 新增 `_cell()` 转义表格 `|`。
+  **待裁定**：B3 `maintain-delta --record` 只由维护 run 调用（纪律/机器判据待定）；
+  B5 `skills/repository-maintainer/health.md` lint 阈值（>20=critical vs 存量 199）政策裁定；
+  B7 `last_findings` 无界增长（68 条 / 900+ 行）轮换设计。
   周度专项：依赖图同构（3 处 doc-only 提及环）、孤儿资产 0、健康评分 **13/13=100（2 N/A）**，
   但 **15 维模型不含命令层薄度**（100 分与命令层门禁需分别读，不得互相推断）。
-  一致性抽查 8 项：6 过 / 2 遗留（run-log 归因 M4、提案存量），命令层薄度已随 A1/A3 转绿。P71 五计数 0/0/0/0/0（Inbox 空），运行分母 +0。
+  一致性抽查 8 项：run-log 归因与命令层薄度均已转绿（B4/A1-A3），仅提案存量一项遗留。P71 五计数 0/0/0/0/0（Inbox 空），运行分母 +0。
 - >-
   **修复批（2026-10-18 授权，R2/R6/R7/R8）**：4 项单点缺陷 + 2 项连带修正全部落地。R8 = issue-pointers 锚点
   接受行区间 `:start,end`（原 `:\d+$` 把真实存在的 73KB 证据判为 path not found）；修好后门禁又暴露第二层
