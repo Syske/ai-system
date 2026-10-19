@@ -1,0 +1,6 @@
+# P99 答案回放样例：命令 propose
+workflow: propose
+context:
+  Change Name: demo-idempotent-batch-insert
+  Description: 给订单批量写入加幂等校验
+chain: []

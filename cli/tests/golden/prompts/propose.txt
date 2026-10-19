@@ -1,0 +1,102 @@
+# AI Command
+
+# Operating Rules
+
+Load and obey <AI_SYSTEM_ROOT>/governance/AI_OPERATING_RULES.md before execution.
+
+Change control levels (L1 / L2 / L3) and workspace discipline apply to this run.
+
+On completion of this run, WRITE a per-run diagnostic record to `<WORKSPACE_ROOT>/logs/`
+per `<AI_SYSTEM_ROOT>/templates/runtime/runtime-diagnostic-log.md` (fields mirror the
+Completion Report + Reflection checklist; failures carry root cause + reproduction;
+normal runs keep a one-page summary, splitting out detail on demand). Filename:
+`<command>-<YYYYMMDD-HHMMSS>.md`. Do not declare completion without writing it.
+
+# Path Anchor
+
+All relative references in the body below (`ai-system/...`, `extensions/...`,
+`workspaces/...`, `outputs/...`) resolve against these two absolute roots:
+
+- AI System root: `<AI_SYSTEM_ROOT>`
+- Workspace root: `<WORKSPACE_ROOT>`
+
+
+
+---
+
+Propose a new change - create the change and generate all artifacts in one step.
+
+I will create a change containing these artifacts:
+- proposal.md (what and why)
+- design.md (how)
+- tasks/cards/ (task cards: implementation steps)
+
+When ready to implement, run the develop workflow (main chain) for the change.
+
+---
+
+**Inputs**: Arguments after `/aic-propose` are the change name (kebab-case), or a description of what the user wants to build.
+
+**Steps**
+
+> The full creation procedure (project guardrail → scaffold → artifact
+> loop → status) lives in the **`propose-openspec` skill** — load
+> `skills/propose-openspec/SKILL.md` and execute it step by step. The
+> command below is the thin trigger: derive the change name, then follow
+> the skill's 6 steps (context guardrail → ask goal → `openspec-cn new
+> change` → artifact loop → final status).
+
+0. **Confirm project context (guardrail)**
+
+   Load the `propose-openspec` skill. Key guardrail: cwd must be the
+   target project workspace `workspaces/{project_id}/` (contains
+   `openspec/`); wrong directory → ask which project; missing `openspec/`
+   → prompt `openspec-cn init`. Formal requirements go through the main
+   chain (prepare → spec); standalone use is for small, low-risk changes.
+
+**Output**
+
+> Note: this command is distinct from the `proposal` workflow (solution.md
+> optimization proposal). This command creates an OpenSpec change set
+> (proposal / design / task cards) and then routes to develop.
+
+After all artifacts are created, summarize:
+- Change name and location
+- List of created artifacts with brief descriptions
+- Readiness: "All artifacts created! Ready to implement."
+- Prompt: "Use the develop workflow to implement the change."
+
+**Artifact Creation Guidelines**
+
+- Follow the `instruction` field in `openspec-cn instructions` for each artifact type
+- The schema defines what each artifact should contain; follow it
+- Read dependency artifacts before creating new ones, for context
+- Use `template` as the structure for the output file - fill its sections
+- **Important**: `context` and `rules` are constraints on you, not file content
+  - Do not copy `<context>`, `<rules>`, `<project_context>` blocks into artifacts
+  - They guide how you write, but should not appear in the output
+
+**Guardrails**
+- Create all artifacts required for implementation (per the schema's `apply.requires`)
+- Always read dependency artifacts before creating new ones
+- If context is extremely unclear, ask the user - but prefer reasonable decisions to keep momentum
+- If a change with the same name exists, ask whether to continue it or create a new one
+- Verify each artifact file exists after writing, before moving on
+
+
+---
+
+# Task
+
+## Command
+
+propose
+
+## Inputs
+
+Change Name: demo-idempotent-batch-insert
+Description: 给订单批量写入加幂等校验
+
+---
+
+Begin execution.

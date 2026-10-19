@@ -1,0 +1,168 @@
+# AI Coding Workflow
+
+# Operating Rules
+
+Load and obey <AI_SYSTEM_ROOT>/governance/AI_OPERATING_RULES.md before execution.
+
+Change control levels (L1 / L2 / L3) and workspace discipline apply to this run.
+
+On completion of this run, WRITE a per-run diagnostic record to `<WORKSPACE_ROOT>/logs/`
+per `<AI_SYSTEM_ROOT>/templates/runtime/runtime-diagnostic-log.md` (fields mirror the
+Completion Report + Reflection checklist; failures carry root cause + reproduction;
+normal runs keep a one-page summary, splitting out detail on demand). Filename:
+`<workflow>-<YYYYMMDD-HHMMSS>.md`. Do not declare completion without writing it.
+
+# Path Anchor
+
+All relative references in the body below (`ai-system/...`, `extensions/...`,
+`workspaces/...`, `outputs/...`) resolve against these two absolute roots:
+
+- AI System root: `<AI_SYSTEM_ROOT>`
+- Workspace root: `<WORKSPACE_ROOT>`
+
+---
+
+# Workflow: Develop
+
+## Purpose
+
+Implement exactly one task.
+
+## Runtime
+
+- See the Runtime Skeleton below (full template path listed there).
+
+## Phases
+
+Phase execution contract is defined by the workflow configuration.
+The configured Phase contract MUST match the Runtime Phase structure.
+
+## Preconditions
+
+- Dev Setup completed (Project Context and Workspace Context available)
+- Task Card exists and is not completed
+- Specification and Contracts exist for the task
+
+Precondition handling — do NOT improvise around a missing precondition:
+
+- Missing Dev Setup (workspace has no `contexts/`, or `.aic-state.yaml` shows no
+  dev-setup run): run the `dev-setup` workflow first (previous main-chain stage),
+  then continue `develop`. Never fabricate Project/Workspace Context and never
+  skip the stage, even when the request said "develop".
+
+## Inputs
+
+Required:
+
+(none — all derived from main-chain context)
+
+Optional:
+
+- Project ID
+- Task ID
+- Related Issue
+
+## Context
+
+Load in this order, only what the task requires:
+
+- Task Card → Specification → Contracts → Applied Standards
+- Modules and tests related to the task
+
+## Outputs
+
+- Implementation changes (code and documentation)
+- Test results
+- Updated Task Card (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
+- Updated Workspace Context
+- Completion Report
+- **Location**: code → `projects/<service-id>/`; Completion Report + Test results →
+  `workspaces/<project-id>/openspec/changes/<change-id>/completion-reports/`;
+  updated Workspace Context → `workspaces/<project-id>/contexts/`;
+  Task Card → `workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md`
+
+## Exit Criteria
+
+Success:
+
+- Task Card fully checked
+- Completion Report generated
+
+Stop:
+
+- Plan not approved → wait for confirmation
+- L2 change (approach) → stop, report, continue after confirmation
+- L3 change (specification, contract or scope) → stop and route to prepare (scoped) → spec
+- Optional recap: reusable lesson this run? → run `memory-capture` skill; none → skip
+
+Change levels are defined in governance/AI_OPERATING_RULES.md (Change Control).
+## Next
+
+- review
+
+
+---
+
+## Runtime Skeleton
+
+Phases of the full runtime template (read the referenced file when executing a phase):
+
+## Phase 1 — Resolve Development Context
+  Load:
+    - Task
+    write them into the Phase 2 plan, and wait for user confirmation.
+    unless the confirmed plan depends on it.
+    never silently pick a side.
+## Phase 2 — Planning
+  Output:
+    - Objective
+  Wait for confirmation. Present the confirmation request in the system language (config/menu.yaml → locale). The plan confirmation includes the method-granularity design summary: AI self-checks the plan against the P49 checklists (return-granularity / non-necessary entities) first, then presents.
+  Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignment (goal / plan / done-so-far) before continuing; if output degrades or scope drifts, stop and checkpoint first.
+## Phase 3 — Invoke Implement Skill
+  Execute Implement Skill (skills/implement/SKILL.md).
+    Outcome recorded in the per-run diagnostic log.
+## Phase 4 — Completion
+  Verify:
+    - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
+  Only lines marked `
+  Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+  During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
+
+Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-develop.md (read the phase's section when executing it; the Phase Contract above lists which phases run and in what order)
+
+## Phase Contract
+
+Execution map for this Runtime. `Activation` is `always` unless a `WHEN` condition is given; a conditional Phase runs only when its condition holds. `Declares` lists artifacts this Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+
+| # | Phase | Activation | Declares |
+|---|---|---|---|
+| 1 | Resolve Development Context | always | — |
+| 2 | Planning | always | — |
+| 3 | Invoke Implement Skill | always | — |
+| 4 | Completion | always | — |
+
+
+
+## Language Discipline (LANGUAGE_CONVENTION)
+
+- AI flow control (reasoning, steps, gates, prompts) stays English in every reply.
+- English-discipline zone files — `templates/runtime/*.md`, `workflows/*.md`, `governance/*.md` — MUST be written in English. CJK is allowed only as: inline-code literals (field names / product terms), English-dominant mixed lines, and user-facing table cells.
+- User-facing text (reports, interactive prompts, wizard labels, diagnostic logs) follows the system locale — currently zh.
+- Gate: `python3 tools/repo-lint.py` Rule 4 flags Chinese flow-control prose in the English-discipline zone — self-check zone files before presenting.
+
+
+---
+
+# Task
+
+## Workflow
+
+develop
+
+## Inputs
+
+
+
+---
+
+Begin execution.

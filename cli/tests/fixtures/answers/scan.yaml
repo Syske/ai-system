@@ -1,0 +1,10 @@
+# P99 答案回放样例：命令 scan（字段名与 cli/commands/aic-scan.md 的 Inputs 一致）
+workflow: scan
+context:
+  Operation: search
+  Workspace: demo-container
+  Projects: demo-service
+  Branch: master
+  Code Reference: OrderService.batchInsert
+  Keep Results: yes
+chain: []

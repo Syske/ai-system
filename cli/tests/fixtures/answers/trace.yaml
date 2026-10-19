@@ -1,0 +1,8 @@
+# P99 答案回放样例：命令 trace
+workflow: trace
+context:
+  Workspace ID: demo-container
+  Change ID: 202610-demo-change
+  Base Branch: master
+  Code Reference: OrderService.batchInsert
+chain: []

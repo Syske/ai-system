@@ -1,0 +1,190 @@
+# AI Coding Workflow
+
+# Operating Rules
+
+Load and obey <AI_SYSTEM_ROOT>/governance/AI_OPERATING_RULES.md before execution.
+
+Change control levels (L1 / L2 / L3) and workspace discipline apply to this run.
+
+On completion of this run, WRITE a per-run diagnostic record to `<WORKSPACE_ROOT>/logs/`
+per `<AI_SYSTEM_ROOT>/templates/runtime/runtime-diagnostic-log.md` (fields mirror the
+Completion Report + Reflection checklist; failures carry root cause + reproduction;
+normal runs keep a one-page summary, splitting out detail on demand). Filename:
+`<workflow>-<YYYYMMDD-HHMMSS>.md`. Do not declare completion without writing it.
+
+# Path Anchor
+
+All relative references in the body below (`ai-system/...`, `extensions/...`,
+`workspaces/...`, `outputs/...`) resolve against these two absolute roots:
+
+- AI System root: `<AI_SYSTEM_ROOT>`
+- Workspace root: `<WORKSPACE_ROOT>`
+
+---
+
+# Workflow: Code Review
+
+## Purpose
+
+Review arbitrary code under projects/ and produce a structured review result.
+
+## Runtime
+
+- See the Runtime Skeleton below (full template path listed there).
+
+## Phases
+
+Phase execution contract is defined by the workflow configuration.
+The configured Phase contract MUST match the Runtime Phase structure.
+
+## Preconditions
+
+- None. Standalone workflow.
+
+## Inputs
+
+Required:
+
+- Projects
+  (one-time task: repo paths/URLs comma-separated, or select from workspace.yaml mapping)
+
+Optional:
+
+- Target Theme
+- Branch Mapping
+- Base Branch (default: master)
+- Review Focus (default: 全面审查)
+- Confluence Spec Page Id
+
+## Context
+
+Load only:
+
+- The selected projects on their target branches
+- The resolved base branch for each project (default: master)
+- Applied standards relevant to the review
+
+Never load the entire repository tree or every branch into context.
+
+### Target Branch Resolution
+
+Per runtime Phase 1 (target resolution): `Branch Mapping` overrides; otherwise
+`Target Theme` fuzzy-matches each repo's `dev_branch` + local git branches; no
+match → ASK the user, never guess.
+
+## Outputs
+
+- review-report.md
+
+Reports are written to `outputs/code-review/{yyMMdd}-{target}/` under the workspace root.
+`{target}` is a kebab-case descriptor of the session (≤30 chars); same-day reruns on the
+same target append `-N`.
+The report records, per project, the base branch and target branch used.
+The report is written in the system language (config/menu.yaml → locale, per governance/LANGUAGE_CONVENTION.md).
+
+### Spec-Comparison Review Mode
+
+When the caller provides a Confluence Spec Page Id (e.g. a HotFix one-pager),
+this workflow runs the spec-comparison variant (steps below, inlined — no
+external skill):
+
+1. Fetch spec page via `confluence-markdown-publisher`
+   (`get_confluence_page.py --page-id <id> --output page.html --json`).
+2. Parse spec into a claim checklist (changed methods, constants e.g. batch
+   size, behaviour guarantees, scope, release branch).
+3. Normal baseline sync + diff review (steps above).
+4. Verify every spec claim vs code; check "no behaviour change" promises
+   against actual failure/loop semantics.
+5. Report: spec-vs-code comparison table → findings by severity →
+   assumptions/questions → conclusion.
+
+HotFix one-pager workflows close the loop after fixes:
+`fetch wiki → sync branch → diff review → fix → build (idea-build) → commit →
+push → report version`.
+
+The remote Confluence wiki is user-managed: the agent only writes a local
+`change-summary-wiki.md`; fix-apply requires explicit user authorization (see
+runtime-code-review.md "Spec-Comparison Fix-Apply Extension").
+
+## Exit Criteria
+
+Success:
+
+- All target projects reviewed and review-report.md generated
+
+Stop:
+
+- Any code target (project or branch) cannot be resolved → report and stop
+- Optional recap: reusable lesson this run? → run `memory-capture` skill; none → skip
+## Next
+
+- None
+
+
+---
+
+## Runtime Skeleton
+
+Phases of the full runtime template (read the referenced file when executing a phase):
+
+## Phase 1 — Target Resolution
+  Parse:
+    - Projects (multi-select list from projects/)
+## Phase 2 — Scope Definition
+  Collect:
+    - The changed/declared scope of each target
+## Phase 3 — Code Review
+  Review:
+    - Readability
+## Phase 4 — Baseline Comparison
+  For every project, compare the target branch against its recorded base branch:
+    - Identify files and lines that differ between base branch and target branch
+## Phase 5 — Finding Classification
+  Classify findings:
+## Phase 6 — Review Report
+  Generate:
+    - review-report.md
+  Only lines marked `
+  Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+  During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
+
+Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-code-review.md (read the phase's section when executing it; the Phase Contract above lists which phases run and in what order)
+
+## Phase Contract
+
+Execution map for this Runtime. `Activation` is `always` unless a `WHEN` condition is given; a conditional Phase runs only when its condition holds. `Declares` lists artifacts this Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+
+| # | Phase | Activation | Declares |
+|---|---|---|---|
+| 1 | Target Resolution | always | — |
+| 2 | Scope Definition | always | — |
+| 3 | Code Review | always | — |
+| 4 | Baseline Comparison | always | — |
+| 5 | Finding Classification | always | — |
+| 6 | Review Report | always | — |
+
+
+
+## Language Discipline (LANGUAGE_CONVENTION)
+
+- AI flow control (reasoning, steps, gates, prompts) stays English in every reply.
+- English-discipline zone files — `templates/runtime/*.md`, `workflows/*.md`, `governance/*.md` — MUST be written in English. CJK is allowed only as: inline-code literals (field names / product terms), English-dominant mixed lines, and user-facing table cells.
+- User-facing text (reports, interactive prompts, wizard labels, diagnostic logs) follows the system locale — currently zh.
+- Gate: `python3 tools/repo-lint.py` Rule 4 flags Chinese flow-control prose in the English-discipline zone — self-check zone files before presenting.
+
+
+---
+
+# Task
+
+## Workflow
+
+code-review
+
+## Inputs
+
+
+
+---
+
+Begin execution.

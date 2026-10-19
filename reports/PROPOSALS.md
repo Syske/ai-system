@@ -105,6 +105,7 @@
 | Implemented | Task Card 轴标记 tripwire 的冻结前基线化（消除与新建卡规范的互斥） | 2026 | `proposals/P96-TASK-CARD-AXIS-TRIPWIRE-FREEZE-BASELINE.md` |
 | Implemented | 变更分诊与交互纪律（效果门 + 一决一 turn） | 2026 | `proposals/P97-CHANGE-TRIAGE-AND-INTERACTION-DISCIPLINE.md` |
 | Implemented | 维护资格考（启动层前置拦截） | 2026 | `proposals/P98-MAINTENANCE-ELIGIBILITY-EXAM.md` |
+| Implemented | Prompt Testability: Answer Replay + Golden Contract | 2026 | `proposals/P99-PROMPT-TESTABILITY-ANSWER-REPLAY-AND-GOLDEN.md` |
 
 ## 当前遗留（未关闭）
 

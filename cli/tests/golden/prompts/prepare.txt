@@ -1,0 +1,200 @@
+# AI Coding Workflow
+
+# Operating Rules
+
+Load and obey <AI_SYSTEM_ROOT>/governance/AI_OPERATING_RULES.md before execution.
+
+Change control levels (L1 / L2 / L3) and workspace discipline apply to this run.
+
+On completion of this run, WRITE a per-run diagnostic record to `<WORKSPACE_ROOT>/logs/`
+per `<AI_SYSTEM_ROOT>/templates/runtime/runtime-diagnostic-log.md` (fields mirror the
+Completion Report + Reflection checklist; failures carry root cause + reproduction;
+normal runs keep a one-page summary, splitting out detail on demand). Filename:
+`<workflow>-<YYYYMMDD-HHMMSS>.md`. Do not declare completion without writing it.
+
+# Path Anchor
+
+All relative references in the body below (`ai-system/...`, `extensions/...`,
+`workspaces/...`, `outputs/...`) resolve against these two absolute roots:
+
+- AI System root: `<AI_SYSTEM_ROOT>`
+- Workspace root: `<WORKSPACE_ROOT>`
+
+---
+
+# Workflow: Prepare
+
+## Purpose
+
+Prepare complete implementation context before specification.
+
+## Runtime
+
+- See the Runtime Skeleton below (full template path listed there).
+
+## Phases
+
+Phase execution contract is defined by the workflow configuration.
+The configured Phase contract MUST match the Runtime Phase structure.
+
+## Preconditions
+
+- Environment Context available (computed by cli/services/environment.py at session entry)
+- Change Request available
+
+## Inputs
+
+Required:
+
+- Change Request
+
+Optional:
+
+- Change ID
+- Requirement Documents
+- Existing Design
+- Related Issues
+- Existing Specifications
+- Mode
+
+## Context
+
+Load only:
+
+- Environment Context (computed by cli/services/environment.py; see runtime-bootstrap.md Environment Context Composition)
+- Change Request materials
+- Target repositories identified by the Change Request (structure and entry points only)
+- Project Context and Workspace Context, if a previous Dev Setup exists
+
+## Outputs
+
+Verdict rules for these artifacts → the **Completion Criteria** block under Exit Criteria
+(single definition; never restated). The artifact names below are mirrored in
+`templates/runtime/runtime-prepare.md` because `checks/workflow.py` enforces
+output-declaration ↔ runtime-production consistency.
+
+Required (consumed by spec):
+
+- Preparation Report
+
+Generate on-demand only (skip unless the change warrants them):
+
+- Requirement Summary
+- Architecture Summary
+- Impact Report
+- Dependency Report — cross-service / multi-repo dependency changes
+- Risk Report — high-risk changes (release re-assesses independently otherwise)
+- **Location**: Preparation Report → `workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md`;
+  sub-reports → `workspaces/<project-id>/openspec/changes/<change-id>/prepare/`; captured/temp sources → `workspaces/<project-id>/temp/`
+
+## Exit Criteria
+
+Success:
+
+- Readiness = Ready for Specification
+- Completion Criteria satisfied (block below)
+
+Stop:
+
+- Readiness = Blocked → report missing information and stop
+- Optional recap: reusable lesson this run? → run `memory-capture` skill; none → skip
+
+### Completion Criteria (consumed by spec)
+
+Single definition of "Prepare completed". `workflows/spec.md` Preconditions and
+`templates/runtime/runtime-spec.md` Pre-flight **reference this block**; neither restates it.
+
+1. **Preparation Report** exists and is non-empty at the canonical path
+   `workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md`.
+2. **Explicit skip (the only lawful exception)**: the change's OpenSpec `proposal.md` carries
+   `- **Prepare**: skipped (<reason>)` with a non-empty reason (the reason is the audit trail).
+3. **Legacy storage**: a report written into the change's `proposal.md` (before 2026-09-23) counts
+   as present but is flagged **WARN** — migrate it to the canonical path.
+4. **Grandfathering**: changes whose `proposal.md` predates the rule's effective date
+   (**2026-09-23**) are **WARN**, not Stop.
+
+Violation → spec **Stops** with the missing item + canonical path. Never substitute another
+artifact — that silent substitution is what made "Prepare completed" unverifiable.
+
+## Next
+
+- spec — on ready
+
+
+---
+
+## Runtime Skeleton
+
+Phases of the full runtime template (read the referenced file when executing a phase):
+
+## Phase 1 — Requirement Collection
+  Collect:
+    - User Requirements
+  2. **One decision per turn** (`AI_OPERATING_RULES` §One Decision Per Turn): ask one thing, provide a recommended answer, wait for feedback.
+  3. **Multi-approach**: When multiple interpretation paths exist, propose 2-3 with trade-offs and a recommendation.
+## Phase 2 — Repository Analysis
+  Invoke:
+    - repository-analysis
+## Phase 3 — Architecture Analysis
+  Invoke:
+    - architecture-analysis
+## Phase 4 — Dependency Analysis (on-demand)
+  Run only when the change spans services / repos or has non-trivial external
+## Phase 5 — Impact Analysis
+  Determine:
+    - Modified Modules
+## Phase 6 — Risk Assessment (on-demand)
+  Run only for high-risk changes; otherwise skip (release re-assesses risk
+## Phase 7 — Readiness Assessment
+  Verify:
+  Only lines marked `
+  Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+  During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
+
+Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-prepare.md (read the phase's section when executing it; the Phase Contract above lists which phases run and in what order)
+
+## Phase Contract
+
+Execution map for this Runtime. `Activation` is `always` unless a `WHEN` condition is given; a conditional Phase runs only when its condition holds. `Declares` lists artifacts this Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+
+| # | Phase | Activation | Declares |
+|---|---|---|---|
+| 1 | Requirement Collection | always | — |
+| 2 | Repository Analysis | always | — |
+| 3 | Architecture Analysis | always | — |
+| 4 | Dependency Analysis (on-demand) | always | — |
+| 5 | Impact Analysis | always | — |
+| 6 | Risk Assessment (on-demand) | always | — |
+| 7 | Readiness Assessment | always | — |
+
+## Optional External Capabilities
+You may use these registered external skills on demand for this stage:
+
+- confluence-markdown-publisher (<WORKSPACE_ROOT>/extensions/confluence-markdown-publisher) — Fetch intranet wiki requirement documents (e.g. pageId pages, tr3/tr4 product/architecture designs)
+- tr5 (<WORKSPACE_ROOT>/extensions/tr5) — Backend TR5 pipeline preparation (TR3/TR4 + iteration-page ID entry, openspec requirement ingestion & clarification): forward-pipeline entry for the 4-stage tr5 flow; skip for non-backend-TR5 scenarios
+- wayfinder (<AI_SYSTEM_ROOT>/skills/wayfinder) — Pre-spec fog planning (2026-09-17 接入): if the requirement is a cross-session vague/large-scale idea with unclear route (exceeds one session, fog of war) → use wayfinder to generate a .wayfinder/ decision map BEFORE spec; if the requirement is concrete/CR-driven/small → explicitly SKIP (do not generate); on real use, log to skills/wayfinder/OPTIMIZATION_LOG.md
+
+## Language Discipline (LANGUAGE_CONVENTION)
+
+- AI flow control (reasoning, steps, gates, prompts) stays English in every reply.
+- English-discipline zone files — `templates/runtime/*.md`, `workflows/*.md`, `governance/*.md` — MUST be written in English. CJK is allowed only as: inline-code literals (field names / product terms), English-dominant mixed lines, and user-facing table cells.
+- User-facing text (reports, interactive prompts, wizard labels, diagnostic logs) follows the system locale — currently zh.
+- Gate: `python3 tools/repo-lint.py` Rule 4 flags Chinese flow-control prose in the English-discipline zone — self-check zone files before presenting.
+
+
+---
+
+# Task
+
+## Workflow
+
+prepare
+
+## Inputs
+
+Change ID: 202610-demo-change
+Change Request: 给订单批量写入加幂等校验
+
+---
+
+Begin execution.

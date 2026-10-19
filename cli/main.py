@@ -8,6 +8,7 @@ from cli.services.prompt_builder import PromptBuilder
 from cli.services.wizard import Wizard
 from cli.utils.clipboard import copy
 from cli.utils.file import write_text
+from cli.utils.yaml import load_yaml
 
 
 def _config_files():
@@ -140,6 +141,44 @@ def _run_interactive(builder, args, name, mode=None, project=None):
         return None
 
 
+def _render_answers(args):
+    """Answer replay: render prompts from a YAML file without any interaction.
+
+    File shape:
+        workflow: <workflow or command name>
+        context:  {<Field Label>: <value>, ...}
+        chain:    [<name>, ...]        # optional
+
+    Side-effect free by design (no clipboard / save / agent launch) so tests and
+    CI can call the real entrypoint and diff the output.
+    """
+
+    spec = load_yaml(Path(args.answers))
+
+    if not isinstance(spec, dict) or not spec.get("workflow"):
+
+        print("⚠ --answers 需要 YAML 且含 workflow 字段")
+
+        return
+
+    builder = PromptBuilder(environment=getattr(args, "environment", None))
+
+    name = spec["workflow"]
+
+    context = spec.get("context") or {}
+
+    print(builder.build(name, context))
+
+    for cmd in (spec.get("chain") or []):
+
+        print()
+        print("═" * 40)
+        print(f"链命令提示词: {cmd}")
+        print("═" * 40)
+        print()
+        print(builder.build(cmd, context))
+
+
 def main():
 
     parser = argparse.ArgumentParser()
@@ -245,6 +284,18 @@ def main():
     )
 
     parser.add_argument(
+        "--print-prompt",
+        action="store_true",
+        help="Render the prompt to stdout only (skip clipboard / save / agent launch); used by tests and CI"
+    )
+
+    parser.add_argument(
+        "--answers",
+        metavar="FILE",
+        help="Non-interactive prompt render from a YAML replay file: {workflow, context, chain?}. Implies --print-prompt (no side effects)"
+    )
+
+    parser.add_argument(
         "--save",
         action="store_true"
     )
@@ -256,8 +307,16 @@ def main():
 
     args = parser.parse_args()
 
+    # 答案回放优先：无副作用、无环境自检噪声，输出即提示词本身（测试/CI 用）
+    if args.answers:
+
+        _render_answers(args)
+
+        return
+
     # P36 触发层 T-b：首启环境只读检测 + 交互确认（非交互 stderr 指引）
-    if _env_uninitialized():
+    # --print-prompt 是纯渲染（测试/CI），跳过自检以免产生任何交互副作用
+    if not args.print_prompt and _env_uninitialized():
         _offer_env_init()
 
     builder = PromptBuilder(environment=getattr(args, "environment", None))
@@ -274,6 +333,12 @@ def main():
             return
 
         prompt, agent = result
+
+        if args.print_prompt:
+
+            print(prompt)
+
+            return
 
         copied = copy(prompt)
 
@@ -370,6 +435,11 @@ def main():
                 )
 
             break
+
+        if args.print_prompt:
+
+            output = "print"
+            launch = None
 
         # 意图链：主命令 prompt 构建后，为链上后续命令构建 prompt
         # （透传已收集的 context，字段按各链命令契约自动过滤填充，如 project；
@@ -473,6 +543,12 @@ def main():
         args.workflow,
         vars(args)
     )
+
+    if args.print_prompt:
+
+        print(prompt)
+
+        return
 
     if args.copy:
 
