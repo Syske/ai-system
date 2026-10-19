@@ -86,6 +86,8 @@ last_findings:
   `data-layout="default"` 编辑器痕迹）；**受控测试页**证明「模板 storage 经 REST 建页读回逐字节相同」→ **证伪"MCP 兼容性更好"**
   （MCP/REST 同通道）。实施：发布前 `check_hotfix_storage.py`（`data-layout`/表头颜色）+ 建页只走方式 A + `verify` 同签名断言；
   **巡检服务改「一个服务一行」**。**并发会话** `71c380b`（配置路径脚本化 `onepage_config.py`，闭合 M2）同期互补、未覆盖。
+  **结构宏层（`a60c0d5`）**：用户指出模板「上线变更完成后…」行有样式 → 实为 **`tip` 宏提示面板**（模板宏集合 `['tip']`，页面为空）；
+  签名校验**新增「宏名集合必保留」**，并修复 `722728242` 补回 `tip` 宏（v3→v4，文字零改动）。门禁至此覆盖三层：行内颜色 / 结构宏 / 无 `data-layout`。
   实施验证：两脚本 `py_compile` OK；`--parent-id 595667278` 真实 wiki 只读冒烟返回 4 子页、`--page-title` 无回归；
   extensions-lint 仍 0 error/1 warning（既有）；extensions pre-commit 全绿。
   **H1（高）能力重叠**：creater 与既有 `extensions/hotfix-test-doc` 同为「HotFix 一页纸」——同模板
