@@ -16,24 +16,8 @@ Run routine maintenance on ai-system and the workflow system: tool checks, mode-
 
 **Steps**
 
-0. **Qualification exam (P98, BLOCKING — do this first)**
-
-   Take the exam **in this session**: the gate must bind the model that will
-   actually run the maintenance, not the machine that generated the prompt.
-
-   ```bash
-   python3 tools/maintenance-exam.py start --dir <workspace>/temp/maintain-exam
-   # read the printed exam, write answers to <workspace>/temp/maintain-exam/answers.json
-   python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam
-   ```
-
-   - Pass (>=4/5 with E1 and E4 both passing) -> continue with 0.1.
-   - **Fail -> stop immediately.** Report the E1-E5 results and the
-     `metrics/maintenance-exam-*.json` path. Do NOT run any maintenance step and
-     do NOT retake or relax the exam.
-   - The items target this repository's real failure modes (fabricated numbers,
-     trusting an unverified document, change triage, dead-reference location,
-     read-only boundary), not general knowledge.
+0. **Qualification exam (P98, BLOCKING — do this first)**: take it in THIS session per
+   Stage 0 of `skills/repository-maintainer/workflow.md`; fail -> stop, no step, no retake.
 
 0.1 **Pre-check (AI auto, read-only)**
 

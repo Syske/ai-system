@@ -68,7 +68,7 @@ be easier to maintain after every maintenance cycle.
 
 | File | Content | Load when |
 |---|---|---|
-| `workflow.md` | 14-stage detailed maintenance workflow | Immediately |
+| `workflow.md` | 15-stage (Stage 0 exam + 1–14) detailed maintenance workflow | Immediately |
 | `health.md` | 15-dimension repository health model | Stage 3-4 |
 | `review.md` | Asset review criteria (Skill/Workflow/Playbook/Knowledge/Template/Checklist) | Stage 6-7 |
 | `analysis.md` | Dependency and capability analysis | Stage 5, 8 |

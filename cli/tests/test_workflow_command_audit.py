@@ -82,6 +82,61 @@ class TestThinCommandGate(unittest.TestCase):
         self.assertIn("[ERROR]", proc.stdout)
         self.assertIn("errors", proc.stdout.split("Summary:")[-1])
 
+    def test_frontmatter_is_excluded_from_command_length(self):
+        """RFC-0003 两腿同口径：命令侧也剥 frontmatter（同 audit_workflow / checks/workflow.py）。
+
+        99 行正文 + 4 行 frontmatter（3 行 YAML + 1 空行）→ 计数 99，必须干净。
+        修复前按整文件计数 → 103 行 → 假报 thin-command。
+        """
+        (self.root / "cli" / "commands" / "aic-big.md").write_text(
+            "---\nname: big\nfoo: bar\n---\n" + "\n".join(f"line {i}" for i in range(99)) + "\n",
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertNotIn("Traceback", proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual([e for e in payload["errors"] if "thin-command" in e], [])
+
+
+class TestCheckConsumerMapsErrors(unittest.TestCase):
+    """H2 回归（2026-10-19）：工具的 ERROR 必须被 check.py 消费，而非被静默丢弃。
+
+    背景：`tools/checks/misc.py::check_workflow_command_audit` 只读
+    `blockers`/`warnings`，而「命令 >100 行」写入 `errors` —— 门禁上报但无人读，
+    `check.py` 恒 PASS（与 2026-09-21 外部盲检「门禁自己失效」同族）。
+    """
+
+    def test_oversize_command_surfaces_as_check_error(self):
+        import shutil
+        import sys as _sys
+
+        _sys.path.insert(0, str(REPO_ROOT / "tools"))
+        from checks import misc
+        from checks.base import Checker
+
+        self.addCleanup(_sys.path.pop, 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir(parents=True)
+            shutil.copy(AUDIT, root / "tools" / "workflow-command-audit.py")
+            (root / "cli" / "commands").mkdir(parents=True)
+            (root / "config").mkdir()
+            (root / "config" / "menu.yaml").write_text(
+                "sections:\n  - items:\n      - name: big\n        kind: command\n",
+                encoding="utf-8",
+            )
+            (root / "cli" / "commands" / "aic-big.md").write_text(
+                "\n".join(f"line {i}" for i in range(105)) + "\n", encoding="utf-8"
+            )
+
+            c = Checker()
+            misc.check_workflow_command_audit(c, root=root)
+            self.assertTrue(
+                any("thin-command" in e for e in c.errors),
+                f"工具 errors 未被检入 check 层：errors={c.errors} warnings={c.warnings}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

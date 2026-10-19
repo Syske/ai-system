@@ -366,17 +366,22 @@ def check_proposal_audit(c):
         )
 
 
-def check_workflow_command_audit(c):
-    """Dangling command refs and structural health of workflows/commands."""
+def check_workflow_command_audit(c, root=None):
+    """Dangling command refs and structural health of workflows/commands.
 
-    audit = ROOT / "tools" / "workflow-command-audit.py"
+    `root` 可注入（D-REPRO 回归需要指向坏 fixture）；默认真实仓根。
+    """
+
+    root = root or ROOT
+
+    audit = root / "tools" / "workflow-command-audit.py"
 
     if not audit.exists():
         c.warn("tools/workflow-command-audit.py not found, skipped")
         return
 
     out, _rc = _run_gate_tool(
-        [sys.executable, str(audit), "--repo-root", str(ROOT), "--json"],
+        [sys.executable, str(audit), "--repo-root", str(root), "--json"],
         c,
         "workflow-command-audit"
     )
@@ -392,6 +397,11 @@ def check_workflow_command_audit(c):
 
     for b in data.get("blockers", []):
         c.error(f"wfc-audit: {b}")
+
+    # 工具把「命令 >100 行」写入 `errors`（workflow-command-audit.py::audit_command）。
+    # 此前只消费 blockers/warnings，导致该 ERROR 级门禁**上报但无人读**（2026-10-19 H2）。
+    for e in data.get("errors", []):
+        c.error(f"wfc-audit: {e}")
 
     for w in data.get("warnings", []):
         c.warn(f"wfc-audit: {w}")

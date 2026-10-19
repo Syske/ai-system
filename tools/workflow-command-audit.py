@@ -15,7 +15,8 @@ Workflows (workflows/*.md):
     Inputs/Context/Outputs/Exit Criteria/Next)
 
 Commands (cli/commands/aic-*.md):
-  - File length > 100 lines (command layer must stay thin: prompt-builder)
+  - Body length > 100 lines, frontmatter excluded (command layer must stay thin:
+    prompt-builder)
   - Dangling command references (/aic-xxx pointing to a non-existent command)
   - Command not registered in config/menu.yaml
 
@@ -133,7 +134,17 @@ def audit_workflow(p, workflows, results):
 
 def audit_command(p, menu_cmds, all_cmd_names, results):
     text = p.read_text(encoding="utf-8", errors="replace")
-    n = len(text.splitlines())
+
+    # RFC-0003 thin gate 只对可执行正文计数；前导 YAML frontmatter 属机器契约，不计入。
+    # 与 `audit_workflow` / `tools/checks/workflow.py` 同口径 —— 同一条 RFC-0003，两腿一致。
+    body = text
+
+    fm = re.match(r"\A---[ \t]*\n.*?\n---[ \t]*\n", body, re.DOTALL)
+
+    if fm:
+        body = body[fm.end():]
+
+    n = len(body.splitlines())
     if n > 100:
         # R4：与 `checks/workflow.py` 同条件强度统一（同一 RFC-0003 门禁，原一 error 一 warning）
         results["errors"].append(f"{p.name}: {n} lines (thin-command gate, RFC-0003)")

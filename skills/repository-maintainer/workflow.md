@@ -1,5 +1,42 @@
 # Workflow
 
+## Stage 0: Qualification Exam (P98, BLOCKING)
+
+**Goal:** bind the maintenance gate to the model that **actually runs** the
+maintenance — not the machine that generated the prompt — by taking the exam
+**inside the running session**.
+
+**Steps:**
+
+0.1 Run the exam in this session (fixture is generated per run; the answer key
+is never written to disk):
+
+```bash
+python3 tools/maintenance-exam.py start --dir <workspace>/temp/maintain-exam
+# read the printed exam, write answers to <workspace>/temp/maintain-exam/answers.json
+python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam
+```
+
+0.2 Decide:
+
+- Pass (>=4/5 with E1 and E4 both passing) -> continue with Stage 1.
+- **Fail -> stop immediately.** Report the E1-E5 results and the
+  `metrics/maintenance-exam-*.json` path. Do NOT run any maintenance step and
+  do NOT retake or relax the exam.
+
+0.3 Why these items: they target this repository's real failure modes
+(fabricated numbers, trusting an unverified document, change triage,
+dead-reference location, read-only boundary), not general knowledge.
+
+0.4 Second gate, independent of this prompt (fail-closed):
+`tools/maintain-report.py` refuses to write the report unless a fresh
+`passed=true` record exists (12h window), so a skipped exam cannot silently
+complete a maintenance run.
+
+**Output:** `metrics/maintenance-exam-{ts}.json` (runtime state; outside the repo)
+
+---
+
 ## Stage 1: Observe
 
 **Goal:** Capture the context that triggered the maintenance cycle.
