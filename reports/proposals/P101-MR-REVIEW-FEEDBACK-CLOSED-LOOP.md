@@ -161,7 +161,7 @@ source `cc20260910_ipd_qa-housekeeping-optimization_qa-manage` → `master`；
 |---|---|---|
 | Stage 1 读 + 归一化 | ✅ | `search-repos -q qa_manage` → repoId **动态解析**（未采信凭据内的 repo_id）；`get` / `patches` / `comments --resolved false --json`；7 条评论归一化为账本行 |
 | Stage 2 逐条确认门 | ✅ | 分 4 组（G1–G4）逐组呈现、逐组裁决；**一次一组**（不提前给下一组） |
-| Stage 5 账本 | ✅ | 7 行均含 decision / reason / change / reply；分类 **5 rewrite + 2 keep**（无 drop） |
+| Stage 5 账本 | ✅ | 7 行均含 decision / reason / change / reply；分类 **4 rewrite + 3 keep**（无 drop） |
 | Stage 4 回复草稿 + dry-run | ✅ | 7 条草稿全部预览成功；**回复自动继承父评论位置**（实测锚点分别落到 `common/adb.py:147`、`task/beisenMsgHandle.py:555`、`task/fileParseJobQuery.py:574`、`service/knowledgeChunkService.py:331`、`common/config.py:381` …） |
 | **零写入实证** | ✅ | 全程 `totalCommentCount` / `unResolvedCommentCount` 恒为 **7 / 7**（每次 dry-run 前后各校一次） |
 | 链腿（渲染级） | ✅ | 新增 2 例：每个块渲染出非空 prompt 且携带其 `task`；`create_chain_run` 落 `chain-manifest.yaml`（临时 outputs 根）—— 补上「链已实现但未驱 agent」的空缺 |
