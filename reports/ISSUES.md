@@ -124,3 +124,18 @@
 | Boundary | 不改变现有 Java 格式检查的判定语义；不改提交信息规则本身；不为 XML 引入新的格式化要求 |
 | Acceptance | ① 非 Java 改动时输出明确的"该 leg 不适用（无 .java）"而非静默 `changed:0`；② `--check-commit` 在目标提交存在时必定执行（不被早退跳过），并有回归测试证明"提交后复跑仍校验该提交"；③ `check.py` PASS |
 | Gate Baseline | `check.py PASS（2 warning）@ 62e3621` |
+
+---
+
+## ISSUE-20261019-01 — chain 的「AI 维护链」（`ai_chains`）有文档、无实现
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | P101 实施期发现（`ai-system/reports/proposals/P101-MR-REVIEW-FEEDBACK-CLOSED-LOOP.md`）；评估阶段曾据文档假设「临时链写 `.aic-state.yaml`，0 tracked config 改动」 |
+| Evidence | `ai-system/cli/services/chain.py:21` `load_chains()` 只读 `ai-system/config/chains.yaml`（`CHAINS_FILE`）；全仓 `grep -rn "ai_chains" ai-system/cli --include=*.py` **零命中**（2026-10-19 实测）；而 `ai-system/cli/commands/aic-chain.md:16` 与 `:44` 仍写「AI-maintained chains via .aic-state.yaml → ai_chains」、「AI-created chains are recorded in .aic-state.yaml (runtime state), not in the tracked config」 |
+| Target | `component: ai-system/cli/services/chain.py` + `ai-system/cli/commands/aic-chain.md` |
+| Boundary | 二选一：补齐 state 读取（新能力 → 须走提案）；或改文档删去该承诺（单点 doc-vs-reality）。本 issue 只登记，不扩当前任务范围 |
+| Acceptance | 文档与代码一致：要么 `load_chains()` 合并 `.aic-state.yaml → ai_chains`（含测试），要么命令文档不再声称可写 state 链 |
+| Gate Baseline | `check.py PASS @ ai-system 22cab31`（2026-10-19；该缺口不在 check.py 检测面内） |

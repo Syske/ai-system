@@ -66,3 +66,30 @@ chains:
         args:
           task: 用户描述的日常任务（由 aic-task 澄清后执行，产物登记入 chain-manifest）
     builtin: true
+
+  - name: mr-feedback-fix
+    label: MR评审评论驱动修复
+    icon: "🩹"
+    scenario: 提供 Codeup MR 地址，按 review 评论确认并修复，再把修复结果回复到 MR
+    keywords: [mr 评论, 评审评论, 处理评论, 修复评审意见, mr 反馈, 按评论修, review 意见]
+    # 显式 optional（覆盖「含 workflow/command 块 → required」的推断）：
+    # 日常 bugfix 场景没有 workspace，不得向向导索取项目。有项目时也不会注入
+    # 参数（注入只对 workflow/command 块生效，本链全为 skill 块）—— 上下文由
+    # mr-feedback 自读运行时状态，或不依赖（P101 §2）。
+    project: optional
+    blocks:
+      # 职责分离：拉评论&确认&账本 → 修复 → 回复&结案。
+      # 修复必须落在 MR 自己的 sourceBranch（不新建分支），见 skills/mr-feedback/workflow.md Stage 3。
+      - type: skill
+        name: mr-feedback
+        args:
+          task: 读取 MR <URL> 的未解决评审评论，逐条确认（keep/drop/rewrite）并建立账本
+      - type: skill
+        name: bugfix
+        args:
+          task: 按 mr-feedback 账本中 keep/rewrite 的条目修复，并推回 MR 的 sourceBranch（不得新建分支）
+      - type: skill
+        name: codeup-submit-mr
+        args:
+          task: 按 mr-feedback 账本逐条回复修复结果，并对确认可结案的 thread 标记 resolved
+    builtin: true

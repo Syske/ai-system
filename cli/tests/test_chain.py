@@ -168,5 +168,39 @@ class TestChain(unittest.TestCase):
         self.assertEqual(chain.project_requirement(c), "none")
 
 
+class TestBuiltinMrFeedbackChain(unittest.TestCase):
+    """P101：内置链 mr-feedback-fix 必须保持「无 workspace 可用」。
+
+    设计要点（不能回归）：
+    - project 必须是显式 optional —— 否则被「含 workflow/command 块 → required」
+      的推断拉成 required，日常 bugfix（无 workspace）会被向导强制索取项目；
+    - 块必须全为 skill（workflow/command 块既会触发上述推断，又需要注入 Project ID）。
+    """
+
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[2]
+
+    def _chain(self):
+        chains = chain.load_chains(self.root)
+        found = [c for c in chains if c.get("name") == "mr-feedback-fix"]
+        self.assertEqual(len(found), 1, f"内置链缺失或重名: {[c.get('name') for c in chains]}")
+        return found[0]
+
+    def test_project_is_optional_not_inferred_required(self):
+        c = self._chain()
+        self.assertEqual(c.get("project"), "optional")
+        self.assertEqual(chain.project_requirement(c), "optional")
+
+    def test_all_blocks_are_skills(self):
+        c = self._chain()
+        types = [b.get("type") for b in c["blocks"]]
+        self.assertEqual(types, ["skill", "skill", "skill"], types)
+
+    def test_pipeline_order_is_read_confirm_fix_reply(self):
+        c = self._chain()
+        names = [b.get("name") for b in c["blocks"]]
+        self.assertEqual(names, ["mr-feedback", "bugfix", "codeup-submit-mr"], names)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,53 @@
+---
+name: mr-feedback
+description: Drive a fix loop from Codeup merge-request review feedback — read unresolved review comments from an MR URL, confirm each item with the user (keep / drop / rewrite), fix on the MR's own source branch, then reply with what changed and close the thread. Supports both main-chain projects (with a workspace) and standalone daily bugfix (no workspace). MR read/reply/resolve is delegated to the codeup-submit-mr extension.
+---
+
+# MR Feedback
+
+Turn merge-request review comments into confirmed, verifiable fixes.
+
+## When to Use
+
+- A reviewer left comments on an MR and you must act on them.
+- Use when the input is an **MR URL**; use `bugfix` directly when the input is a bug
+  description instead of an MR.
+
+## Inputs
+
+- Required: **MR URL** (Codeup) — e.g.
+  `https://codeup.aliyun.com/<org>/<group>/<repo>/change/<localId>`
+- Optional: Workspace / Project ID — when the MR belongs to a main-chain project
+
+## Responsibility Split
+
+This skill owns the **orchestration, the confirmation gate and the ledger** — nothing else:
+
+| Concern | Owner |
+|---|---|
+| Read comments / reply / resolve | `codeup-submit-mr` extension (`codeup-mr.py`) |
+| Modify code | `bugfix` |
+| Per-comment confirmation, ledger, two-scenario branching, reply format | **this skill** |
+
+## Guardrails
+
+- **Never change code before the per-comment decision.** The extension's approval gate
+  covers *posting* comments; this skill adds the equivalent gate for *changing code*.
+- **Never create a branch.** The MR's `sourceBranch` is a fact — push the fix to it so
+  the MR gains a new patchset. (Gerrit keeps revisions of one change on the same change
+  for the same reason: reviewers must not have to review several changes at once.)
+- A comment is not automatically a valid defect: every item ends as `keep` / `drop` /
+  `rewrite`, and `drop` records its reason. Out-of-scope findings go to the issue
+  registry (Issue Capture) — never silently widened into this fix.
+- **Never resolve a thread unattended** — resolving affects the MR's mergeability.
+- Not every comment is resolvable (global comments are not): reply to those, leave
+  the state alone.
+- Keep the access token out of logs and messages (machine-layer credentials only).
+
+## Output
+
+- Ledger: `outputs/mr-feedback/{yyMMdd}-{desc}/feedback-ledger.md` — one row per comment
+- Reply summary in the chat; inside a chain, register the ledger path into
+  `chain-manifest.yaml`
+
+Detailed procedure: `workflow.md` (Stages 1–5).

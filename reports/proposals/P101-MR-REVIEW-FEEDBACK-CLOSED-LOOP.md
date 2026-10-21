@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Structural（新增 1 个 skill + 扩展 1 处硬化 + 1 条链；**不改 tracked config、不改工作流/runtime 行为**） |
 | Author | AI Maintainer |
 | Created | 2026-10-19 |
@@ -123,4 +123,37 @@ def project_requirement(chain):
 
 | 日期 | 结论 | 说明 |
 |---|---|---|
-| 2026-10-19 | Pending | 待评审：形态（A2）已由用户确认；本提案待批准后实施 |
+| 2026-10-19 | **Approved** | 形态 A2 经用户确认（一条链两场景、扩展只做窄接口、修复编排落 skill）；实施与本提案同一 run 完成 |
+
+---
+
+## Implementation Record (2026-10-19)
+
+Applied per approval (OPERATIONS §12 → Implement → Validate)。
+
+### 落地
+
+| # | 资产 | 实际变更 |
+|---|---|---|
+| 1 | `ai-system/skills/mr-feedback/SKILL.md`（新） | 编排主体（职责划分 / 守卫 / 输出）；**≈70 行**，≤80 行不得触发 `skill-no-workflow` |
+| 2 | `ai-system/skills/mr-feedback/workflow.md`（新） | **5 个 Stage**（读 → 确认 → 修复 → 回复结案 → 账本/幂等），满足 ≥3 阶段门禁 |
+| 3 | `ai-system/skills/README.md` | On-Demand 表 +1 行（22 → 23，含段落计数同步） |
+| 4 | `ai-system/config/chains.yaml` | +1 条链 `mr-feedback-fix`（`project: optional` + 3 个 skill 块）—— 见下方偏离 |
+| 5 | `extensions/codeup-submit-mr/SKILL.md`（另仓） | §B 硬化 5 点（`--json`/patches 锚、改码前确认门、推回 sourceBranch 不新建分支、resolve 规则含全局评论不可 resolve、账本幂等） |
+| 6 | `extensions/codeup-submit-mr/OPTIMIZATION_LOG.md`（另仓） | 追加本次硬化记录 |
+
+### 验证
+
+| # | 验证 | 结果 |
+|---|---|---|
+| V6 门禁 | `check.py` / `repo-lint` / `extensions-lint` / `path-audit` | **PASS**（2 warning = 提案提示）· Skills **40** / WARNINGS **199 (baseline 199, new 0)** —— **新 skill 未产生新增告警**（≤80 行 + workflow.md 的设计生效）· extensions-lint 0/0 · path-audit 0 broken |
+| — 链机制 | 链加载与项目语义 | `chain.load_chains` 找到 `mr-feedback-fix`；`project_requirement` = **optional**（显式覆盖「含 workflow/command → required」的推断，验证了无 workspace 不弹向导的前提）；块解析为 3 个 skill |
+| V1/V2/V3/V7 | 真机端到端（读评论 → 确认 → 修 → 回复 → resolve、两场景、不新建分支、幂等） | **未执行** —— 均为**写操作**且需真实 MR（扩展自身 Guardrail：写操作先在测试 MR 上验证）。待用户指定目标 MR 后执行 |
+| V4/V5 | 幂等 / drop→issue 路径 | 同上（运行期行为） |
+| — 过程自证 | 本次实施中的自身缺陷 | issue Evidence 首次把路径写成 `ai-system cli/...`（空格，非可解析指针）→ issue-pointers `uncovered` 由 2 变 3 → **修正 locator 本身**（改为 `ai-system/cli/...`）而非放宽被钉住的 `uncovered=2` 断言；`covered=16 uncovered=2` 恢复 |
+
+### 偏离
+
+1. **L2 —— 「0 tracked config」不可达**：§5 第 3 项原写「临时链写 `.aic-state.yaml`，0 tracked config 改动」，但实测 `ai-system/cli/services/chain.py:21 load_chains()` **只读 `config/chains.yaml`**，全仓 `grep -rn "ai_chains" ai-system/cli --include=*.py` **零命中** —— 即 `aic-chain.md` 声称的「AI 维护链写 state」**有文档无实现**。为不阻断 MVP，链登记进 `config/chains.yaml`（+10 行，仍是单条链、非工作流/运行时改动），并**登记 `ISSUE-20261019-01`**（含 locator）。未扩大本轮任务范围。
+2. **L1** —— 链块 args 的 `task` 文案承担上下文传递（因 `skill` 块拿不到自动注入的项目上下文）；已在链注释里写明该限制与原因。
+3. **未纳入本轮**：`skills/mr-feedback/` 未加 `OPTIMIZATION_LOG.md`（仓库内 skill 无此约定；该约定属扩展域 `extension-rules.yaml`）。
