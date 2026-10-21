@@ -148,8 +148,38 @@ Applied per approval (OPERATIONS §12 → Implement → Validate)。
 |---|---|---|
 | V6 门禁 | `check.py` / `repo-lint` / `extensions-lint` / `path-audit` | **PASS**（2 warning = 提案提示）· Skills **40** / WARNINGS **199 (baseline 199, new 0)** —— **新 skill 未产生新增告警**（≤80 行 + workflow.md 的设计生效）· extensions-lint 0/0 · path-audit 0 broken |
 | — 链机制 | 链加载与项目语义 | `chain.load_chains` 找到 `mr-feedback-fix`；`project_requirement` = **optional**（显式覆盖「含 workflow/command → required」的推断，验证了无 workspace 不弹向导的前提）；块解析为 3 个 skill |
-| V1/V2/V3/V7 | 真机端到端（读评论 → 确认 → 修 → 回复 → resolve、两场景、不新建分支、幂等） | **未执行** —— 均为**写操作**且需真实 MR（扩展自身 Guardrail：写操作先在测试 MR 上验证）。待用户指定目标 MR 后执行 |
-| V4/V5 | 幂等 / drop→issue 路径 | 同上（运行期行为） |
+| **V1 前半**（读评论 → 确认 → 账本 → 回复草稿） | **已在真实 MR 上完成**（用户选定 A 模式 = 只读 + dry-run） | ✅ 见下「真机验证」 |
+| V3 写路径 / 真实发布回复 / V2 链启动 | **A 模式固有不可验** | 见下「未验证项」 |
+
+### 真机验证（2026-10-21，用户选定 **A 模式 = 只读 + dry-run**）
+
+目标 MR：`qa_manage` **!41**（repoId `3954919` / localId `41`，评审 `TO_BE_MERGED`，
+source `cc20260910_ipd_qa-housekeeping-optimization_qa-manage` → `master`；
+**7 / 7 未解决评论**，均 INLINE，锚定 patchset `328aae9b`（版本3））。
+
+| 阶段 | 结果 | 证据 |
+|---|---|---|
+| Stage 1 读 + 归一化 | ✅ | `search-repos -q qa_manage` → repoId **动态解析**（未采信凭据内的 repo_id）；`get` / `patches` / `comments --resolved false --json`；7 条评论归一化为账本行 |
+| Stage 2 逐条确认门 | ✅ | 分 4 组（G1–G4）逐组呈现、逐组裁决；**一次一组**（不提前给下一组） |
+| Stage 5 账本 | ✅ | 7 行均含 decision / reason / change / reply；分类 **5 rewrite + 2 keep**（无 drop） |
+| Stage 4 回复草稿 + dry-run | ✅ | 7 条草稿全部预览成功；**回复自动继承父评论位置**（实测锚点分别落到 `common/adb.py:147`、`task/beisenMsgHandle.py:555`、`task/fileParseJobQuery.py:574`、`service/knowledgeChunkService.py:331`、`common/config.py:381` …） |
+| **零写入实证** | ✅ | 全程 `totalCommentCount` / `unResolvedCommentCount` 恒为 **7 / 7**（每次 dry-run 前后各校一次） |
+| 链腿（渲染级） | ✅ | 新增 2 例：每个块渲染出非空 prompt 且携带其 `task`；`create_chain_run` 落 `chain-manifest.yaml`（临时 outputs 根）—— 补上「链已实现但未驱 agent」的空缺 |
+
+**「核实而不转述」带来的实质修正（5 处）**：
+
+1. `common/adb.py:147`：Blocker → **降为加固**（`release()` 在 `finally` 置 `self.conn = None`（`:66-67`）→ 二次释放是幂等 no-op，不构成数据正确性问题；真缺口是重入判据）。
+2. `task/beisenMsgHandle.py:555` / `task/fileParseJobQuery.py:574`：评审推荐的「改用 `kvs`」**不成立** —— `common/adb.py:923` 的 kvs 路径同样是 `.format` + `"','".join` 拼接，`:941` 仍是无参 `execute(sql)`；且评审引用的 `:868` 行号错误（那是 `query_by_vector` 的 SELECT 格式化）。
+3. **新发现（评审未提）**：`kvs={}` → `common/adb.py:916` 的 None 守卫失效 → `:933` 回落 `' 1=1 '` → **整表删除**；`replace_enterprise_data` 的守卫（`:1086-1087`）同样只挡 `None`、挡不住 `{}`。
+4. `service/knowledgeChunkService.py:331`：「释放重叠」**不成立**（跨实例，评审自认；`:567`/`:643` 释放的是 `enterprise_db`）；「丢原始堆栈」成立。
+5. `common/config.py:381`：事实链**全数证实**（本 MR 真实 diff：`20/5 → 4/2`、`file_parse_job_lock_timeout 20 → 300`；`common/db_manager.py:18-58` 为进程级单例单池）；补充：均为 `os.getenv` 形式 → **可环境变量覆盖**。
+
+**未验证项（A 模式固有，需写权限才能验）**：
+
+- **V3**（修复 → 推送 → MR 新增 patchset 且**不新建分支**）：本模式未改任何代码，无法验。
+- **真实发布回复 / resolve**：7 条均为 draft 且仅 `--dry-run` 预览；未执行 `comment-update --resolved`。
+- **V2 的「无 workspace 经链启动」**：本轮由**手工按 skill 流程**执行，链未启动 agent（一旦启动即进入修复/写入）；链腿已用渲染级测试补验（见上）。
+- **V4 / V5**（幂等 / drop→issue 路径）：幂等设计已入账本与 skill，但本 MR 无 drop 项、未重复执行，故无运行期实证。
 | — 过程自证 | 本次实施中的自身缺陷 | issue Evidence 首次把路径写成 `ai-system cli/...`（空格，非可解析指针）→ issue-pointers `uncovered` 由 2 变 3 → **修正 locator 本身**（改为 `ai-system/cli/...`）而非放宽被钉住的 `uncovered=2` 断言；`covered=16 uncovered=2` 恢复 |
 
 ### 偏离

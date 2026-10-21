@@ -202,5 +202,42 @@ class TestBuiltinMrFeedbackChain(unittest.TestCase):
         self.assertEqual(names, ["mr-feedback", "bugfix", "codeup-submit-mr"], names)
 
 
+class TestMrFeedbackChainComposes(unittest.TestCase):
+    """P101：链不仅“能加载”，还要能**真的组装成可执行 prompt**（不启动 agent）。
+
+    背景：P101 的形态 A2 = “一条链 + 3 个 skill 块”。本轮真机验证为**只读模式**，
+    不能启动 agent（一旦启动就会进入修复/写入），故用渲染级验证补上链腿：
+    - 逐块渲染 skill prompt（chain_launcher._render_skill_prompt）非空且携带 task；
+    - 建链运行上下文 → chain-manifest.yaml 落在 outputs/chain/…（用临时 outputs 根）。
+    """
+
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[2]
+        from cli.services import chain_launcher
+        self.launcher = chain_launcher
+        self.chain = [
+            c for c in chain.load_chains(self.root) if c.get("name") == "mr-feedback-fix"
+        ][0]
+
+    def test_every_block_renders_a_prompt_carrying_its_task(self):
+        for b in self.chain["blocks"]:
+            task = (b.get("args") or {}).get("task", "")
+            prompt = self.launcher._render_skill_prompt(self.root, b["name"], task)
+            self.assertTrue(prompt.strip(), f"块 {b['name']} 渲染为空")
+            self.assertIn(b["name"], prompt)
+            self.assertIn(task, prompt)
+
+    def test_chain_run_creates_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir, manifest = chain.create_chain_run(
+                self.root, self.chain, outputs_root=Path(tmp), desc="unit-test"
+            )
+            self.assertTrue(manifest.exists(), manifest)
+            text = manifest.read_text(encoding="utf-8")
+            for b in self.chain["blocks"]:
+                self.assertIn(b["name"], text)
+            self.assertTrue(str(run_dir).startswith(tmp))
+
+
 if __name__ == "__main__":
     unittest.main()
