@@ -240,5 +240,46 @@ class ChangeImpactHooks(CommandHooks):
         return "Projects"
 
 
+class CodeReviewHooks(CommandHooks):
+    """code-review: materialize metadata-only `Projects` selections (MVP-1).
+
+    Candidates for `Projects` include services that only have
+    `repositories/<id>.yaml` metadata — clonable on demand (P58). Picking one
+    used to leave the value pointing at a directory that does not exist, while
+    the runtime requires every declared project to resolve under `projects/`.
+    Clone logic stays in tools/repo-ensure.py; this hook only wires it in.
+    """
+
+    def prepare(self, wizard, values):
+
+        value = values.get("Projects")
+
+        if not value:
+
+            return None
+
+        from cli.services import repo_target
+
+        ok, messages, unresolved = repo_target.ensure_many(
+            wizard,
+            value
+        )
+
+        for message in messages:
+
+            print(f"  📦 {message}")
+
+        if not ok:
+
+            print(
+                "\n⚠ 以下仓库未能落地，code-review 需要目录存在才能审查："
+                f"{', '.join(unresolved)}\n"
+                "  请先 clone 到 projects/（或补充 repositories/<id>.yaml 元数据）。"
+            )
+
+        return None
+
+
 register("scan", ScanHooks())
 register("change-impact", ChangeImpactHooks())
+register("code-review", CodeReviewHooks())
