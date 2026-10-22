@@ -153,8 +153,12 @@ def run(wizard, agent=None, project=None):
         outputs_root=getattr(wizard, "outputs_root", None),
     )
 
-    # 组装各块启动 prompt
-    builder = PromptBuilder()
+    # 组装各块启动 prompt。environment 必须随 wizard 透传（R8/ISSUE-20261022-01）：
+    # 非 local 环境下 {workspace_root} 等占位符不得按默认环境解析 —— 与 main.py
+    # 的 T6a C2 修复同源（PromptBuilder 构造契约见其 __init__ 注释）。
+    builder = PromptBuilder(
+        environment=getattr(wizard, "environment_name", None)
+    )
 
     parts = [
         f"# 链路: {chain.get('label', chain.get('name'))}",

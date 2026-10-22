@@ -239,5 +239,82 @@ class TestMrFeedbackChainComposes(unittest.TestCase):
             self.assertTrue(str(run_dir).startswith(tmp))
 
 
+class TestChainLaunchEnvironmentPassthrough(unittest.TestCase):
+    """ISSUE-20261022-01: chain 路径组装 prompt 时 PromptBuilder 必须携带
+    wizard 环境（R8：非 local 环境下 {workspace_root} 等占位符不得按默认
+    环境解析；与 main.py 的 T6a C2 修复同源）。渲染级验证 —— stub 掉交互
+    与构建，只捕获 PromptBuilder 构造参数。
+    """
+
+    def _run_chain(self, env_name):
+        import tempfile
+
+        from cli.services import chain_launcher
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir(parents=True)
+            (root / "config" / "chains.yaml").write_text(
+                "version: 1\n"
+                "chains:\n"
+                "  - name: t-env-chain\n"
+                "    label: T\n"
+                "    scenario: t\n"
+                "    project: none\n"
+                "    blocks:\n"
+                "      - {type: workflow, name: spec}\n",
+                encoding="utf-8",
+            )
+
+            captured = {}
+
+            class StubBuilder:
+                def __init__(self, root=None, environment=None):
+                    captured["environment"] = environment
+
+                def build(self, name, args):
+                    return f"BLOCK {name}"
+
+            orig = (
+                chain_launcher.PromptBuilder,
+                chain_launcher.choose,
+                chain_launcher.ask_text,
+            )
+            chain_launcher.PromptBuilder = StubBuilder
+            chain_launcher.choose = lambda *a, **k: 0
+            chain_launcher.ask_text = lambda *a, **k: "任务"
+
+            class FakeWizard:
+                project = None
+
+            fake = FakeWizard()
+            fake.root = root
+            if env_name is not None:
+                fake.environment_name = env_name
+
+            try:
+                result = chain_launcher.run(fake, agent="opencode")
+            finally:
+                (
+                    chain_launcher.PromptBuilder,
+                    chain_launcher.choose,
+                    chain_launcher.ask_text,
+                ) = orig
+
+            return captured, result
+
+    def test_environment_name_is_passed_to_builder(self):
+        captured, result = self._run_chain("ci")
+        self.assertIsNotNone(result)
+        self.assertEqual(captured["environment"], "ci")
+        self.assertIn("BLOCK spec", result[0])
+
+    def test_missing_environment_attr_defaults_to_none(self):
+        """无 environment_name 属性的调用方回退 None（= 默认环境，向后兼容）。"""
+        captured, result = self._run_chain(None)
+        self.assertIsNotNone(result)
+        self.assertIsNone(captured["environment"])
+
+
 if __name__ == "__main__":
     unittest.main()
