@@ -139,3 +139,63 @@
 | Boundary | 二选一：补齐 state 读取（新能力 → 须走提案）；或改文档删去该承诺（单点 doc-vs-reality）。本 issue 只登记，不扩当前任务范围 |
 | Acceptance | 文档与代码一致：要么 `load_chains()` 合并 `.aic-state.yaml → ai_chains`（含测试），要么命令文档不再声称可写 state 链 |
 | Gate Baseline | `check.py PASS @ ai-system 22cab31`（2026-10-19；该缺口不在 check.py 检测面内） |
+
+---
+
+## ISSUE-20261022-01 — chain_launcher 未透传 environment（链路块启动丢失环境上下文）
+
+| Field | Value |
+|---|---|
+| Status | fixed（2026-10-22 用户授权当轮修复；修复提交 `b058b9d`） |
+| Disposition | fix-now |
+| Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/01-current-state-audit.md`「实际缺陷」定性；本会话 2026-10-22 复核成立） |
+| Evidence | `ai-system @ fc76f062`：`ai-system/cli/services/chain_launcher.py` 全文无 environment 传递（grep 零命中）；对照 `ai-system/cli/services/skill_launcher.py:213` 有 `wizard.environment_name` 处理 → 链路路径丢环境上下文 |
+| Target | `component: ai-system/cli/services/chain_launcher.py` |
+| Boundary | 仅补环境透传；不改链路块装配/提示词渲染逻辑；不改 skill_launcher 契约 |
+| Acceptance | chain 启动路径将 wizard 环境选择传入底层启动调用；单测覆盖（有环境 → 传入；未选 → 维持现状回退）；全量 CLI 单测 OK |
+| Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
+
+---
+
+## ISSUE-20261022-02 — providers/project_repos 损坏 yaml 静默吞异常返空（fail-silent）
+
+| Field | Value |
+|---|---|
+| Status | fixed（2026-10-22 用户授权当轮修复；修复提交 `8cb6b94`） |
+| Disposition | fix-now |
+| Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/05-validation-results.md` V4 + `03-architecture-gap-analysis.md` G5；本会话 2026-10-22 复核成立） |
+| Evidence | `ai-system @ fc76f062`：`ai-system/cli/services/providers.py:324` 与 `:380` 两处 `except Exception: return {}`（各占至 :326/:382 的异常分支）；报告 V4 沙盒实测：破坏 workspace.yaml → project_repos 返回 `{}` 无任何报错，还原后正常返回 3 服务 |
+| Target | `component: ai-system/cli/services/providers.py` |
+| Boundary | fail-loud 化仿 state_store 模式（load 报错/save 告警）；不改 providers.yaml 数据格式与调用方接口；providers.py 更名（Q6）另行裁定，不在本修复内 |
+| Acceptance | 损坏/不可读 yaml 时报错（或按调用方契约显式降级并列明原因），不再静默返空；负例单测覆盖；全量 CLI 单测 OK |
+| Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
+
+---
+
+## ISSUE-20261022-03 — gate-runner 对未注册 gate_set 空洞 pass（N1）
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/05-validation-results.md` V3c/N1；本会话 2026-10-22 复核成立） |
+| Evidence | `ai-system @ fc76f062`：`ai-system/tools/gate-runner.py:193` `registry.get("gates", {}).get(gate_set, [])` → 未知名得空列表照常聚合；报告 V3c 活体实测：未知 gate_set → 空洞 pass + exit 0 |
+| Target | `tooling: ai-system/tools/gate-runner.py 调用方校验` |
+| Boundary | Runner Contract V1（P79 附一/四/七/八）零修改；缓解在调用方侧（P102-P1 的 gate_set ∈ registry 前置校验）；不改 gate-runner 本体判定语义 |
+| Acceptance | P102-P1 落地后：未注册 gate_set 被调用方拒绝并提示合法名单；空洞 pass 路径在调用方侧不可达（含负例测试） |
+| Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
+
+---
+
+## ISSUE-20261022-04 — record_artifact 文档宣称与实现脱节（无生产调用方）
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/01-current-state-audit.md`「record_artifact 死代码」；本会话 2026-10-22 复核成立） |
+| Evidence | `ai-system @ fc76f062`：`ai-system/cli/services/chain.py:147` 定义 record_artifact，全仓仅 `ai-system/cli/tests/test_chain.py` 调用，生产路径（chain_launcher 等）零调用；而 `ai-system/cli/commands/aic-chain.md:37,55` 与 `aic-task.md:24` 宣称块产物「registered (record_artifact)」入 chain-manifest |
+| Target | `component: ai-system/cli/services/chain.py`（record_artifact）+ 相关命令文档 |
+| Boundary | 处置方向（wire 进链路生产路径 vs 标注 deprecated）属 P102 后续轮裁定项，本 issue 只登记脱节事实，不预设方案、不扩当前任务范围 |
+| Acceptance | 经裁定后二选一：record_artifact 在链路生产路径被实际调用（含测试）；或文档/命令说明改口径不再宣称自动登记。doc-vs-reality 消除 |
+| Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
