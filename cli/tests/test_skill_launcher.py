@@ -261,3 +261,67 @@ class TestProjectRepos(unittest.TestCase):
 
             # 空路径 -> None
             self.assertIsNone(_repo_path(wiz, ""))
+
+    def test_corrupt_workspace_yaml_warns_not_silent(self):
+        """ISSUE-20261022-02：损坏 workspace.yaml 不得静默返空 —— 仿 state_store
+        fail-loud：stderr WARN + 显式降级为空（缺失文件仍静默，属正常）。"""
+        import contextlib
+        import io
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = root / "workspaces" / "demo"
+            ws.mkdir(parents=True)
+            (ws / "workspace.yaml").write_text("repository: [broken", encoding="utf-8")
+
+            from cli.services.providers import project_repos
+
+            class FakeWizard:
+                workspaces = root / "workspaces"
+                projects_root = root
+
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                repos = project_repos(FakeWizard(), "demo")
+
+            self.assertEqual(repos, {})
+            self.assertIn("WARN", buf.getvalue())
+            self.assertIn("workspace.yaml", buf.getvalue())
+
+    def test_corrupt_project_meta_warns_not_silent(self):
+        """ISSUE-20261022-02：损坏 contexts/project.yaml 同样 fail-loud（WARN + 空）。"""
+        import contextlib
+        import io
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ctx = root / "workspaces" / "demo" / "contexts"
+            ctx.mkdir(parents=True)
+            (ctx / "project.yaml").write_text("project_id: [broken", encoding="utf-8")
+
+            from cli.services.providers import project_meta
+
+            class FakeWizard:
+                workspaces = root / "workspaces"
+                projects_root = root
+
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                meta = project_meta(FakeWizard(), "demo")
+
+            self.assertEqual(meta, {})
+            self.assertIn("WARN", buf.getvalue())
+
+    def test_missing_project_meta_stays_silent(self):
+        """缺失（非损坏）映射文件维持静默 {} —— 与既有 absent 语义一致。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "workspaces" / "nope").mkdir(parents=True)
+
+            from cli.services.providers import project_meta
+
+            class FakeWizard:
+                workspaces = root / "workspaces"
+                projects_root = root
+
+            self.assertEqual(project_meta(FakeWizard(), "nope"), {})

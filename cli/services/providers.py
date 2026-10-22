@@ -321,7 +321,19 @@ def project_meta(wizard, project):
 
         data = load_yaml(meta_path) or {}
 
-    except Exception:
+    except FileNotFoundError:
+
+        # 映射文件尚未建立属正常（2026-08-08 决策：逻辑映射、按需生成），不告警
+        return {}
+
+    except Exception as exc:
+
+        # fail loud（仿 state_store）：映射文件**存在但损坏/不可读**不得静默当作
+        # "无映射"——否则项目→仓库映射静默丢失，行为难以解释（ISSUE-20261022-02）。
+        print(
+            f"[aic] WARN: 读取项目映射失败 {meta_path}: {exc}",
+            file=sys.stderr
+        )
 
         return {}
 
@@ -377,7 +389,19 @@ def project_repos(wizard, project):
 
         data = load_yaml(yaml_path) or {}
 
-    except Exception:
+    except FileNotFoundError:
+
+        # workspace.yaml 尚未生成属正常（dev-setup Phase 10 才生成），不告警
+        return {}
+
+    except Exception as exc:
+
+        # fail loud（仿 state_store）：workspace.yaml **存在但损坏/不可读**不得静默
+        # 当作"无服务映射"——否则服务候选静默消失，行为难以解释（ISSUE-20261022-02）。
+        print(
+            f"[aic] WARN: 读取 workspace.yaml 失败 {yaml_path}: {exc}",
+            file=sys.stderr
+        )
 
         return {}
 
