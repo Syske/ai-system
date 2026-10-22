@@ -28,6 +28,7 @@ This skill owns the **orchestration, the confirmation gate and the ledger** — 
 | Read comments / reply / resolve | `codeup-submit-mr` extension (`codeup-mr.py`) |
 | Modify code | `bugfix` |
 | Per-comment confirmation, ledger, two-scenario branching, reply format | **this skill** |
+| Standard applied to every verdict | `loaders/standards-loader.md` §「Review Task」→ `governance/standards/common/review-checklist.md` + `task-quality-checklist.md` |
 
 ## Guardrails
 
@@ -39,6 +40,11 @@ This skill owns the **orchestration, the confirmation gate and the ledger** — 
 - A comment is not automatically a valid defect: every item ends as `keep` / `drop` /
   `rewrite`, and `drop` records its reason. Out-of-scope findings go to the issue
   registry (Issue Capture) — never silently widened into this fix.
+- **Every verdict is checked against the review standard.** Classify each comment into a
+  checklist section (`Security` / `Exception` / `Performance` / `Compatibility` / `Final` …)
+  before deciding `keep` / `rewrite` / `drop`; a `rewrite` is only claimed when the
+  corresponding checklist item actually passes. The standard is injected at review time —
+  it is never restated here.
 - **Never resolve a thread unattended** — resolving affects the MR's mergeability.
 - Not every comment is resolvable (global comments are not): reply to those, leave
   the state alone.

@@ -53,7 +53,9 @@ The configured Phase contract MUST match the Runtime Phase structure.
 Required:
 
 - Projects
-  (one-time task: repo paths/URLs comma-separated, or select from workspace.yaml mapping)
+  (repo **directories under `projects/`** — comma-separated for a one-time task, or select
+  from the workspace.yaml mapping; a remote **URL is not accepted**: materialize the repo
+  first, e.g. `tools/repo-ensure.py ensure <service_id>`, or clone it read-only)
 
 Optional:
 
@@ -69,15 +71,13 @@ Load only:
 
 - The selected projects on their target branches
 - The resolved base branch for each project (default: master)
-- Applied standards relevant to the review
+- Applied standards relevant to the review — selected by the **TARGET's** technology stack
+  (`governance/standards/{java,python,go,…}/…`), never the reviewing side's default; unknown → ask.
+- Codeup-MR target without a workspace here → bridge it: resolve repoId/sourceBranch/target via
+  `codeup-mr.py`, put the repo under `projects/` (else read-only clone), then run with `Projects` +
+  `Branch Mapping` + `Base Branch` as usual; findings publish back via `codeup-submit-mr`.
 
 Never load the entire repository tree or every branch into context.
-
-### Target Branch Resolution
-
-Per runtime Phase 1 (target resolution): `Branch Mapping` overrides; otherwise
-`Target Theme` fuzzy-matches each repo's `dev_branch` + local git branches; no
-match → ASK the user, never guess.
 
 ## Outputs
 

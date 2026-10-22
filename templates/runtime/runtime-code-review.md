@@ -31,7 +31,10 @@ This Runtime is bound by:
 - Reflection Rules: governance/REFLECTION_RULES.md
 
 Context is loaded according to governance/CONTEXT_LOADING.md.
-Standards are loaded according to loaders/standards-loader.md.
+Standards are loaded according to loaders/standards-loader.md
+(§「Review Task」 → `common/review-checklist.md` + `common/task-quality-checklist.md`).
+The **language segment is chosen by the TARGET's stack**, not the reviewing side's default:
+a Python target is judged against `python/` standards, never against `java/` + Alibaba rules.
 
 ---
 
