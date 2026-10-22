@@ -18,10 +18,23 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-19
-mode: weekly
+last_run: 2026-10-22
+mode: on-demand
 next_maintenance: '2026-10-26'   # weekly 节奏 +7d
 last_findings:
+- >-
+  **on-demand 探索报告立案（2026-10-22，Scope = outputs/explore/261022-aic-interaction-evolution）**：
+  报告（R1）5 项关键证据在 fc76f062 全部复核成立 → 按用户流程立案 4 issue（ISSUE-20261022-01..04，
+  用户批准；dedup 与存量 9 条无重叠）。01 chain_launcher 未透传 environment 已修（b058b9d，+2 渲染级
+  测试）；02 providers 损坏 yaml 静默返空已修（8cb6b94，+3 测试，仿 state_store fail-loud：缺失静默 /
+  损坏 WARN）；03 gate-runner 未注册 gate_set 空洞 pass（N1）与 04 record_artifact 文档-实现脱节保持
+  open，处置指向 P102（注册前阻塞裁定：Q1 runs/ 位置 + P72 保护清单、Q2' AIC 侧调用形态确认）。
+  门禁：全量单测 1357 OK · check.py PASS(2w) · repo-lint 0-0-199 · path 0 broken ·
+  workflow-command 0/0/0 · extensions 0/0 · proposal-audit 0/0/15 开放 · language-gate PASS(0.31)。
+  P71 五计数 0/0/0/0/0（Inbox 空）；分母快照追加 metrics/by-machine/<machine-id>/knowledge-runs.jsonl
+  （cumulative develop=12 review=8 bugfix=0 change-impact=4，本 run delta +4；前值 review=4 口径差已留痕）。
+  报告 maintenance/MAINTENANCE-2026-10-22.md 已登记 reports/README.md；
+  next_maintenance 保持 2026-10-26（on-demand 不重置周检节奏）。
 - >-
   **weekly 巡检（2026-10-19）** —— 计划内周检（`next_maintenance` 当日到期）。delta 判 `NO_CHANGES`
   （基线 `0c718e2` 由 P99 收尾会话 10:49 以**非维护 run** 写入，把 P97/P98/P99 六个提交豁免出增量审计）
