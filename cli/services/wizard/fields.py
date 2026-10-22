@@ -79,6 +79,10 @@ class WizardFields:
         for f in optional:
             fields.append((f, False))
 
+        # 前置字段：`MR` 是其他字段的**来源**（URL → Projects/分支），
+        # 必须最先问；否则必填的 Projects 会抢在前面，让 MR 入口失去意义。
+        fields.sort(key=lambda pair: 0 if pair[0] == "MR" else 1)
+
         return fields
 
     @staticmethod

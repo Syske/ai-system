@@ -5,6 +5,7 @@ workflow:
   inputs:
     required: [Projects]
     optional:
+      - name: MR
       - name: Target Theme
       - name: Branch Mapping
       - name: Base Branch
@@ -59,6 +60,7 @@ Required:
 
 Optional:
 
+- MR (Codeup MR URL — fills Projects / Branch Mapping / Base Branch from the MR)
 - Target Theme
 - Branch Mapping
 - Base Branch (default: master)
@@ -73,9 +75,10 @@ Load only:
 - The resolved base branch for each project (default: master)
 - Applied standards relevant to the review — selected by the **TARGET's** technology stack
   (`governance/standards/{java,python,go,…}/…`), never the reviewing side's default; unknown → ask.
-- Codeup-MR target without a workspace here → bridge it: resolve repoId/sourceBranch/target via
-  `codeup-mr.py`, put the repo under `projects/` (else read-only clone), then run with `Projects` +
-  `Branch Mapping` + `Base Branch` as usual; findings publish back via `codeup-submit-mr`.
+- Codeup-MR target without a workspace here → paste the MR URL into `MR`: the repo is
+  materialized under `projects/`, its source branch is fetched, and `Projects` /
+  `Branch Mapping` / `Base Branch` are filled from the MR (patchset recorded).
+  Without `MR`, provide the repo and branches yourself.
 
 Never load the entire repository tree or every branch into context.
 

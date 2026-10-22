@@ -267,6 +267,34 @@ class WizardSteps:
                         field
                     )
 
+                    # 字段级钩子（P101/MVP-1c）：刚収到某字段就预填下游并跳过提问。
+                    # 与 prepare（字段全收完）互补：MR URL 必须在到达
+                    # Projects/Branch Mapping 之前就解析出它们。
+                    field_hooks = get_hooks(target[0])
+
+                    # getattr：after_field 是新增的可选钩子，旧钩子对象
+                    # （外部注册/测试替身）不必实现就能继续工作。
+                    after_field = getattr(
+                        field_hooks,
+                        "after_field",
+                        None
+                    ) if field_hooks is not None else None
+
+                    if after_field is not None:
+
+                        derived = after_field(
+                            self,
+                            values,
+                            field
+                        ) or {}
+
+                        for key, value in derived.items():
+
+                            if value is not None:
+                                values[key] = value
+
+                            self._skip_fields.add(key)
+
                     # Change ID 已收集：检测已有 prepare 产物（重入）
                     if field == "Change ID":
                         self._resume_change(

@@ -115,6 +115,63 @@ def ensure_one(wizard, ref):
     return ok, message, (name if ok else None)
 
 
+def fetch_branch(wizard, name, branch):
+    """Make `branch` available locally in projects/<name>.
+
+    A fresh clone only carries the default branch (repo-ensure uses
+    `--branch <default>`; the URL path clones `--depth 1`), while
+    code-review validates that both target and base exist in the repo
+    (runtime-code-review.md Phase 1). Fetch the MR's source branch and create
+    the local branch when missing.
+
+    Returns (ok, message).
+    """
+
+    import subprocess
+
+    target = wizard.projects_root / name
+
+    if not (target / ".git").exists():
+
+        return False, f"{name}: not a git checkout"
+
+    def git(*args):
+
+        return subprocess.run(
+            ["git", "-C", str(target), *args],
+            capture_output=True,
+            text=True,
+        )
+
+    if git("rev-parse", "--verify", "--quiet", branch).returncode == 0:
+
+        return True, f"{name}: branch {branch} already local"
+
+    fetched = git(
+        "fetch", "--depth", "1", "origin", f"{branch}:refs/remotes/origin/{branch}"
+    )
+
+    if fetched.returncode != 0:
+
+        detail = (fetched.stderr or "").strip()
+
+        last = detail.splitlines()[-1] if detail else ""
+
+        return False, f"{name}: fetch {branch} failed" + (f" — {last}" if last else "")
+
+    created = git("branch", branch, f"origin/{branch}")
+
+    if created.returncode != 0:
+
+        detail = (created.stderr or "").strip()
+
+        last = detail.splitlines()[-1] if detail else ""
+
+        return False, f"{name}: create {branch} failed" + (f" — {last}" if last else "")
+
+    return True, f"{name}: fetched + created branch {branch}"
+
+
 def ensure_many(wizard, value):
     """Resolve every comma-separated token of a `Projects` value in place.
 

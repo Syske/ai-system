@@ -17,6 +17,16 @@ class CommandHooks:
         message and re-asks only the field returned by fail_field()."""
         return True, None
 
+    def after_field(self, wizard, values, field):
+        """Derive values right after one field is answered.
+
+        Returns {field: value} to prefill (and skip asking). Default: none.
+        Used to turn a pasted MR URL into Projects/Branch Mapping/Base Branch
+        *before* those fields are reached, which `prepare` (post-collection)
+        cannot do.
+        """
+        return {}
+
     def fail_field(self, values):
         """Field to re-ask when validate fails (P57: targeted re-ask,
         no full re-collection loop). None = stay at the last field."""
@@ -241,7 +251,8 @@ class ChangeImpactHooks(CommandHooks):
 
 
 class CodeReviewHooks(CommandHooks):
-    """code-review: materialize metadata-only `Projects` selections (MVP-1).
+    """code-review: materialize metadata-only `Projects` selections (MVP-1)
+    and turn a pasted Codeup MR URL into review inputs (MVP-1c).
 
     Candidates for `Projects` include services that only have
     `repositories/<id>.yaml` metadata — clonable on demand (P58). Picking one
@@ -249,6 +260,56 @@ class CodeReviewHooks(CommandHooks):
     the runtime requires every declared project to resolve under `projects/`.
     Clone logic stays in tools/repo-ensure.py; this hook only wires it in.
     """
+
+    def after_field(self, wizard, values, field):
+        """MR URL → Projects / Branch Mapping / Base Branch + fetched branch."""
+
+        if field != "MR" or not values.get("MR"):
+
+            return {}
+
+        from cli.services import mr_target, repo_target
+
+        url = str(values["MR"]).strip()
+
+        try:
+
+            resolved = mr_target.resolve(url)
+
+        except Exception as error:  # noqa: BLE001 - wizard must not crash
+
+            print(f"\n⚠ MR 解析失败：{error}\n  请手动填写 Projects / Branch Mapping / Base Branch。")
+
+            return {}
+
+        name = resolved["repo_name"]
+
+        ok, message, name = repo_target.ensure_one(wizard, name)
+
+        if not ok:
+
+            print(f"\n⚠ {message}\n  请先手工 clone 后再试。MR 已解析：{mr_target.summary(resolved)}")
+
+            return {}
+
+        fetched_ok, fetched_msg = repo_target.fetch_branch(
+            wizard,
+            name,
+            resolved["source_branch"],
+        )
+
+        print(f"  🌿 {fetched_msg}")
+
+        if not fetched_ok:
+
+            print("\n⚠ 源分支未能取回，评审可能在 Phase 1 停止（分支不存在）。")
+
+        return {
+            "Projects": name,
+            "Branch Mapping": f"{name}:{resolved['source_branch']}",
+            "Base Branch": resolved["target_branch"],
+            "MR": mr_target.summary(resolved, name),
+        }
 
     def prepare(self, wizard, values):
 
