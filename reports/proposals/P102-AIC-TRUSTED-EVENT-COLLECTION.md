@@ -103,6 +103,16 @@ AIC 代码调用 contract-eval 与 gate-runner（记录实际退出码 + 原始�
 
 ## 6. Validation Plan
 
+### 6.0 步间依赖与分步验收支撑（评审追加核实，非仅阶段编号推定）
+
+| 边 | 依据 | 独立可验收性 |
+|---|---|---|
+| P1 无前置 | contract-eval 自写 JSONL 审计含 execution_id（`tools/contract-eval.py:52,201,243-300`，V2 实测）；gate_set ∈ registry 校验是调用方本地逻辑（读 `config/main-chain-capabilities.yaml`） | ✅ P1 四条验收均不依赖 run 日志；**ISSUE-03 可随 P1 关闭** |
+| P2 → P1 | `gate_result`/`contract_eval` 事件的 payload 形态取决于 P1 采集的退出码+原始输出；先定契约会空转 | P2 验收（schema/强制 certainty/`aic run record`）在 P1 形态上定义 |
+| P3 → P1+P2 | 采集点 = P1 的调用 × P2 的持久化归宿（06 §6 原话「P1 的持久化归宿 = P2 日志」） | P3 验收含「无 agent 转述残留」grep，需两者就位 |
+| P4 → P2+P3 | resume 聚合读 run 日志；无 P3 则 gate/eval 事件缺失，只能验 L0 降级分支 | P4 的 L1 输出验收依赖 P3 事件存在 |
+| P5 → P2-P4 | 负例针对四者产物（损坏行/缺事件/不存在任务/存在≠真伪） | P5 是收敛性测试集，天然最后 |
+
 | 步 | 验收标准（全部以实际证据计） |
 |---|---|
 | P1 | ①develop Phase 4 判定由 AIC 产生且 execution_id 可回查 audit JSONL；②未注册 gate_set 被拒绝并提示合法名单（**ISSUE-03 关闭条件：负例测试证明无效输入不会被判定为通过**）；③既有 P79 测试全绿；④采集的 gate 原始行与手工运行 gate-runner 输出逐字节一致 |
