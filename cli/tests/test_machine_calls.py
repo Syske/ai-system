@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""P102-P1 machine_calls 契约测试（Spec 附一 Draft-v2 §5，Approved 2026-10-23）。
+
+负例全部经**公开入口**驱动并断言**最终结果**（调用链级，不止内部校验函数）：
+- 三分法拒绝（unknown / empty / invalid-type）：零 spawn + 无成功语义 + legal 名单；
+- Runner 错误路径（participation-reason-missing → exit 2）→ runner-error，不伪造；
+- 审计关联 fail-closed 四情形（missing / corrupt / mismatch / ambiguous）→ 不判 completed。
+
+正例：
+- gate-runner 采集 stdout 与手工运行**逐字节一致**（验收④；车辆 = 全体启用门禁
+  声明未参与 → 非 optional 门禁 participation-denied（Runner 附四规则 10）→
+  零门禁命令执行、确定性输出 —— 采集保真度测试，不测门禁语义本身）；
+- contract-eval 真实调用 → audit 尾行 execution_id 与写入方规则重算**交叉验证**
+  （验收①；重算仅在测试层，运行时不重算 —— Spec §3.1 单一来源规则）。
+
+持久化副作用（Spec §1.1）：tempfile 零残留；拒绝路径不创建任何文件；
+contract-eval 路径唯一新增 = 其自身审计 JSONL。
+
+冻结保护：test_gate_runner*.py / test_contract_eval.py 全量通过为 ISSUE-03 关闭
+前置（提案验收③）；本文件不重复其断言。
+"""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
+_TOOLS = str(REPO_ROOT / "tools")
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
+
+from cli.services import machine_calls as mc  # noqa: E402
+
+# Runner 附四规则 10 的合法不参与声明：全体启用门禁 → 非 optional 被
+# participation-denied（不执行命令）、optional 真跳过 → 零门禁命令执行。
+_SKIP_ALL = {
+    "format-check": "unit-test: capture-fidelity vehicle",
+    "comment-lint": "unit-test: capture-fidelity vehicle",
+    "format-jdt-c2": "unit-test: capture-fidelity vehicle",
+}
+
+_SUCCESS_CLASSIFICATIONS = ("passed", "eval-completed")
+
+
+def _assert_no_success(result):
+    """Spec §4 非成功断言义务：失败路径的最终结果不得携带任何成功语义。"""
+    assert result["classification"] not in _SUCCESS_CLASSIFICATIONS, result
+    if result.get("parsed"):
+        assert result["parsed"].get("decision") != "pass", result
+
+
+def _seed(ws, lines):
+    """预置审计文件内容（fail-closed 用例的毁损/错配种子）。"""
+    target = (Path(ws) / "metrics" / "by-machine" / mc._machine_id()
+              / "contract-eval.jsonl")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
+
+
+class TestGateSetRejection(unittest.TestCase):
+    """三分法拒绝（Spec §2.1）：零 spawn + 无成功语义 + legal 名单。"""
+
+    def _rejected(self, gate_set, **kw):
+        with mock.patch.object(mc.subprocess, "run",
+                               side_effect=AssertionError("spawn must not happen")):
+            result = mc.invoke_gate_runner(gate_set, **kw)
+        self.assertEqual(result["classification"], "rejected-pre-spawn")
+        self.assertIsNone(result["exit_code"])
+        _assert_no_success(result)
+        return result
+
+    def test_unknown_gate_set_rejected_with_legal_list(self):
+        result = self._rejected("nonexistent-set")
+        self.assertEqual(result["diagnostics"]["reason"], "unknown-gate-set")
+        self.assertIn("develop", result["diagnostics"]["legal"])
+
+    def test_empty_family_rejected(self):
+        for gate_set in (None, ""):
+            result = self._rejected(gate_set)
+            self.assertEqual(result["diagnostics"]["reason"], "empty-gate-set")
+
+    def test_registry_empty_list_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config"
+            cfg.mkdir(parents=True)
+            (cfg / "main-chain-capabilities.yaml").write_text(
+                "version: 1\ncapabilities: {}\ngates:\n  develop: []\n",
+                encoding="utf-8")
+            result = self._rejected("develop", ai_root=tmp)
+        self.assertEqual(result["diagnostics"]["reason"], "empty-gate-set")
+
+    def test_invalid_type_family_rejected_without_coercion(self):
+        for gate_set in ([], 123, {}, True):
+            result = self._rejected(gate_set)
+            self.assertEqual(result["diagnostics"]["reason"], "invalid-type")
+            # 无隐式转换痕迹：requested 保持原值原类型
+            self.assertIs(result["diagnostics"]["requested"], gate_set)
+
+    def test_registry_unreadable_is_spawn_failed_not_input_error(self):
+        result = mc.invoke_gate_runner("develop", ai_root="/nonexistent/root")
+        self.assertEqual(result["classification"], "spawn-failed")
+        self.assertEqual(result["diagnostics"]["reason"], "registry-unreadable")
+        _assert_no_success(result)
+
+
+class TestRunnerErrorPath(unittest.TestCase):
+    """Runner 自身错误（exit 2）→ runner-error，不伪造判定（Spec §5 负例 4）。"""
+
+    def test_participation_reason_missing_maps_runner_error(self):
+        result = mc.invoke_gate_runner(
+            "develop", not_participating={"format-check": ""})
+        self.assertEqual(result["classification"], "runner-error")
+        self.assertEqual(result["exit_code"], 2)
+        self.assertEqual(result["parsed"]["decision"], "error")
+        _assert_no_success(result)
+
+
+class TestByteIdentity(unittest.TestCase):
+    """验收④：模块采集 stdout 与手工运行 gate-runner 逐字节一致。"""
+
+    def test_captured_stdout_matches_manual_run_byte_for_byte(self):
+        request = {"gate_set": "develop", "not_participating": dict(_SKIP_ALL)}
+        with tempfile.TemporaryDirectory() as tmp:
+            request_path = Path(tmp) / "request.json"
+            request_path.write_text(
+                json.dumps(request, ensure_ascii=False), encoding="utf-8")
+            manual = subprocess.run(
+                [sys.executable, str(mc.GATE_RUNNER), str(request_path)],
+                capture_output=True)
+        manual_stdout = manual.stdout.decode("utf-8")
+
+        result = mc.invoke_gate_runner("develop", not_participating=dict(_SKIP_ALL))
+
+        self.assertEqual(manual.returncode, 2)  # participation-denied → execution-failed
+        self.assertEqual(result["exit_code"], manual.returncode)
+        self.assertEqual(result["stdout_raw"], manual_stdout)
+        self.assertEqual(result["parsed"]["decision"], "error")
+        self.assertTrue(result["parsed"]["gates"])
+        self.assertGreaterEqual(result["duration_ms"], 0)
+
+
+class TestContractEvalLinkage(unittest.TestCase):
+    """验收①：真实调用 + audit 尾行关联；execution_id 交叉验证（测试层）。"""
+
+    def test_real_invocation_links_audit_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = mc.invoke_contract_eval(
+                "demo", "202699-nonexistent", "T-999",
+                "develop", "4", workspace=tmp)
+            self.assertEqual(result["classification"], "eval-undetermined")
+            self.assertEqual(result["exit_code"], 1)
+            record = result["audit"]
+            self.assertEqual(record["verdict"], "undetermined")
+            self.assertEqual(record["project"], "demo")
+            self.assertEqual(record["task"], "T-999")
+            # 交叉验证（仅测试层）：写入方规则重算 == 实际记录字段
+            spec = importlib.util.spec_from_file_location(
+                "contract_eval_mod", str(mc.CONTRACT_EVAL))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            expected = mod.execution_id("demo", "202699-nonexistent", "T-999", "4")
+            self.assertEqual(record["execution_id"], expected)
+            self.assertTrue(
+                (Path(tmp) / "metrics" / "by-machine" / mc._machine_id()
+                 / "contract-eval.jsonl").exists())
+
+    def _fake_run_writing(self, lines):
+        """伪造 contract-eval 子进程：不真正执行，仅向审计文件追加 lines。"""
+
+        def fake_run(argv, **kwargs):
+            ws = Path(argv[argv.index("--workspace") + 1])
+            target = (ws / "metrics" / "by-machine" / mc._machine_id()
+                      / "contract-eval.jsonl")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with open(target, "a", encoding="utf-8") as fh:
+                for ln in lines:
+                    fh.write(ln + "\n")
+            return subprocess.CompletedProcess(argv, 1, stdout=b"", stderr=b"")
+
+        return fake_run
+
+    def test_audit_missing_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(mc.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], 1)):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-missing")
+        _assert_no_success(result)
+
+    def test_audit_corrupt_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(mc.subprocess, "run",
+                                   side_effect=self._fake_run_writing(
+                                       ["not-a-json-line"])):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-corrupt")
+        _assert_no_success(result)
+
+    def test_audit_missing_required_field_fail_closed(self):
+        record = json.dumps({"verdict": "completed", "ts": "t"})  # 缺 execution_id
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(mc.subprocess, "run",
+                                   side_effect=self._fake_run_writing([record])):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-corrupt")
+        self.assertIn("execution_id", result["diagnostics"]["missing_fields"])
+        _assert_no_success(result)
+
+    def test_audit_mismatch_fail_closed(self):
+        record = json.dumps({"verdict": "completed", "execution_id": "x", "ts": "t",
+                             "project": "other", "change": "c", "task": "T-1",
+                             "phase": "4", "workflow": "develop"})
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(mc.subprocess, "run",
+                                   side_effect=self._fake_run_writing([record])):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-mismatch")
+        self.assertIn("project", result["diagnostics"]["mismatched_fields"])
+        _assert_no_success(result)
+
+    def test_audit_ambiguous_fail_closed(self):
+        good = json.dumps({"verdict": "completed", "execution_id": "x", "ts": "t",
+                           "project": "demo", "change": "c", "task": "T-1",
+                           "phase": "4", "workflow": "develop"})
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(mc.subprocess, "run",
+                                   side_effect=self._fake_run_writing([good, good])):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-ambiguous")
+        _assert_no_success(result)
+
+class TestNoPersistenceSideEffects(unittest.TestCase):
+    """Spec §1.1：不落盘判据的可验证断言。"""
+
+    def test_rejection_creates_no_temp_file(self):
+        with mock.patch.object(mc.tempfile, "mkstemp",
+                               side_effect=AssertionError("mkstemp must not run")):
+            result = mc.invoke_gate_runner("nonexistent-set")
+        self.assertEqual(result["classification"], "rejected-pre-spawn")
+
+    def test_request_tempfile_zero_residue(self):
+        created = []
+        real_mkstemp = mc.tempfile.mkstemp
+
+        def recording_mkstemp(*a, **kw):
+            fd, name = real_mkstemp(*a, **kw)
+            created.append(name)
+            return fd, name
+
+        with mock.patch.object(mc.tempfile, "mkstemp", side_effect=recording_mkstemp):
+            result = mc.invoke_gate_runner("develop", not_participating=dict(_SKIP_ALL))
+        self.assertEqual(result["classification"], "runner-error")
+        self.assertTrue(created)
+        for name in created:
+            self.assertFalse(os.path.exists(name), f"tempfile residue: {name}")
+
+    def test_contract_eval_only_writes_its_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def snapshot():
+                return {str(p) for p in Path(tmp).rglob("*") if p.is_file()}
+
+            before = snapshot()
+            result = mc.invoke_contract_eval(
+                "demo", "202699-nonexistent", "T-999",
+                "develop", "4", workspace=tmp)
+            new_files = snapshot() - before
+            allowed = {str(Path(tmp) / "metrics" / "by-machine" / mc._machine_id()
+                           / "contract-eval.jsonl")}
+            self.assertEqual(new_files, allowed)
+            self.assertEqual(result["classification"], "eval-undetermined")
+
+    def test_invocation_is_read_only_on_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _seed(tmp, [])
+            audit = (Path(tmp) / "metrics" / "by-machine" / mc._machine_id()
+                     / "contract-eval.jsonl")
+            before = audit.read_text(encoding="utf-8")
+            with mock.patch.object(mc.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], 1)):
+                mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+            self.assertEqual(audit.read_text(encoding="utf-8"), before)
+
+
+if __name__ == "__main__":
+    unittest.main()
