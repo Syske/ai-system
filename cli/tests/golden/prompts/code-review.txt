@@ -149,6 +149,9 @@ Phases of the full runtime template (read the referenced file when executing a p
   Only lines marked `
   Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
   During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
+  Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
+  Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless.
+  `agent.idle` is a client lifecycle event, never used inside AIC runtimes; do not map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
 
 Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-code-review.md (read the phase's section when executing it; the Phase Contract above lists which phases run and in what order)
 

@@ -294,3 +294,9 @@ Never modify resources outside its responsibility
 Never duplicate source data
 
 Always record execution history
+
+Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee). <!-- @keep -->
+
+Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless. <!-- @keep -->
+
+`agent.idle` is a client lifecycle event, never used inside AIC runtimes; do not map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger). <!-- @keep -->

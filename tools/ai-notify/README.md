@@ -71,6 +71,26 @@ ln -sfn <仓库实际路径>/ai-system/tools/ai-notify/bin/ai-notify ~/.local/bi
 复制到已在 PATH 的目录）。`ai-notify.cmd` 以自身所在目录定位 `notify.ps1`
 （`%~dp0`），不依赖当前工作目录、Bash、WSL 或 PowerShell Profile。
 
+## AIC 集成（P103-T3 触发接入）
+
+AIC 工作流的 runtime 模板在**明确的生命周期节点**标注通知点，Agent 在节点处执行
+本命令。集成约定：
+
+- **触发节点（develop V1）**：Phase 2 计划确认等待前 → `decision.required`；
+  Phase 4 完成宣告后 → `task.completed`。节点为**唯一触发点**（每任务每事件
+  至多一次，靠节点唯一性 + Agent 纪律保证，**非机器级幂等**）。
+- **覆盖缺口（V1 登记）**：Plan Gate 分支暂停、Contradiction Stop、
+  Post-Implementation Confirmation 三个暂停点**未接入** `decision.required`；
+  `task.failed` 在 develop **无接入点**（失败路径收敛为交由用户裁决 =
+  decision.required 语义）——不得由 Gate 失败、执行器异常退出或会话中止推断
+  任务失败通知。
+- **失败隔离**：通知失败或非零退出**不得**改变任务退出码、Completion Report
+  或任何 Gate 结果——调用后无论结果，继续工作流收尾。
+- **事件语义正本**：本 README 上方「接口契约」节（事件/退出码/语义边界）；
+  runtime-base 的 @keep 纪律节引用本节，不复制契约。
+- **部署前提**：Agent 的 shell 须能解析 `ai-notify`（见上方 WSL/Linux 部署）；
+  未部署时节点命令执行失败，按失败隔离约定静默继续。
+
 ## 平台行为
 
 | 平台 | 后端 | 事件映射权威 |

@@ -158,6 +158,8 @@ Output:
 
 Wait for confirmation. Present the confirmation request in the system language (config/menu.yaml → locale). The plan confirmation includes the method-granularity design summary: AI self-checks the plan against the P49 checklists (return-granularity / non-necessary entities) first, then presents. <!-- @keep -->
 
+Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`. <!-- @keep -->
+
 Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignment (goal / plan / done-so-far) before continuing; if output degrades or scope drifts, stop and checkpoint first. <!-- @keep -->
 
 After approval, persist the plan to:
@@ -407,6 +409,8 @@ Verify:
 - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
 - Workspace Context updated
 - Completion Report generated
+
+Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`. <!-- @keep -->
 
 Return Completion Report.
 

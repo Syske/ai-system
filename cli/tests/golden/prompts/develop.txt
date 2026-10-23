@@ -117,6 +117,7 @@ Phases of the full runtime template (read the referenced file when executing a p
   Output:
     - Objective
   Wait for confirmation. Present the confirmation request in the system language (config/menu.yaml → locale). The plan confirmation includes the method-granularity design summary: AI self-checks the plan against the P49 checklists (return-granularity / non-necessary entities) first, then presents.
+  Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`.
   Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignment (goal / plan / done-so-far) before continuing; if output degrades or scope drifts, stop and checkpoint first.
 ## Phase 3 — Invoke Implement Skill
   Execute Implement Skill (skills/implement/SKILL.md).
@@ -124,9 +125,13 @@ Phases of the full runtime template (read the referenced file when executing a p
 ## Phase 4 — Completion
   Verify:
     - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
+  Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`.
   Only lines marked `
   Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
   During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
+  Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
+  Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless.
+  `agent.idle` is a client lifecycle event, never used inside AIC runtimes; do not map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
 
 Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-develop.md (read the phase's section when executing it; the Phase Contract above lists which phases run and in what order)
 
