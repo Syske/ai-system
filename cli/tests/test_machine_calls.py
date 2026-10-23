@@ -294,5 +294,62 @@ class TestNoPersistenceSideEffects(unittest.TestCase):
             self.assertEqual(audit.read_text(encoding="utf-8"), before)
 
 
+class TestRealSuccessPath(unittest.TestCase):
+    """验收③补验（用户裁定 2026-10-23）：真实 exit-0 成功路径。
+
+    车辆 = 真实 develop registry、真实 spawn：inputs.src 指向空目录 →
+    format-check（非 optional，实际执行，FAIL=0 仅 --check-commit 环境级
+    WARN）与 comment-lint（非 optional，实际执行并通过）真实跑完 →
+    decision=pass / exit 0；format-jdt-c2（optional）以合法理由未参与。
+    participation-denied 车辆（TestByteIdentity）只证该路径确定性，不替代
+    本类 —— 两者并存。
+    执行发生的证据（非仅输出内容推断）：Runner Result 的
+    execution_status="executed"（P79 契约级机器记录）+ duration_ms > 0 +
+    与手工运行逐字节一致（含环境衍生诊断——伪造输出无法复现 git 失败
+    细节）。
+    """
+
+    def test_real_executed_gates_byte_identity_and_exit0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            request = {"gate_set": "develop", "inputs": {"src": str(src)},
+                       "not_participating": {
+                           "format-jdt-c2": "p1-spec: optional gate skipped "
+                                            "for success-path vehicle"}}
+            request_path = Path(tmp) / "request.json"
+            request_path.write_text(json.dumps(request, ensure_ascii=False),
+                                    encoding="utf-8")
+            manual = subprocess.run(
+                [sys.executable, str(mc.GATE_RUNNER), str(request_path)],
+                capture_output=True)
+
+            result = mc.invoke_gate_runner(
+                "develop", inputs={"src": str(src)},
+                not_participating={
+                    "format-jdt-c2": "p1-spec: optional gate skipped "
+                                     "for success-path vehicle"})
+
+        # 真实成功路径：exit 0 + decision pass（非 participation-denied 语义）
+        self.assertEqual(manual.returncode, 0)
+        self.assertEqual(result["exit_code"], 0)
+        self.assertEqual(result["classification"], "passed")
+        self.assertEqual(result["parsed"]["decision"], "pass")
+        # 逐字节一致（含环境衍生诊断，伪造输出无法复现）
+        self.assertEqual(result["stdout_raw"],
+                         manual.stdout.decode("utf-8"))
+        # 执行确实发生：两个非 optional 门禁 executed（Runner 契约级记录）
+        statuses = {g["gate"]: g["execution_status"]
+                    for g in result["parsed"]["gates"]}
+        self.assertEqual(statuses.get("format-check"), "executed")
+        self.assertEqual(statuses.get("comment-lint"), "executed")
+        self.assertEqual(statuses.get("format-jdt-c2"), "not-participating")
+        self.assertGreater(result["duration_ms"], 0)
+        # format-check 真实跑完且无 FAIL（warned = --check-commit 环境级 WARN）
+        fmt = [g for g in result["parsed"]["gates"]
+               if g["gate"] == "format-check"][0]
+        self.assertEqual(fmt["result"]["facts"]["FAIL"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
