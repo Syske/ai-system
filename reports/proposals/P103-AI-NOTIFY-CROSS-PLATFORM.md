@@ -295,3 +295,40 @@ Notification point (task.completed): after the Completion Report is generated, r
 | README 只说明调用部署、引用语义正本 | T3.3 |
 | 测试覆盖事件↔节点映射、@keep 注入、隔离纪律未删 | T3.4-1/2/4 |
 | 人工 E2E 三场景 | 确认暂停通知 / 完成通知 / 通知失败任务照常（部署后执行） |
+
+### T3.7 Implementation Task Card（2026-10-23 —— **待授权**，本卡 = 授权评审对象）
+
+> 裁定状态：T3 Spec 边界审查**通过**；本卡按 T3.1-T3.6 准备，纳入三项锁定细节。
+> **仓库修改与 golden 再生成尚未授权** —— 本卡批准后一次授权内执行。
+
+**锁定细节落位**：
+
+1. **at-most-once 保证范围**：base 纪律第 1 行措辞调整为
+   "at most once per task per event（by node uniqueness and agent discipline —
+   **not a machine-enforced idempotency guarantee**）"；测试断言同步使用该表述，
+   不宣称机器级幂等。
+2. **三个未接入暂停点**：`:113`（Plan Gate 分支）/ `:141`（Contradiction Stop）/
+   `:332`（Post-Implementation Confirmation）在 README AIC 节与本卡登记为
+   **V1 覆盖缺口**（未接入 decision.required）；develop 模板本体不加注释
+   （避免骨架噪音）。
+3. **失败隔离验证边界**：测试为**行为级** —— ①调用方业务退出码不被通知退出码
+   覆盖（既有用例保留）；②通知失败后**正常收尾路径继续执行**（新增断言：
+   notify 失败后调用方仍完成收尾动作）；③Gate 零交互源级契约（既有）。不以
+   README 文本检查替代运行时行为验证。
+
+**执行步骤（授权后顺序执行）**：
+
+| # | 动作 | 文件 |
+|---|---|---|
+| 1 | 追加 base 纪律 3 行（T3.1 逐字文本，第 1 行按锁定细节 1 调整）至文件末尾 | `templates/runtime/runtime-base.md` |
+| 2 | 插入两节点指令（T3.2 逐字文本）：Phase 2 确认行后 + Phase 4 Return 前 | `templates/runtime/runtime-develop.md` |
+| 3 | 追加「AIC 集成」节（调用/部署/失败隔离约定 + 覆盖缺口登记 = 锁定细节 2） | `tools/ai-notify/README.md` |
+| 4 | 新增注入端到端 + 结构 + 缺席 + 语义正本 + 行为隔离用例（T3.4 设计） | `cli/tests/test_p103_notify_trigger.py` |
+| 5 | 定向测试 → `tools/prompt-golden.py --update`（与代码改动同 commit）→ **人工审阅 golden diff 仅含预期 base 内容变化** → 全量套件 + check.py + proposal-audit | — |
+| 6 | 单 commit 提交（含 golden 再生成理由）→ 汇报 → **§6.2 三场景人工 E2E** 交用户执行 | — |
+
+**验收**：T3.6 映射逐项 + golden diff 人工审阅 + 全量/门禁绿 + 注入测试证明
+@keep 纪律进入最终 develop prompt。**边界**：P79 冻结 / P102-P3 待授权 /
+不接其他 runtime / 不建 hook。
+
+**授权请求**：本卡批准即授权上述 6 步执行（含仓库修改与 golden 再生成）。
