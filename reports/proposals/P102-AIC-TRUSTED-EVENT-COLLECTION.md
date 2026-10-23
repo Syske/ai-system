@@ -165,10 +165,11 @@ AIC 代码调用 contract-eval 与 gate-runner（记录实际退出码 + 原始�
 
 ---
 
-# 附一：P1 Spec（草案 Draft-v1，2026-10-23 — 待单独评审，评审前不编码）
+# 附一：P1 Spec（草案 Draft-v2，2026-10-23 — 待单独评审，评审前不编码）
 
 > 性质：D14 非冻结项的实施前契约草案。只覆盖 P1；P2-P5 设计细节不在本 Spec 冻结。
 > 依据：接口实读 `tools/contract-eval.py` / `tools/gate-runner.py` / `config/main-chain-capabilities.yaml`（2026-10-23）。
+> **修订 v2（2026-10-23，用户条件评审意见采纳）**：§1 不落盘边界可验证化 + 临时文件生命周期；§2 空值/类型归类明示 + 最终拒绝语义；§3 审计关联 fail-closed 四情形 + execution_id 单一来源规则；§4 每类失败分类的"非成功"断言义务；§5 负例升为调用链级 + P79 回归不受影响；§6 验收逐条映射测试。
 
 ## 0. 冻结面与待定面
 
@@ -188,17 +189,55 @@ AIC 代码调用 contract-eval 与 gate-runner（记录实际退出码 + 原始�
     前置校验（§2，先于任何 spawn）→ 写 request.json（`{gate_set?, inputs{}, options{}, not_participating{}}`；not_participating 的 reason 必须非空字符串——附四规则 10）至 **tempfile**（P1 不建 runs/ 目录，那是 P2/P3）→ 子进程 `[sys.executable, "tools/gate-runner.py", request_path]`。
 - 返回对象（P1 内存对象，**不落盘**——06 §6 P1 产出=接线模块+测试；落盘=P3/P2）：`{tool, argv, exit_code, stdout_raw, stderr_raw, duration_ms, parsed, audit, classification, diagnostics}`。
 
+### 1.1 「不落盘」边界的可验证表述（v2）
+
+| 边界 | 可验证判据 |
+|---|---|
+| 不新增持久化 | P1 不创建 `runs/` 目录、不写任何事件日志文件；测试断言：调用前后工作区**无新增持久文件**（唯一例外 = contract-eval 自身写入的既有审计 JSONL，属被调用方行为而非 P1 落盘） |
+| 临时 request 生命周期 | request.json 用 `tempfile`（mkstemp/NamedTemporaryFile）创建，`finally` 保证删除；测试断言：调用返回后临时文件**零残留**；生命周期 = 仅覆盖子进程调用期间，不跨调用复用 |
+| 只读既有审计 | P1 对 `contract-eval.jsonl` **只读**（读取 ≠ 持久化）：测试断言调用方读取前后该文件 mtime 与内容不变；写入方只有 contract-eval 自身 |
+| 不提前并入 P2/P3 | 不改 `runtime-develop.md`（P3）；不实现事件 schema/`aic run record`（P2）；不建任何供 P2 复用的落盘钩子——P1 与 P2 的衔接点仅为"P3 将来消费本模块返回值"，不通过文件 |
+| 契约不动 | Runner Contract V1 零改动；**不把 contract-eval stdout 变成机器协议**（其"不可解析"测试保持原样） |
+
 ## 2. gate_set 注册校验与拒绝语义（N1 缓解 = ISSUE-20261022-03 修复载体）
 
-- **拒绝条件**（任一命中 → spawn 前本地拒绝）：非字符串 / 空串 / 不在 registry `gates` 键集（当前实测 = `['develop']`）/ 该 set 在 registry 中为空列表。unknown 与空集合**同防**——Runner 内部 `.get(gate_set, [])` 把两者都折叠成空洞 pass（N1 实测 `gate-runner.py:193`）。
-- 拒绝结果（机器可读，不伪造判定）：`classification="rejected-pre-spawn"`，`diagnostics={reason: "unknown-gate-set"|"empty-gate-set"|"invalid-type", requested, legal: [实时读取的 registry 键集排序]}`。
-- 边界：registry 已知但**全部 disabled** 属 Runner 冻结语义（enabled 过滤在 Runner 内），调用方不重复实现——P1 只对「键不存在 / 空列表」设防。
+### 2.1 输入形态归类（v2 明示，不留实现者自行决定）
+
+**归类规则 = 类型优先**：契约要求 `gate_set: str`；先判类型，非 str 一律 Invalid-type（含空容器 `[]`/`{}`）；仅 str 再判内容（`""` → Empty）。理由：类型优先避免「空容器既是空值又是类型错」的双重归属歧义，规则稳定可测。
+
+| 输入形态 | 分类 | reason 值 | 必须证明 |
+|---|---|---|---|
+| 缺失（未提供）/ `None` | **Empty** | `empty-gate-set` | 拒绝；不沿用 Runner 的 `request.get("gate_set", "develop")` 默认值——调用方语义 = 显式必填，Runner 默认值行为对调用方不可见（调用方总是显式写入 request） |
+| `""`（空字符串） | **Empty** | `empty-gate-set` | 拒绝；不得空洞通过 |
+| `[]` / `{}` / `123` / `True` / 任意非 str | **Invalid-type** | `invalid-type` | 拒绝；**不被默认值或隐式转换（str() 等）吞掉** |
+| 非空 str 但不在 registry 键集 | **Unknown** | `unknown-gate-set` | 拒绝 + legal 名单；不得空洞通过 |
+| 在 registry 键集但条目为空列表 | **Empty（registry 侧）** | `empty-gate-set` | 拒绝（unknown 与空集合同防：Runner `.get(gate_set, [])` 把两者折叠成空洞 pass） |
+
+### 2.2 拒绝语义
+
+- 三类（Empty / Invalid-type / Unknown）**全部 spawn 前本地拒绝**，拒绝结果机器可读且**不伪造判定**：`classification="rejected-pre-spawn"`，`diagnostics={reason, requested, legal: [实时读取的 registry 键集排序]}`。
+- **最终拒绝语义（v2）**：拒绝必须断言到**调用链最终结果**——`classification ∈ 失败族`、结果不含 `passed` / `eval-completed` / 任何成功语义（见 §5 调用链级负例）；不止断言校验函数返回错误。
 - 合法名单实时读取（`load_registry` 同源逻辑），不硬编码。
+- 边界：registry 已知但**全部 disabled** 属 Runner 冻结语义（enabled 过滤在 Runner 内），调用方不重复实现——P1 只对「键不存在 / 空列表」设防。
 
 ## 3. 退出码、原始输出与 execution_id 审计关联
 
 - **gate-runner**：stdout = 单行 Runner Result JSON（Runner 不提供 --json 开关，输出即 Result）→ 原样采集不截断不改写；解析成功 → `parsed`；解析失败 → `classification="unparseable-output"`（诚实边界：等价 execution-failed，不猜测）。exit 0=passed / 1=blocked / 2=error —— 调用方只**映射**不重定义 Runner 聚合语义。
-- **contract-eval**：**stdout 明确非机器协议**（`tools/contract-eval.py:280-283` 注释「Not a machine protocol」+ 测试断言输出不可解析）→ stdout 仅留档、**禁止解析**；机器证据 = 审计文件尾行 `<workspace>/metrics/by-machine/<machine>/contract-eval.jsonl`（:220）——调用后按 execution_id 匹配读取（execution_id 为确定性 `sha256(raw)[:16]`，:201-212、:300），提取 `{verdict, execution_id, ts}`；verdict 三态 completed / not-satisfied / undetermined（:11）；exit 0 当且仅当 `verdict=="completed"`（:331）。
+- **contract-eval**：**stdout 明确非机器协议**（`tools/contract-eval.py:280-283` 注释「Not a machine protocol」+ 测试断言输出不可解析）→ stdout 仅留档、**禁止解析**；机器证据 = 审计文件尾行 `<workspace>/metrics/by-machine/<machine>/contract-eval.jsonl`（:220）——verdict 三态 completed / not-satisfied / undetermined（:11）；exit 0 当且仅当 `verdict=="completed"`（:331）。
+
+### 3.1 审计关联 fail-closed（v2）——证据不完整时的失败语义
+
+**关联机制（单一来源规则）**：运行时关联 = 调用后读取 audit JSONL **尾部最近记录**（contract-eval 在 finalize 内同步追加，单进程顺序调用下尾行即本次），以**记录内字段为准**；调用方**不在运行时重算 execution_id 作为关联键**（写入方 = 唯一计算方，避免调用方与审计写入方各自计算产生分叉）。重算仅出现在**回归测试**中（断言写入方规则未漂移——execution_id 重算值 == 记录值，属验收①的交叉验证，不是运行时依赖）。
+
+| 情形 | classification | 语义 |
+|---|---|---|
+| 审计文件不存在 / 无任何记录 | `eval-evidence-missing` | 失败族；**不判成功** |
+| 尾行不可解析 / 必要字段缺失（execution_id / verdict / ts 任一缺） | `eval-evidence-corrupt` | 失败族 |
+| 记录 execution_id 与本次调用上下文不一致（如尾行属更早执行） | `eval-evidence-mismatch` | 失败族 |
+| 匹配不唯一（尾部窗口内多条同 execution_id，无法确定采哪条） | `eval-evidence-ambiguous` | 失败族 |
+
+- 四情形全部**不得被误判为 completed / 成功**；不修复、不猜内容（fail-closed，仿 Runner「自身失败优先」）。
+- 本节不重新设计审计系统——只定义调用方对**既有**审计证据不完整时的失败语义。
 - 原始性：stdout_raw/stderr_raw 逐字节采集（utf-8 decode、errors="replace" 并记录替换事实）。
 
 ## 4. 失败分类与诊断
@@ -215,17 +254,28 @@ AIC 代码调用 contract-eval 与 gate-runner（记录实际退出码 + 原始�
 
 - 诊断字段：argv（仅路径/参数，无凭据）、exit_code、duration_ms、stderr_tail（≤2000 字符）、request_path；**超时取值待实施期确定**（建议先 600s，本 Spec 不冻结）。
 - 总原则：任何采集异常降级为显式失败分类，**不产生「通过」**——与 Runner「Runner 自身失败优先于任何 gate 结果」同构。
+- **非成功断言义务（v2）**：上表每一失败分类（含 §3.1 四情形）在测试中必须断言**最终结果不含任何成功语义**（`passed` / `eval-completed` / exit-0 映射）——即 §6 验收表中除 `passed` 正例与 `eval-completed` 正例外的每一行都配一条「该路径不产生成功判定」的负向断言；仅验证「报了错」不算达标。
 
 ## 5. ISSUE-20261022-03 负例验证与关闭条件
 
-- 负例测试（新增 `cli/tests/test_machine_calls.py`）：
-  1. unknown gate_set（如 `nonexistent-set`）→ `rejected-pre-spawn` + legal 名单 + **零子进程 spawn**（spawn 探针断言）+ 结果不含 passed；
-  2. `gate_set` = `""` / `None` / `123` → `rejected-pre-spawn`（invalid-type）；
-  3. registry 已知但空列表（注入临时 registry）→ `rejected-pre-spawn`（empty-gate-set）；
-  4. request 文件不可解析 → Runner exit 2（E5）→ `runner-error`，不伪造。
-- 正例：`develop` 最小 request → 采集 stdout 与手工运行 gate-runner **逐字节一致**（提案验收④）；contract-eval 调用后 audit JSONL 尾行 execution_id 与重算值一致（验收①）。
-- **关闭条件**：负例 1-3 落库并通过 + 提案验收①-④证据齐 + 「空洞 pass 路径在调用方侧不可达」经代码审读（spawn 前置校验为唯一入口）→ 按 issue-policy §3 记修复引用后关闭。
+- **负例（v2：调用链级——全部经公开入口 `invoke_gate_runner` / `invoke_contract_eval` 驱动，断言最终结果，不止断言内部校验函数）**：
+  1. unknown gate_set（如 `nonexistent-set`）→ 最终结果 `rejected-pre-spawn` + legal 名单 + **零子进程 spawn**（spawn 探针断言）+ 结果不含 passed/成功语义；
+  2. Empty 族（缺失 / `None` / `""`；registry 侧空列表注入）→ 最终结果 `rejected-pre-spawn`（empty-gate-set）+ 无成功语义；
+  3. Invalid-type 族（`[]` / `123` / `{}`）→ 最终结果 `rejected-pre-spawn`（invalid-type）+ 无隐式转换痕迹（argv/request 中不得出现被转换后的值）；
+  4. request 文件不可解析 → Runner exit 2（E5）→ `runner-error`，不伪造；
+  5. 审计关联 fail-closed 四情形（§3.1：missing / corrupt / mismatch / ambiguous）→ 各自失败分类，**不判 completed**。
+- **正例**：`develop` 最小 request → 采集 stdout 与手工运行 gate-runner **逐字节一致**（提案验收④）；contract-eval 调用后 audit 尾行 execution_id 与重算值一致（验收①，测试性交叉验证）+ 正常路径 verdict/exit 映射正确。
+- **P79 回归不受影响**：`test_gate_runner*.py` / `test_contract_eval.py` 全量通过作为关闭前置（= 提案验收③）；Runner/判定器源码零改动（diff 审查）。
+- **关闭条件（ISSUE-20261022-03）**：上述调用链级负例 1-3 落库并通过（证明**调用链层面**拒绝无效输入、无效输入不可能产生任何成功判定）+ 提案验收①-④证据齐 + P79 回归全绿 + 「空洞 pass 路径在调用方侧不可达」经代码审读（spawn 前置校验为唯一入口）→ 按 issue-policy §3 记修复引用后关闭。
 
-## 6. P1 验收映射
+## 6. P1 验收映射（v2：逐条对应测试/证据）
 
-= 提案 §6「P1」行四条，Spec 不改验收；本附一 §1-§5 即其机制与测试落点。
+| 提案验收 | 具体测试/证据 |
+|---|---|
+| ① 判定由 AIC 产生且 execution_id 可回查 audit JSONL | §5 正例：audit 尾行读取 + execution_id 交叉验证（重算 == 记录）；§3.1 关联机制 |
+| ② 未注册 gate_set 被拒绝并提示合法名单 | §5 负例 1（unknown + legal 名单 + 零 spawn + 非成功断言） |
+| ③ 既有 P79 测试全绿 | §5「P79 回归不受影响」：全量 test_gate_runner*/test_contract_eval* 通过 |
+| ④ 采集行与手工运行逐字节一致 | §5 正例：stdout 逐字节比对 |
+| P72 扩展（§5.6） | 独立小项，非 P1 范围；其正反例随 P72 实施单独验收 |
+
+Spec 不改验收标准本身，只把每条映射到可复核证据。
