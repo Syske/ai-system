@@ -151,6 +151,40 @@ Windows Toast 确实显示且点击不开新终端；WSL 确实调通 Windows �
 
 **验证**：sha256 一致；`check.py PASS（2 warning）`；desensitize 扫描 clean。
 
+---
+
+## Implementation Record (T2, 2026-10-23 — 契约调整 + 三平台入口 + 自动化冒烟)
+
+**状态：完成（自动化冒烟通过；真实通知人工验收待执行）**
+
+- 交付（提交 `4e70e50`，7 files / +505-22）：
+  - `windows/notify.ps1` 契约调整：$args 位置参数；**参数数量/事件校验先于后端**
+    （非法事件 → exit 2，即使 BurntToast 缺失 —— 约束 1）；内容单行化 + 截断
+    （project ≤ 100 / summary ≤ 200）；BurntToast 构造不变（T1 行为零回归）。
+  - `bin/ai-notify`：readlink -f 解析 symlink 部署；事件校验；后端选择
+    （pwsh.exe → notify.ps1 只传 event/project/summary；否则 notify.sh；皆无 →
+    exit 1）—— 入口不维护 Windows 标题映射（映射单一来源）。
+  - `windows/ai-notify.cmd`：%~dp0 自定位 shim + 逐次 `-ExecutionPolicy Bypass`。
+  - `linux/notify.sh`：Linux 家族映射 + notify-send（--urgency=normal --）。
+  - `README.md`：契约/事件/退出码/部署（symlink 传播性 + cmd PATH）/卸载/
+    ExecutionPolicy 说明/EOL。
+  - `.gitattributes`：补 `*.cmd text eol=crlf`（与既有 *.bat 同规；**.ps1 CRLF
+    系既有 P23 策略，未改动** —— 收编检出按策略规范化，blob 保持 LF 规范形）。
+  - 自动化冒烟 17 用例（`cli/tests/test_ai_notify.py`）。
+- **实施期发现（测试立功，已修）**：`\\wsl.localhost\...` UNC 路径属 RemoteSigned
+  远程区域，未签名脚本被 ExecutionPolicy 拒绝 → 入口/shim 逐次
+  `-ExecutionPolicy Bypass`（仅影响本调用进程，不改机器策略；README 明示
+  勿用 Set-ExecutionPolicy 改机器策略）。
+- **验证**：定向冒烟 17/17 OK（含隔离 PSModulePath 缺 BurntToast → exit 1、
+  非法事件优先 exit 2、Linux stub 成功 0/失败 1/参数转发、双平台映射完整性
+  agent.idle ≠ task.completed、调用方业务退出码隔离、Gate 零交互源级契约）；
+  全量 **1395 OK**（+17）；check.py PASS(2w)；repo-lint 0/0/199 基线。
+- **待人工验收（§6.2）**：Windows Toast 实际显示 + 点击不开新终端；WSL 实际
+  调通 Windows 通知；Linux 桌面通知实际显示；纯 Windows shim 实际执行。
+
+**后续阶段待办（各自独立授权）**：P2（运行事件契约，先契约后接线）→ P3（采集落地）→
+P4（`aic resume` 原型）→ P5（负例集）；P72 清单最小扩展为独立小项（§5.6）。
+
 > **评审依据（§1.2.2 三判据，AI 立案摘要呈报、用户裁定）**：①出处——BurntToast
 > （GitHub，MIT）/ freedesktop《Desktop Notifications Specification》/ Microsoft
 > 《about_Profiles》官方资料，采纳与不采纳实践区分明确；②取舍——现有脚本收编 +
