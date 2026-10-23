@@ -18,10 +18,26 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-22
+last_run: 2026-10-23
 mode: on-demand
 next_maintenance: '2026-10-26'   # weekly 节奏 +7d
 last_findings:
+- >-
+  **P102-P1 治理闭环收口（2026-10-23，on-demand run 延续日）**：探索报告立案 → P102 注册
+  （4db4bc8，Status Proposed）→ 正式评审 Approved（2fac26b，三判据 + §6.0 依赖表
+  21174e4）→ P1 Spec Draft-v2 Approved（dc022ec 三意见修订）→ P1 实施（5e55bf1，
+  machine_calls + 21 用例）→ 验收③补验（31b4dcd，真实 exit-0 车辆逐字节一致）→
+  代码级审查发现审计归属缺口 → 补强（fb91f7d，_EVAL_LOCK 串行化 + 完成性门 +
+  歧义即败 + 并发负例）→ Spec §3.1 v3 消解内部矛盾（9c7b6fa，mismatch 改上下文
+  字段判定 / execution_id 角色限定 / 完成性信号适用条件 / 残余如实声明）→
+  **P1 最终验收 Accepted**（Implementation Record 落库 83dc04e，保留约束五项）。
+  ISSUE-03 按专属条件单独关闭（ce1fc0a，仅 gate_set 前置校验，不声称 P1 整体）。
+  全量 1378 OK · check.py PASS(2w) · proposal-audit 0 error · 工作树干净。
+  **三项待办（独立决策点，均未执行）**：①P2 立项暂不授权（未来先定义运行事件
+  契约再走 Spec）；②57 commits ahead 未推送（无推送授权与本轮扫描证据，推送前
+  顺序 = 秘密扫描 → 运行时态/提交位置核对 → 远端目标与范围确认）；③10-26 weekly
+  照常（补全一致性抽查全量项，不自动扩展为实施、不重开已验收 P1）。P79 冻结；
+  结构性残余已登记（不宣称运行级归属保证）；P102 整体 Approved 尚未 Implemented。
 - >-
   **on-demand 探索报告立案（2026-10-22，Scope = outputs/explore/261022-aic-interaction-evolution）**：
   报告（R1）5 项关键证据在 fc76f062 全部复核成立 → 按用户流程立案 4 issue（ISSUE-20261022-01..04，
