@@ -1,0 +1,131 @@
+# Change Proposal: P103 — AI Notify 跨平台通知接口（V1）
+
+| Field | Value |
+|---|---|
+| Status | **Proposed** |
+| Type | Structural（新增 `tools/ai-notify/` 工具三件套 + 入口部署；不改 Gate / Runtime / Workflow） |
+| Author | AI Maintainer |
+| Created | 2026-10-23 |
+| Reference | 用户 2026-10-23 架构提案与评审裁定（四项确认 + Q1/Q2 裁定 + 四项补强 + 范围边界）；机器本地已验证实现 `%USERPROFILE%\.ai-notify\notify.ps1`（本会话实证：BurntToast 1.1.0 已装、pwsh.exe 可自 WSL 调用）；运行诊断 `logs/maintain-20261022-172114.md` |
+| Process | OPERATIONS §12 Change Management |
+
+---
+
+## 3.1 外部成熟实践
+
+### 采纳
+
+| 外部做法 | 出处 | 为什么适合本系统 |
+|---|---|---|
+| **每平台原生通知后端 + 轻量统一前端**：Windows Toast（BurntToast 封装 WinRT Toast API）、Linux `notify-send`（freedesktop Desktop Notifications Specification 的标准客户端） | BurntToast <https://github.com/Windows-PowerShell/BurntToast>（MIT，PowerShell Gallery 分发）；freedesktop.org《Desktop Notifications Specification》 | 两者都是各自平台的**标准机制**：Toast 是 Windows 10+ 系统通知正道（免常驻服务、系统级投递）；notify-send 是 Linux 桌面事实标准。调用方只面对统一命令，平台差异留在后端 |
+| **版本化 shim 优于 Shell Profile 函数**：PATH 中的可执行入口文件 vs 用户 Profile 内定义的函数 | Microsoft Learn《about_Profiles》（Profile 属用户/机器态，非版本化部署单元） | Profile 函数是机器配置（不入库、跨机不可复制、漂移不可检）；PATH shim 入仓版本化、可测试、可审计 —— 与本仓 P36 机器层惯例（机器配置不入库，契约入库）一致 |
+| **退出码三态语义**（成功提交 / 后端不可用 / 参数非法） | POSIX 惯例 + git/gh 等 CLI 的退出码分层实践 | 调用方（OpenCode/Pi/AIC Workflow）无需解析输出即可分流处理；参数错误与后端不可用是两类完全不同的失败 |
+| **通知即旁路副作用**：通知失败不得影响主任务结果 | Chromium/VSCode 等桌面应用的 notification provider 隔离惯例（通知渠道失败静默降级，主流程不受影响） | 本仓 Gate 判定链（P79 三态 + 防伪造）必须与桌面副作用完全正交 |
+
+### 不采纳（及理由）
+
+| 不采纳 | 理由（具体） |
+|---|---|
+| **跨平台 Python 统一运行时**（单一可执行文件覆盖三平台） | Windows Toast 依赖 WinRT，Python 仍需 pywin32/winsdk 桥接 = 新增重依赖；且 WSL+PowerShell 栈已验证可用 —— 为统一而引入新运行时违背最小变更。V1 校验逻辑 bash/PowerShell 各一份（每平台单一权威映射），代价可接受 |
+| **通知中心 / 历史持久化 / 消息队列** | 无消费者（Evolution Principle）：当前需求 = 任务完成/等待决策/失败/空闲四类即时提醒；历史与聚合属 V2+ 待真实需求 |
+| **自动 Install-Module / 自动安装 notify-send** | 通知是旁路副作用，安装是**系统变更** —— 失败语义应为显式报告 + 指引，不允许工具自改系统（与 P72 系统变更需确认的精神一致） |
+| **Profile 函数作为 Windows 入口** | 机器态、不可版本化、跨机漂移不可检（见采纳第 2 行）；留作 README 可选便捷方式 |
+| **terminal-notifier（macOS）** | 平台不在 V1 范围（WSL ≈ Windows > Linux）；引入即扩大验收矩阵 |
+| **交互按钮 / 点击跳转 / ActivationType 协议激活** | 已验证 `Background` 激活（不打开新终端）即满足 V1；交互属 V2+ |
+
+### 映射
+
+- **落层**：`ai-system/tools/ai-notify/`（工具层，与 gate-runner/format-check 同域，非 skill、非 workflow、非 Gate 组件）。
+- **复用**：机器本地已验证实现（`%USERPROFILE%\.ai-notify\notify.ps1`，BurntToast 1.1.0）原样收编为 P103 首个实施步骤；`tools/runtime_state.py` 的仓库根解析惯例。
+- **既有约束**：`tools/` 属 P72 保护面（只新增不删除）；repo-lint / path-audit / check.py 门禁全覆盖；通知失败与 Gate 判定链（P79 三态）零交互。
+
+---
+
+## 1. Problem
+
+1. **已验证能力未固化**：WSL→pwsh.exe→BurntToast→Toast（含 Background 激活不弹终端）已实测可用，但实现散落在机器本地（`%USERPROFILE%\.ai-notify\notify.ps1`），未入仓、未版本化、不可审计、换机即失。
+2. **无统一接口契约**：`ai-notify` 不在 WSL PATH，OpenCode / Pi / AIC Workflow 若要通知，各自实现平台判断与调用 —— 三处重复且漂移。
+3. **纯 Windows 无入口**：Windows 侧会话只能依赖 WSL 或手工调 PowerShell，无版本化命令入口。
+4. **失败语义未约定**：通知失败与任务结果、Gate 判定的关系没有契约化（是否覆盖退出码、是否影响三态），存在旁路副作用污染主链的风险。
+
+## 2. Root-Cause
+
+平台能力（Toast/notify-send）与调用方（OpenCode/Pi/AIC）之间**缺一层薄适配**：不是缺通知技术，而是缺「统一命令契约 + 每平台单一权威实现 + 明确失败语义」。已验证实现证明了技术路径，缺的是把它收编为有契约、有边界、可验收的仓库资产。
+
+## 3. Options
+
+| 方案 | 内容 | 结论 |
+|---|---|---|
+| **A** | Python 统一运行时：单一跨平台可执行 + 平台插件 | Windows Toast 仍需 WinRT 桥接重依赖；Linux 只需 notify-send 一行 —— 复杂度与收益不成比例。**不采纳**（§3.1） |
+| **B（推荐）** | 统一命令契约（位置参数 + 四标准事件 + 三态退出码）+ 每平台轻量入口/后端：WSL `bin/ai-notify`（symlink 上 PATH）→ pwsh.exe → `notify.ps1`；纯 Windows `windows/ai-notify.cmd`（自定位）→ 同一 `notify.ps1`；Linux `notify.sh` → notify-send | 复用已验证栈；每平台单一权威映射；机器本地脚本收编入仓版本化 |
+| **C** | 维持现状：机器本地脚本 + 各调用方自行调用 | 不可版本化、不可审计、换机即失、三调用方三处漂移 |
+
+## 4. Recommendation
+
+**方案 B**。接口契约、事件集合、退出码语义按本提案 §4-§5；Windows 家族（WSL + 纯 Windows）事件映射单一来源 = `notify.ps1`；Linux 家族映射 = `notify.sh`；入口只做校验与分发。已验证实现**先原样收编、后契约调整**（两个可评审步骤，不趁收编重构 Toast 实现）。
+
+## 5. Proposed Changes
+
+### 5.1 文件布局（新增，零删改既有资产）
+
+```
+ai-system/tools/ai-notify/
+├── bin/ai-notify          # WSL/Linux 入口：参数与事件校验 → 后端选择（不做事件映射）
+├── windows/notify.ps1     # Windows 家族唯一权威：事件→标题映射 + BurntToast Toast 构造
+├── windows/ai-notify.cmd  # 纯 Windows 入口 shim：以自身所在目录定位 notify.ps1（不依赖 cwd）
+├── linux/notify.sh        # Linux 事件→标题映射 + notify-send 调用
+└── README.md              # 接口契约、环境前提、安装（symlink/.cmd+PATH）、验证方法
+```
+
+### 5.2 接口契约
+
+- 命令：`ai-notify <event> [project] [summary]`；位置参数；`project` 默认 `AI Coding`、`summary` 默认 `任务状态更新`。
+- 事件：`task.completed`（AI 任务完成）/ `decision.required`（等待人工决策）/ `task.failed`（AI 任务失败）/ `agent.idle`（AI 会话空闲，**永不等于 task.completed**）。
+- 退出码：`0` 通知请求已成功提交 / `1` 后端执行失败或不可用 / `2` 参数或事件不合法。**校验先于后端**（参数错即 2，不 spawn 后端）。
+- 语义边界：通知成功≠任务完成；通知失败≠任务失败；接口不判验收条件。
+
+### 5.3 平台实现要点
+
+- **WSL**：`bin/ai-notify` 校验后经 `pwsh.exe` 调 `windows/notify.ps1`（传 event/project/summary，**不传标题** —— 映射单一来源在 ps1）；脚本路径由 ps1 内部解析，不依赖 `wslpath`。
+- **纯 Windows**：`ai-notify.cmd` 以 `%~dp0` 自定位同目录 `notify.ps1`；不依赖 Bash/WSL/Profile。
+- **Linux**：`linux/notify.sh` 自己的映射 + `notify-send`；无桌面/无通知服务 → exit 1 + 指引。
+- **BurntToast 缺失**：exit 1 + 安装指引；**不自动 Install-Module**。
+- **收编步骤（首个实施任务卡）**：机器本地 `%USERPROFILE%\.ai-notify\notify.ps1` **原样**复制入仓（保留已验证行为），契约调整（事件映射校验、退出码）作为**第二个独立可评审变更** —— 不趁收编重构 Toast 实现。
+
+### 5.4 交付物
+
+`tools/ai-notify/` 五文件 + README（接口/前提/安装/验证）+ 自动化冒烟（§6）+ 人工验收清单（§6）。**不含**：OpenCode/Pi 事件钩子配置、AIC Workflow 通知节点、Gate Evaluator 任何改动、通知历史/重试/交互按钮/常驻服务。
+
+## 6. Validation Plan
+
+### 6.1 自动化冒烟（无需桌面，入 cli/tests 或工具自测）
+
+- 非法事件 → exit 2；参数校验与默认值；入口参数传递与退出码传播；
+- Linux 缺 notify-send → exit 1（隔离 PATH 环境，无需真卸载）；
+- Windows 缺 BurntToast → exit 1（**隔离 PSModulePath** 探测，**禁止卸载已装模块**）；
+- **两项硬性断言**（调用方隔离测试 + 契约测试，非 README 文字）：①通知失败不得覆盖业务任务退出码、不得改变 `completed / not-satisfied / undetermined` Gate 判定；②`agent.idle` 永不被解释为 `task.completed`。
+
+### 6.2 人工环境验收
+
+Windows Toast 确实显示且点击不开新终端；WSL 确实调通 Windows 通知；Linux 桌面通知确实显示；纯 Windows shim 正常执行；symlink 部署后调用到的是**仓库最新版**（改动入口脚本后行为随变）+ `~/.local/bin` 在 PATH。
+
+## 7. Risks
+
+| 风险 | 缓解 |
+|---|---|
+| BurntToast / Windows Toast 行为随系统更新漂移 | 收编时原样保留已验证实现；行为变化属外部依赖演进，README 记录已验证版本（BurntToast 1.1.0 / pwsh 7） |
+| 通知内容敏感（锁屏可见） | 契约约定：summary 单行、长度上限、不含密钥/完整提示词（§8.7 调用方纪律 + 入口长度截断） |
+| PowerShell 引号注入（summary 来自调用方） | notify.ps1 统一转义责任；V1 入口不做内容审查 |
+| symlink 部署漂移（仓库移动后链接失效） | README 记录重链方法；验收含「改动入口脚本 → 行为随变」传播性检查 |
+| 双表漂移（Windows/Linux 映射各自演化） | 每平台单一权威映射位置（§5.1 职责表）；跨平台一致性靠事件集合契约（四事件名单固定） |
+| 通知失败污染主链 | §6.1 两项硬性断言（隔离测试 + 契约测试） |
+
+---
+
+## Review Log
+
+| Reviewer | Decision | Date |
+|---|---|---|
+| User (AI Maintainer operator) | **Pending** | 2026-10-23 |
+
+> 立案说明（2026-10-23）：按用户架构提案与评审裁定立案。**立案 ≠ 实施授权**——评审通过后，首个实施任务卡 = 收编机器本地脚本（原样入仓），后续契约调整独立评审。工作流接入（提案 §10.6）不在本提案范围。
