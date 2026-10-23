@@ -129,6 +129,28 @@ Windows Toast 确实显示且点击不开新终端；WSL 确实调通 Windows �
 |---|---|---|
 | User (AI Maintainer operator) | **Approved** | 2026-10-23 |
 
+
+
+## Implementation Record (T1, 2026-10-23 — 收编机器本地脚本)
+
+**状态：完成（原样收编，行为零变更）**
+
+- 交付：`tools/ai-notify/windows/notify.ps1`（51 行 / 1196 字节）——自机器本地
+  `%USERPROFILE%\.ai-notify\notify.ps1` 以 base64 保真传输收编，
+  sha256 `3be2a73f…c261f03` 收编前后一致（逐字节相同的实证）。
+- 内容核对（原样保留，未重构）：`Event` ValidateSet 四事件 + 默认值
+  （`AI Coding` / `任务状态更新`）+ 事件→标题映射表 + `New-BTContent
+  -ActivationType Background` + catch → stderr + exit 1 + 成功 exit 0 —— 与
+  本提案 §4.2/§5.2/§5.3 契约要素吻合；无敏感内容（用户名/凭据扫描 clean）。
+- **已知行为缺口（T2 契约调整范围，T1 不修）**：非法事件经 ValidateSet 拒绝 →
+  PowerShell 退出码 1，尚未实现契约要求的 exit 2（校验先于后端的三态语义）；
+  缺 BurntToast → exit 1 已符合。
+- 后续任务卡：T2 = 契约调整（exit 2 语义、参数校验与默认值一致性、
+  `ai-notify.cmd` / `bin/ai-notify` / `linux/notify.sh` / README / 自动化冒烟），
+  独立评审后实施。
+
+**验证**：sha256 一致；`check.py PASS（2 warning）`；desensitize 扫描 clean。
+
 > **评审依据（§1.2.2 三判据，AI 立案摘要呈报、用户裁定）**：①出处——BurntToast
 > （GitHub，MIT）/ freedesktop《Desktop Notifications Specification》/ Microsoft
 > 《about_Profiles》官方资料，采纳与不采纳实践区分明确；②取舍——现有脚本收编 +
