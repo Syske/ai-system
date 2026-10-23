@@ -193,13 +193,15 @@ def invoke_contract_eval(project, change, task, workflow, phase, workspace=None)
     运行时不重算 execution_id 作关联键（写入方唯一计算）；上下文一致性用记录内
     project/change/task/phase/workflow 字段比对。
 
-    归属模型（§3.1 补强，2026-10-23 验收裁定）：进程内由 _EVAL_LOCK 串行化；
+    归属模型（§3.1 v3，2026-10-23 裁定修订）：进程内由 _EVAL_LOCK 串行化；
     新增段恰一条 = 本次记录（同上下文并发交错 → ≥2 → ambiguous fail-closed）；
     stdout 为空 = 工具未走完 finalize（任何窗内记录都不可归属本执行）→
-    eval-evidence-missing。结构性残余（如实声明）：跨进程同上下文并发 + 本执行
+    eval-evidence-missing。execution_id 仅作审计记录字段与下游回查信息，
+    **不承担运行级身份认证**（冻结工具无 per-run token，同上下文两次执行的
+    记录内容不可区分）。结构性残余（如实声明）：跨进程同上下文并发 + 本执行
     追加失败（record-unwritable）+ 外部写者恰落窗 —— 三者叠加时单条外来记录在
     内容上与本次不可区分；彻底消除需工具侧 per-run token（P79 冻结面，越界），
-    已记录于 Spec 附一 §3.1 补强注记。
+    已记录于 Spec 附一 §3.1 v3。
     """
     argv = [sys.executable, str(CONTRACT_EVAL),
             "--project", str(project), "--change", str(change),

@@ -225,20 +225,54 @@ AIC 代码调用 contract-eval 与 gate-runner（记录实际退出码 + 原始�
 - **gate-runner**：stdout = 单行 Runner Result JSON（Runner 不提供 --json 开关，输出即 Result）→ 原样采集不截断不改写；解析成功 → `parsed`；解析失败 → `classification="unparseable-output"`（诚实边界：等价 execution-failed，不猜测）。exit 0=passed / 1=blocked / 2=error —— 调用方只**映射**不重定义 Runner 聚合语义。
 - **contract-eval**：**stdout 明确非机器协议**（`tools/contract-eval.py:280-283` 注释「Not a machine protocol」+ 测试断言输出不可解析）→ stdout 仅留档、**禁止解析**；机器证据 = 审计文件尾行 `<workspace>/metrics/by-machine/<machine>/contract-eval.jsonl`（:220）——verdict 三态 completed / not-satisfied / undetermined（:11）；exit 0 当且仅当 `verdict=="completed"`（:331）。
 
-### 3.1 审计关联 fail-closed（v2）——证据不完整时的失败语义
+### 3.1 审计归属与关联 fail-closed（**v3**，2026-10-23 裁定修订 —— 消解 v2 内部矛盾）
 
-**关联机制（单一来源规则）**：运行时关联 = 调用后读取 audit JSONL **尾部最近记录**（contract-eval 在 finalize 内同步追加，单进程顺序调用下尾行即本次），以**记录内字段为准**；调用方**不在运行时重算 execution_id 作为关联键**（写入方 = 唯一计算方，避免调用方与审计写入方各自计算产生分叉）。重算仅出现在**回归测试**中（断言写入方规则未漂移——execution_id 重算值 == 记录值，属验收①的交叉验证，不是运行时依赖）。
+> **裁定记录（用户，2026-10-23）**：**A** 接受当前归属判定机制（窗口切片 / 进程内锁 /
+> 完成性门 / 完整上下文字段比对），但不得描述为「通过 execution_id 实现运行时归属」，
+> 不得宣称彻底消除跨进程归属歧义；**B** 先修订本节内部矛盾，再按修订后契约作 P1
+> 最终确认；**C** P79 继续冻结，不启动 per-run token；**D** P1 最终状态更新待本修订
+> 完成并核对后进行，纯文档澄清不要求重复实现或重构审计系统。
+
+**v2 内部矛盾（本修订消解）**：v2 情形表第 3 行要求「记录 execution_id 与本次调用上下文
+不一致 → mismatch」—— 该检查唯一实现途径是运行时重算（从上下文计算预期 id 比对），
+与同节「调用方不在运行时重算 execution_id 作为关联键」互斥。实现选择了不重算并以上下文
+字段比对替代，未提交裁定 —— 属 Spec 冲突未解决、实现自行选边。本 v3 按裁定 B 修订如下。
+
+**归属与关联机制（两类机制分工，修订后契约）**：
+
+- **运行级归属（结构性机制）**：进程内 `_EVAL_LOCK` 串行化（快照 → spawn → 读新增段
+  全程持锁）+ 新增段切片（spawn 前记行数，追加式文件按行号切新段）+ 完成性门 +
+  歧义即败。**execution_id 不承担运行级身份认证** —— 冻结工具无 per-run 唯一 token
+  （execution_id 为上下文确定性计算），相同上下文的两次执行在记录内容上不可区分，
+  任何调用方机制都无法提供逐记录的运行身份证明。
+- **execution_id 的角色（修订明确）**：仅作为审计记录字段与下游回查信息（验收①
+  「execution_id 可回查 audit JSONL」）；调用方不在运行时重算（写入方唯一计算），
+  重算仅存在于回归测试（交叉验证写入方规则未漂移，非运行时依赖）。
+- **上下文字段比对的角色（术语精确化，替代 v1「确定性等价且更强」的未限定表述）**：
+  对**上下文一致性判定**具有等价或更强的区分能力 —— 在字段覆盖完整、比较正确的前提下，
+  完整上下文比对保留比截断哈希更多的上下文差异；但**不能替代独立运行身份验证**，
+  不得把上下文匹配与运行身份认证混为一谈。
+
+**失败情形（修订后边界，触发条件互不冲突）**：
 
 | 情形 | classification | 语义 |
 |---|---|---|
-| 审计文件不存在 / 无任何记录 | `eval-evidence-missing` | 失败族；**不判成功** |
-| 尾行不可解析 / 必要字段缺失（execution_id / verdict / ts 任一缺） | `eval-evidence-corrupt` | 失败族 |
-| 记录 execution_id 与本次调用上下文不一致（如尾行属更早执行） | `eval-evidence-mismatch` | 失败族 |
-| 匹配不唯一（尾部窗口内多条同 execution_id，无法确定采哪条） | `eval-evidence-ambiguous` | 失败族 |
+| 审计文件不存在 / 无任何记录 / **完成性门未过**（stdout 为空 = 工具未走完 finalize，窗内任何记录不可归属本执行） | `eval-evidence-missing` | 失败族；不判成功 |
+| 新增段记录不可解析 / 必要字段缺失（execution_id / verdict / ts 任一缺） | `eval-evidence-corrupt` | 失败族 |
+| **新增记录的完整上下文字段与本次调用上下文不一致**（替代 v2 的字面 execution_id 比对） | `eval-evidence-mismatch` | 失败族 |
+| 新增段存在多条记录（无法确定归属） | `eval-evidence-ambiguous` | 失败族 |
 
-- 四情形全部**不得被误判为 completed / 成功**；不修复、不猜内容（fail-closed，仿 Runner「自身失败优先」）。
-- 本节不重新设计审计系统——只定义调用方对**既有**审计证据不完整时的失败语义。
+- **完成性信号适用条件（裁定 B 要求明示）**：contract-eval 当前实现中所有 finalize
+  完成路径（判定成功 / 判定失败 / 记录写入失败）都会输出人读行 —— 故「stdout 为空 ⟺
+  未走完 finalize」在当前工具版本成立，合法的空输出不存在于已完成执行。该耦合属
+  **实现事实而非工具契约**；工具行为变化时本门需随之修订（实施期耦合，已登记）。
+- 全部情形不得误判为成功；不修复、不猜内容（fail-closed，仿 Runner「自身失败优先」）。
 - 原始性：stdout_raw/stderr_raw 逐字节采集（utf-8 decode、errors="replace" 并记录替换事实）。
+
+**已知结构性残余（裁定 A 接受，不宣称已解决）**：跨进程同上下文并发 + 本执行审计追加
+失败（record-unwritable）+ 外部写者恰落观测窗口 —— 三者叠加时，单条外来记录与本次记录
+在内容上不可区分，当前机制不能证明该记录的运行级归属。属契约边界内已披露的剩余风险；
+未来若业务要求强运行身份保证，单独提出 P79 契约变更并评审。
 
 ## 4. 失败分类与诊断
 
