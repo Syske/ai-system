@@ -332,3 +332,38 @@ Notification point (task.completed): after the Completion Report is generated, r
 不接其他 runtime / 不建 hook。
 
 **授权请求**：本卡批准即授权上述 6 步执行（含仓库修改与 golden 再生成）。
+
+---
+
+## Implementation Record (T3, 2026-10-23 — 通知触发接入)
+
+**状态：完成（六步全执行；自动化验收通过；三场景人工 E2E 待用户执行）**
+
+- 交付（提交 `7bbeae5`，8 files / +206-2）：
+  - runtime-base.md：+@keep 通知纪律 3 行（第 1 行含锁定细节 1 的非幂等
+    限定措辞）；
+  - runtime-develop.md：两节点（Phase 2 计划确认等待前 → decision.required；
+    Phase 4 完成宣告后 → task.completed）；
+  - tools/ai-notify/README.md：+AIC 集成节（触发节点 / 覆盖缺口登记 =
+    锁定细节 2 / 失败隔离 / 语义正本引用 / 部署前提）；
+  - cli/tests/test_p103_notify_trigger.py：11 用例（PromptBuilder 注入
+    端到端 + 结构 + task.failed 缺席 + 语义单一来源 + 行为级隔离 =
+    锁定细节 3-②）；
+  - golden：develop/code-review/prepare 再生成；scan/trace/propose 零变化
+    （不 extend base）。
+- **T3.7 六步执行核对**：①base ✅ ②develop ✅ ③README ✅ ④测试 ✅
+  ⑤定向→golden --update→diff 人工审阅（仅预期：3×base 纪律行 + develop
+  两节点行；scan/trace/propose 零变化）→ 全量+门禁 ✅ ⑥单 commit ✅。
+- **连带调整（如实披露）**：test_services 骨架体积上限 8000 → 9000
+  （release prompt 8704——base 纪律 +~0.7K/任务 prompt 为裁定批准内容，
+  非漂移；注释注明）。语料级成本：prompt-metrics 总量 167.4K → 179.8K
+  chars（≈ +3.1K tok/run 全语料；单任务 ≈ +175 tok）。
+- **验证**：全量 **1406 OK**（+11）；check.py PASS(2w)；prompt-golden
+  6/6 一致；prompt-metrics 前缀稳定 16/16；proposal-audit 0 error。
+
+**待人工验收（§6.2 三场景，用户执行）**：
+
+1. 决策暂停通知：develop 任务跑到 Phase 2 计划确认 → 收到 decision.required；
+2. 完成通知：Phase 4 完成宣告 → 收到 task.completed；
+3. 通知失败不影响收尾：通知不可用环境（如未部署 symlink）下任务照常收尾。
+   前置：部署 `~/.local/bin/ai-notify` symlink（README 部署节）。
