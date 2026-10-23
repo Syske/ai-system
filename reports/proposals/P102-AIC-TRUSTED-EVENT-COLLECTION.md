@@ -162,3 +162,70 @@ AIC 代码调用 contract-eval 与 gate-runner（记录实际退出码 + 原始�
 > - 不得借本次批准修改冻结契约（P79 附一/四/七/八、Task Card 判定模型）或扩展至提案明确排除的事项。
 >
 > **裁定性质**：提案评审通过，不代表任何实施阶段已经完成。
+
+---
+
+# 附一：P1 Spec（草案 Draft-v1，2026-10-23 — 待单独评审，评审前不编码）
+
+> 性质：D14 非冻结项的实施前契约草案。只覆盖 P1；P2-P5 设计细节不在本 Spec 冻结。
+> 依据：接口实读 `tools/contract-eval.py` / `tools/gate-runner.py` / `config/main-chain-capabilities.yaml`（2026-10-23）。
+
+## 0. 冻结面与待定面
+
+| 层次 | 内容 |
+|---|---|
+| D14 已冻结（架构方向） | AIC 代码侧调用 contract-eval 与 gate-runner；不依赖 Agent 经提示词自判/伪造执行结果 |
+| P79 已冻结（零改动） | Runner Contract V1（request 语义、stdout=单行 Runner Result JSON、exit 0/1/2、not_participating 规则=附四规则 10）、contract-eval 判定模型（三态 verdict + audit JSONL）与判据 SSOT |
+| 本 Spec 提出、实施期可确认（D14 非冻结） | 模块名/位置、函数签名、超时取值、错误结果 dict 形态、调用入口接点、诊断字段增减 |
+| 明确不在 P1 | runtime-develop.md 措辞修订（P3）、run 日志落盘（P3，依赖 P2）、`aic run record`（P2）、resume（P4）、P72 清单扩展（独立小项，非 P1） |
+
+## 1. 调用边界与输入契约
+
+- 新模块（提案名 `cli/services/machine_calls.py`，实施可改），两个入口：
+  - `invoke_contract_eval(project, change, task, workflow, phase, workspace=None)`
+    子进程 argv = `[sys.executable, "tools/contract-eval.py", "--project", …, "--change", …, "--task", …, "--workflow", …, "--phase", …]`；`--workspace` 仅在显式给出时附加。六参全部显式（判定器「never derived」契约，调用方不代推导）。cwd = ai-system 仓库根。
+  - `invoke_gate_runner(gate_set, inputs=None, options=None, not_participating=None, ai_root=None)`
+    前置校验（§2，先于任何 spawn）→ 写 request.json（`{gate_set?, inputs{}, options{}, not_participating{}}`；not_participating 的 reason 必须非空字符串——附四规则 10）至 **tempfile**（P1 不建 runs/ 目录，那是 P2/P3）→ 子进程 `[sys.executable, "tools/gate-runner.py", request_path]`。
+- 返回对象（P1 内存对象，**不落盘**——06 §6 P1 产出=接线模块+测试；落盘=P3/P2）：`{tool, argv, exit_code, stdout_raw, stderr_raw, duration_ms, parsed, audit, classification, diagnostics}`。
+
+## 2. gate_set 注册校验与拒绝语义（N1 缓解 = ISSUE-20261022-03 修复载体）
+
+- **拒绝条件**（任一命中 → spawn 前本地拒绝）：非字符串 / 空串 / 不在 registry `gates` 键集（当前实测 = `['develop']`）/ 该 set 在 registry 中为空列表。unknown 与空集合**同防**——Runner 内部 `.get(gate_set, [])` 把两者都折叠成空洞 pass（N1 实测 `gate-runner.py:193`）。
+- 拒绝结果（机器可读，不伪造判定）：`classification="rejected-pre-spawn"`，`diagnostics={reason: "unknown-gate-set"|"empty-gate-set"|"invalid-type", requested, legal: [实时读取的 registry 键集排序]}`。
+- 边界：registry 已知但**全部 disabled** 属 Runner 冻结语义（enabled 过滤在 Runner 内），调用方不重复实现——P1 只对「键不存在 / 空列表」设防。
+- 合法名单实时读取（`load_registry` 同源逻辑），不硬编码。
+
+## 3. 退出码、原始输出与 execution_id 审计关联
+
+- **gate-runner**：stdout = 单行 Runner Result JSON（Runner 不提供 --json 开关，输出即 Result）→ 原样采集不截断不改写；解析成功 → `parsed`；解析失败 → `classification="unparseable-output"`（诚实边界：等价 execution-failed，不猜测）。exit 0=passed / 1=blocked / 2=error —— 调用方只**映射**不重定义 Runner 聚合语义。
+- **contract-eval**：**stdout 明确非机器协议**（`tools/contract-eval.py:280-283` 注释「Not a machine protocol」+ 测试断言输出不可解析）→ stdout 仅留档、**禁止解析**；机器证据 = 审计文件尾行 `<workspace>/metrics/by-machine/<machine>/contract-eval.jsonl`（:220）——调用后按 execution_id 匹配读取（execution_id 为确定性 `sha256(raw)[:16]`，:201-212、:300），提取 `{verdict, execution_id, ts}`；verdict 三态 completed / not-satisfied / undetermined（:11）；exit 0 当且仅当 `verdict=="completed"`（:331）。
+- 原始性：stdout_raw/stderr_raw 逐字节采集（utf-8 decode、errors="replace" 并记录替换事实）。
+
+## 4. 失败分类与诊断
+
+| classification | 触发 | 说明 |
+|---|---|---|
+| `rejected-pre-spawn` | §2 校验失败 | 不 spawn；非零语义由调用入口映射 |
+| `spawn-failed` | OSError / timeout | 不伪造 gate 结果 |
+| `runner-error` | gate-runner exit 2 | Runner 自报 error（E3/E5/usage 等） |
+| `blocked` | gate-runner exit 1 | 至少一 gate 未过（Runner 聚合） |
+| `passed` | gate-runner exit 0 | Runner 聚合语义 |
+| `unparseable-output` | stdout 非单行可解析 JSON | 等价 execution-failed |
+| `eval-completed / eval-not-satisfied / eval-undetermined` | contract-eval 按 audit verdict 三态 | 以审计文件为准，exit 0/1 仅辅助 |
+
+- 诊断字段：argv（仅路径/参数，无凭据）、exit_code、duration_ms、stderr_tail（≤2000 字符）、request_path；**超时取值待实施期确定**（建议先 600s，本 Spec 不冻结）。
+- 总原则：任何采集异常降级为显式失败分类，**不产生「通过」**——与 Runner「Runner 自身失败优先于任何 gate 结果」同构。
+
+## 5. ISSUE-20261022-03 负例验证与关闭条件
+
+- 负例测试（新增 `cli/tests/test_machine_calls.py`）：
+  1. unknown gate_set（如 `nonexistent-set`）→ `rejected-pre-spawn` + legal 名单 + **零子进程 spawn**（spawn 探针断言）+ 结果不含 passed；
+  2. `gate_set` = `""` / `None` / `123` → `rejected-pre-spawn`（invalid-type）；
+  3. registry 已知但空列表（注入临时 registry）→ `rejected-pre-spawn`（empty-gate-set）；
+  4. request 文件不可解析 → Runner exit 2（E5）→ `runner-error`，不伪造。
+- 正例：`develop` 最小 request → 采集 stdout 与手工运行 gate-runner **逐字节一致**（提案验收④）；contract-eval 调用后 audit JSONL 尾行 execution_id 与重算值一致（验收①）。
+- **关闭条件**：负例 1-3 落库并通过 + 提案验收①-④证据齐 + 「空洞 pass 路径在调用方侧不可达」经代码审读（spawn 前置校验为唯一入口）→ 按 issue-policy §3 记修复引用后关闭。
+
+## 6. P1 验收映射
+
+= 提案 §6「P1」行四条，Spec 不改验收；本附一 §1-§5 即其机制与测试落点。
