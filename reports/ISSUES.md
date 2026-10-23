@@ -176,14 +176,22 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
-| Disposition | - |
+| Status | fixed（2026-10-23 用户单独审定关闭；修复引用 `5e55bf1` + `fb91f7d` 测试） |
+| Disposition | fix-now |
 | Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/05-validation-results.md` V3c/N1；本会话 2026-10-22 复核成立） |
 | Evidence | `ai-system @ fc76f062`：`ai-system/tools/gate-runner.py:193` `registry.get("gates", {}).get(gate_set, [])` → 未知名得空列表照常聚合；报告 V3c 活体实测：未知 gate_set → 空洞 pass + exit 0 |
 | Target | `tooling: ai-system/tools/gate-runner.py 调用方校验` |
 | Boundary | Runner Contract V1（P79 附一/四/七/八）零修改；缓解在调用方侧（P102-P1 的 gate_set ∈ registry 前置校验）；不改 gate-runner 本体判定语义 |
 | Acceptance | P102-P1 落地后：未注册 gate_set 被调用方拒绝并提示合法名单；空洞 pass 路径在调用方侧不可达（含负例测试） |
 | Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
+
+> 关闭裁定（2026-10-23，用户代码级审查后单独审定）：关闭依据**仅限本 issue 专属条件**
+> ——`ai-system/cli/services/machine_calls.py` 的 `_validate_gate_set` 为
+> `invoke_gate_runner` spawn 前唯一拒绝入口（unknown / empty / invalid-type 三分同防，
+> legal 名单实时读 registry，拒绝直接返回 `rejected-pre-spawn` 不进入执行路径），
+> 公开入口负例断言最终结果不含成功语义（`5e55bf1` + `fb91f7d` 测试）。
+> **关闭范围声明**：本关闭不声称 P102-P1 整体验收通过——审计记录归属缺口（同上下文
+> 并发关联）为独立实现缺陷，作为 P1 验收遗留项单独修正（`fb91f7d`），不借本关闭标记解决。
 
 ---
 
