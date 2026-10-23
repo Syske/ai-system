@@ -128,6 +128,41 @@ Windows Toast 确实显示且点击不开新终端；WSL 确实调通 Windows �
 | Reviewer | Decision | Date |
 |---|---|---|
 | User (AI Maintainer operator) | **Approved** | 2026-10-23 |
+| User (AI Maintainer operator) | **Approved（范围修订：触发接入纳入 + T3 Spec 裁定，路径乙）** | 2026-10-23 |
+
+> **评审依据（§1.2.2 三判据，AI 立案摘要呈报、用户裁定）**：①出处——BurntToast
+> （GitHub，MIT）/ freedesktop《Desktop Notifications Specification》/ Microsoft
+> 《about_Profiles》官方资料，采纳与不采纳实践区分明确；②取舍——现有脚本收编 +
+> 跨平台薄适配器，拒绝 Python 统一运行时、通知中心、自动安装、Profile 专属入口，
+> 符合轻量/稳定/最小依赖；③映射——统一接口、平台实现、三态退出码、硬性语义断言
+> 与明确非目标均有设计落点。**证据边界**：裁定基于立案摘要呈报，用户未逐行核验
+> `15fa395` 提案全文（已补交原文供审查）。
+>
+> **批准边界（四项，首次评审）**：
+> 1. 首任务卡只将机器本地 `notify.ps1` **原样收编**入仓，不借机重构。
+> 2. 后续契约调整作为独立、可评审的变更。
+> 3. 两项硬性验收必须由**测试**验证（调用方隔离 + 契约测试），非文档声明：
+>    通知失败不覆盖业务退出码、不改变 Gate `completed / not-satisfied / undetermined`
+>    判定；`agent.idle` 永不等于 `task.completed`。
+> 4. 不接入工作流，不修改 Gate Evaluator，不增加历史、重试、按钮或常驻服务。
+>
+> **评审补充语义（已入 §5.2）**：exit `0` 只表示通知后端成功提交，不保证用户已
+> 看到通知。
+
+> **范围修订 + 触发接入裁定（2026-10-23，第二轮）**：经两轮架构诊断与 P0 三项
+> 补充调研（`outputs/maintain/261023-aic-notify-trigger-diagnosis/
+> ARCHITECTURE-DIAGNOSIS.md`），裁定：**四way 表第 2 行、路径乙** —— 提示词层
+> 通知触发（runtime-base @keep 公共纪律 + runtime-develop 两节点）进入最终实施
+> 评审；**不建设 AIC 侧 Hook 框架**（结构性无法观测任务终止：任务在客户端进程
+> 执行，AIC 只有交付时代码）；**不立 P104**；**不授权 P102-P3**。
+> 范围修订：通知触发接入（develop 先行）**纳入 P103 范围**——原批准边界 4 的
+> 「不接入工作流」由提案所有者裁定解除，限于 base 纪律节 + develop 双节点。
+> 边界五项：①task.failed 不接入 develop V1（无独立失败终止节点——失败路径
+> 收敛为交由用户裁决 = decision.required 语义；禁止由 Gate 失败/执行器异常退出
+> 推断任务失败通知）；②不承诺机器级可靠性（漏通知不可检测、非正常退出不保证、
+> 提示词纪律 ≠ 强制执行，@keep 不是不可绕过的拦截器）；③P79 冻结、P102-P3
+> 继续等待独立授权；④不引入 watcher/poll/daemon、不伪造终止事件；⑤其他
+> workflow 逐个审查接入，不一次全覆盖。详见下方 T3 Spec。
 
 
 
@@ -185,26 +220,78 @@ Windows Toast 确实显示且点击不开新终端；WSL 确实调通 Windows �
 **后续阶段待办（各自独立授权）**：P2（运行事件契约，先契约后接线）→ P3（采集落地）→
 P4（`aic resume` 原型）→ P5（负例集）；P72 清单最小扩展为独立小项（§5.6）。
 
-> **评审依据（§1.2.2 三判据，AI 立案摘要呈报、用户裁定）**：①出处——BurntToast
-> （GitHub，MIT）/ freedesktop《Desktop Notifications Specification》/ Microsoft
-> 《about_Profiles》官方资料，采纳与不采纳实践区分明确；②取舍——现有脚本收编 +
-> 跨平台薄适配器，拒绝 Python 统一运行时、通知中心、自动安装、Profile 专属入口，
-> 符合轻量/稳定/最小依赖；③映射——统一接口、平台实现、三态退出码、硬性语义断言
-> 与明确非目标均有设计落点。**证据边界**：裁定基于立案摘要呈报，用户未逐行核验
-> `15fa395` 提案全文（已在本轮补交原文供审查）。
->
-> **批准边界（四项）**：
-> 1. 首任务卡只将机器本地 `notify.ps1` **原样收编**入仓，不借机重构。
-> 2. 后续契约调整作为独立、可评审的变更。
-> 3. 两项硬性验收必须由**测试**验证（调用方隔离 + 契约测试），非文档声明：
->    通知失败不覆盖业务退出码、不改变 Gate `completed / not-satisfied / undetermined`
->    判定；`agent.idle` 永不等于 `task.completed`。
-> 4. 不接入工作流，不修改 Gate Evaluator，不增加历史、重试、按钮或常驻服务。
->
-> **评审补充语义（已入 §5.2）**：exit `0` 只表示通知后端成功提交，不保证用户已
-> 看到通知。
->
-> **执行顺序**：①本裁定落库 + 状态/索引同步；②创建首任务卡并执行收编（行为不变）；
-> ③契约调整独立评审后再实现各平台入口与自动化测试；④隔离测试 + 真实通知人工
-> 验收全部通过后汇报交付。**状态边界**：P102-P1、P2-P5、P79、推送授权、weekly
-> 状态均不因本评审改变。工作流接入（提案 §10.6）不在本提案范围。
+---
+
+## T3 Spec（通知触发接入，最终实施评审稿 —— 裁定 B：本 Spec 审查通过后再授权实施）
+
+> 范围（裁定）：双层提示词机制，**@keep 是提示词注入约定，不是不可绕过的执行拦截器**
+> —— 本 Spec 全程不声称机器强制。事件语义唯一正本 = `tools/ai-notify/README.md`。
+
+### T3.1 runtime-base.md 追加公共纪律节（文件末尾，3 行，逐字）
+
+```
+Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event. <!-- @keep -->
+Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless. <!-- @keep -->
+`agent.idle` is a client lifecycle event, never used inside AIC runtimes; do not map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger). <!-- @keep -->
+```
+
+- 不复制事件→标题映射（标题权威在 notify.ps1 / notify.sh）；不复制退出码细则。
+- 每行带 `<!-- @keep -->`（骨架注入为行粒度，prompt_builder.py:727-731）。
+
+### T3.2 runtime-develop.md 两节点（逐字，均带 @keep）
+
+- **decision.required（唯一节点）**：紧跟 Phase 2 计划确认行（:159）之后追加：
+
+```
+Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`. <!-- @keep -->
+```
+
+- **task.completed（唯一节点）**：Phase 4「Return Completion Report.」之前插入：
+
+```
+Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`. <!-- @keep -->
+```
+
+- **task.failed：明确不接入（裁定 ①）**：develop 无独立失败终止节点（失败路径
+  收敛为交由用户裁决 = decision.required 语义；Blocked 为 reply 四态之一）。
+  不添加任何 task.failed 指令；**禁止**由 Gate failed/blocked、执行器异常退出或
+  会话中止推断任务失败通知。覆盖缺口登记于本节，随其他 workflow 接入评审再议。
+- **V1 未接入的暂停点（如实登记）**：Plan Gate 分支暂停（:113）、Contradiction
+  Stop（:141）、Post-Implementation Confirmation（:332）——同任务多暂停与
+  at-most-once 冲突，V1 以唯一节点规避；多路径需求出现时重新评估去重机制
+  （裁定：不得默认提示词提供强制幂等）。
+
+### T3.3 tools/ai-notify/README.md 追加「AIC 集成」节
+
+只说明调用方式、部署前提（symlink）与失败隔离约定；事件语义**引用**本提案
+§5.2 与 README 既有契约，不重新定义。
+
+### T3.4 测试设计（cli/tests/test_p103_notify_trigger.py，新文件）
+
+1. **注入机制端到端**：PromptBuilder 构造 develop prompt → 断言包含 base 纪律
+   3 行 + 两节点命令（证明 @keep 注入真实生效，而非源文件 grep）；
+2. **结构断言**：base 恰 3 行纪律（@keep 标记）、develop 恰 2 节点（@keep 标记）；
+3. **task.failed 缺席断言**：两模板无任何 task.failed 通知指令；
+4. **语义单一来源断言**：base 引用 `tools/ai-notify/README.md`，且不含事件→
+   标题文案（不复制契约）；
+5. **不回归**：既有 test_ai_notify 17 用例与全量套件通过；golden 提示词
+   （develop/code-review 等 6 份含 base 内容）将变化 → `tools/prompt-golden.py
+   --update` 再生成 + 人工审阅 diff；prompt-metrics 复核前缀稳定 16/16。
+
+### T3.5 部署前置与已知残余
+
+- **部署前置**：`~/.local/bin/ai-notify` symlink（Agent 调用前提；未部署则节点
+  指令执行失败 → 按纪律静默继续）；部署与传播性检查纳入人工验收。
+- **已知残余（裁定 ②，不宣称解决）**：漏通知不可检测；task.failed 无覆盖；
+  非正常退出无通知；@keep 可被忽略（非强制）。
+- **P79 / P102-P3**：零交互；P3 联动待独立授权。
+
+### T3.6 验收映射（用户三项加强条件 → 本 Spec 落点）
+
+| 加强条件 | 落点 |
+|---|---|
+| base 只加通用纪律且 @keep 保护进入最终 prompt | T3.1 + T3.4-1 注入测试 |
+| develop 三类节点 + task.failed 明确排除 | T3.2 + T3.4-2/3 |
+| README 只说明调用部署、引用语义正本 | T3.3 |
+| 测试覆盖事件↔节点映射、@keep 注入、隔离纪律未删 | T3.4-1/2/4 |
+| 人工 E2E 三场景 | 确认暂停通知 / 完成通知 / 通知失败任务照常（部署后执行） |
