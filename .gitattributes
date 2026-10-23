@@ -28,3 +28,4 @@
 *.zip   binary
 *.tiff  binary
 *.ico   binary
+*.cmd  text eol=crlf

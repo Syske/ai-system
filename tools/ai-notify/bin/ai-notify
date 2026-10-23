@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# AI Notify - WSL/Linux unified entry (P103 / T2).
+# Contract: ai-notify <event> [project] [summary];
+# exit 0 = submitted / 1 = backend unavailable or send failed / 2 = invalid args or event.
+# Validation runs BEFORE backend selection. Platform priority: WSL/Windows family
+# (pwsh.exe -> windows/notify.ps1, the single mapping authority for the Windows
+# family) > Linux (linux/notify.sh -> notify-send). This entry forwards event,
+# project and summary only - it does NOT maintain Windows title mappings.
+
+set -u
+
+EVENTS="task.completed decision.required task.failed agent.idle"
+
+fail2() { echo "ai-notify: $1" >&2; exit 2; }
+fail1() { echo "ai-notify: $1" >&2; exit 1; }
+
+# Arg count (positional contract)
+[ $# -ge 1 ] && [ $# -le 3 ] || fail2 "expected 1..3 positional arguments, got $#"
+
+EVENT="$1"
+case " $EVENTS " in
+  *" $EVENT "*) ;;
+  *) fail2 "unknown event '$EVENT' (legal: $EVENTS)" ;;
+esac
+
+# Repo locating: resolve symlinks so the ~/.local/bin link always hits the
+# repo copy (deployment updates propagate automatically).
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+BASE="$(dirname "$(dirname "$SELF")")"   # <repo>/tools/ai-notify/
+
+# Backend selection (priority: WSL/Windows family > Linux)
+if command -v pwsh.exe >/dev/null 2>&1; then
+  WIN_PS="$(wslpath -w "$BASE/windows/notify.ps1")"
+  exec pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "$WIN_PS" "$@"
+elif command -v notify-send >/dev/null 2>&1; then
+  exec bash "$BASE/linux/notify.sh" "$@"
+else
+  fail1 "no notification backend available (need pwsh.exe for Windows Toast, or notify-send for Linux desktop notifications)"
+fi
