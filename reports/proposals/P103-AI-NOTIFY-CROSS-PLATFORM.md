@@ -367,3 +367,23 @@ Notification point (task.completed): after the Completion Report is generated, r
 2. 完成通知：Phase 4 完成宣告 → 收到 task.completed；
 3. 通知失败不影响收尾：通知不可用环境（如未部署 symlink）下任务照常收尾。
    前置：部署 `~/.local/bin/ai-notify` symlink（README 部署节）。
+
+### §6.2 人工验收执行记录（2026-10-23，AI 执行触发 + 用户观察确认）
+
+| 验收项 | 执行证据（exit code / 文件） | 待用户确认 |
+|---|---|---|
+| 部署前置 | symlink `~/.local/bin/ai-notify` → 仓库入口（readlink -f 一致）；经 symlink 内容与仓库文件 **IDENTICAL**；`which` 命中；无参 → 2、非法事件 → 2 | — |
+| 场景一 decision.required | `ai-notify decision.required "202610-demo-change" "development plan awaiting confirmation"` → **exit 0**（develop Phase 2 节点同款命令） | ✅ 用户确认 Toast 显示 |
+| 场景二 task.completed | `ai-notify task.completed "202610-demo-change" "P103-T3 manual acceptance"` → **exit 0**（Phase 4 节点同款命令） | ✅ 用户确认 Toast 显示 |
+| 场景三 通知不可用任务照常 | 隔离 PATH（无后端）+ 收尾脚本 → **exit 0**，tail.txt = step-business + step-completion（收尾未被打断） | — |
+| 通知交互 | Toast 已触发（场景一/二） | ✅ 用户确认：Toast 显示；**点击未打开新终端**（首轮问卷表述误解已澄清） |
+| 跨环境 WSL | 场景一/二即 WSL 调用 | — |
+| 跨环境 纯 Windows shim | `cmd.exe /c <UNC>\ai-notify.cmd`：非法事件 → **exit 2**（stderr "unknown event (legal: …)"）；`agent.idle` → **exit 0** | ✅ 用户确认 Toast 显示（AI 会话空闲） |
+| 证据归档 | /tmp/opencode/shim-invalid.out、shim-idle.out、winpath.txt；本记录 + 诊断日志 | — |
+
+**过程取证修正（如实记录）**：首轮 shim 测试因 zsh echo 转义吃掉 UNC 路径反斜杠
+（`\a`/`\t`/`\f`）+ 管道污染退出码 → 证据不可信 → 改文件重定向重取（上述 clean 证据）。
+
+**点击行为确认（2026-10-23，用户复点 + 澄清）**：标题 ✓（等待人工决策）；**点击后
+未打开新终端窗口 ✓**（Background 激活符合设计）。首轮问卷"点击✗"系表述误解
+（用户将 ✗ 选项理解为「窗口可正常关闭」），非实际缺陷 —— 撤回误记，验收通过。
