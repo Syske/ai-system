@@ -172,7 +172,8 @@ class TestContractEvalLinkage(unittest.TestCase):
                  / "contract-eval.jsonl").exists())
 
     def _fake_run_writing(self, lines):
-        """伪造 contract-eval 子进程：不真正执行，仅向审计文件追加 lines。"""
+        """伪造 contract-eval 子进程：不真正执行，仅向审计文件追加 lines，
+        并输出真实形态的人读行（完成性门需要非空 stdout）。"""
 
         def fake_run(argv, **kwargs):
             ws = Path(argv[argv.index("--workspace") + 1])
@@ -182,7 +183,10 @@ class TestContractEvalLinkage(unittest.TestCase):
             with open(target, "a", encoding="utf-8") as fh:
                 for ln in lines:
                     fh.write(ln + "\n")
-            return subprocess.CompletedProcess(argv, 1, stdout=b"", stderr=b"")
+            return subprocess.CompletedProcess(
+                argv, 1,
+                stdout=b"[UNDETERMINED] develop Phase 4: linkage-test\n",
+                stderr=b"")
 
         return fake_run
 
@@ -240,6 +244,110 @@ class TestContractEvalLinkage(unittest.TestCase):
                     "demo", "c", "T-1", "develop", "4", workspace=tmp)
         self.assertEqual(result["classification"], "eval-evidence-ambiguous")
         _assert_no_success(result)
+
+    def test_same_context_concurrent_interleave_fail_closed(self):
+        """用户裁定场景（2026-10-23）：同上下文并发追加 —— 外来记录与本执行
+        记录交错落窗 → 新增段 ≥2 → ambiguous，**不得把外来记录判为本执行
+        成功**（execution_id 为上下文确定性，内容不可区分，唯歧义即败）。"""
+        record = json.dumps({"verdict": "completed", "execution_id": "x", "ts": "t",
+                             "project": "demo", "change": "c", "task": "T-1",
+                             "phase": "4", "workflow": "develop"})
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(mc.subprocess, "run",
+                                   side_effect=self._fake_run_writing(
+                                       [record, record])):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-ambiguous")
+        _assert_no_success(result)
+
+    def test_tool_incomplete_foreign_record_fail_closed(self):
+        """完成性门：工具未走完 finalize（stdout 空）+ 窗内外来记录 →
+        eval-evidence-missing，不得认领外来记录。"""
+        record = json.dumps({"verdict": "completed", "execution_id": "x", "ts": "t",
+                             "project": "demo", "change": "c", "task": "T-1",
+                             "phase": "4", "workflow": "develop"})
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(
+                    mc.subprocess, "run",
+                    side_effect=self._fake_run_writing_stdin_empty([record])):
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+        self.assertEqual(result["classification"], "eval-evidence-missing")
+        self.assertEqual(result["diagnostics"]["reason"], "tool-did-not-complete")
+        _assert_no_success(result)
+
+    def _fake_run_writing_stdin_empty(self, lines):
+        """同 _fake_run_writing，但 stdout 为空 —— 工具未走完 finalize 的形态。"""
+
+        def fake_run(argv, **kwargs):
+            ws = Path(argv[argv.index("--workspace") + 1])
+            target = (ws / "metrics" / "by-machine" / mc._machine_id()
+                      / "contract-eval.jsonl")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with open(target, "a", encoding="utf-8") as fh:
+                for ln in lines:
+                    fh.write(ln + "\n")
+            return subprocess.CompletedProcess(argv, 1, stdout=b"", stderr=b"")
+
+        return fake_run
+
+    def test_threads_same_context_no_cross_adoption(self):
+        """进程内并发（同上下文）：_EVAL_LOCK 串行化后各线程只认领自己的
+        记录 —— 两个不同 verdict 不会被交叉采纳。
+
+        注意：mock 只在**单一外层** patch（跨线程重叠 patch 同一全局目标
+        会破坏还原状态，污染后续真实 spawn 用例）；线程间串行化由被测模块
+        的 _EVAL_LOCK 保证，这也是本测试的对象。"""
+        import threading
+
+        records = [
+            json.dumps({"verdict": "completed", "execution_id": "a", "ts": "t1",
+                        "project": "demo", "change": "c", "task": "T-1",
+                        "phase": "4", "workflow": "develop"}),
+            json.dumps({"verdict": "not-satisfied", "execution_id": "b", "ts": "t2",
+                        "project": "demo", "change": "c", "task": "T-1",
+                        "phase": "4", "workflow": "develop"}),
+        ]
+        results = []
+        results_lock = threading.Lock()
+
+        def fake_run(argv, **kwargs):
+            line = records.pop(0)
+            ws = Path(argv[argv.index("--workspace") + 1])
+            target = (ws / "metrics" / "by-machine" / mc._machine_id()
+                      / "contract-eval.jsonl")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with open(target, "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+            verdict = json.loads(line)["verdict"]
+            return subprocess.CompletedProcess(
+                argv, 0 if verdict == "completed" else 1,
+                stdout=b"[UNDETERMINED] develop Phase 4: linkage-test\n",
+                stderr=b"")
+
+        def worker():
+            with tempfile.TemporaryDirectory() as tmp:
+                result = mc.invoke_contract_eval(
+                    "demo", "c", "T-1", "develop", "4", workspace=tmp)
+            with results_lock:
+                results.append((result["classification"],
+                                result["audit"]["verdict"]))
+
+        with mock.patch.object(mc.subprocess, "run", side_effect=fake_run):
+            threads = [threading.Thread(target=worker) for _ in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+
+        self.assertEqual(len(results), 2)
+        # 无交叉采纳：每个线程的分类与其认领记录的 verdict 一一对应，
+        # 且两个不同 verdict 各被认领一次（串行化下无丢失、无重复）。
+        self.assertEqual(sorted(results),
+                         [("eval-completed", "completed"),
+                          ("eval-not-satisfied", "not-satisfied")])
+
 
 class TestNoPersistenceSideEffects(unittest.TestCase):
     """Spec §1.1：不落盘判据的可验证断言。"""

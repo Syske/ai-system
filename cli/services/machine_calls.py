@@ -18,6 +18,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -25,6 +26,13 @@ AI_ROOT = Path(__file__).resolve().parents[2]
 GATE_RUNNER = AI_ROOT / "tools" / "gate-runner.py"
 CONTRACT_EVAL = AI_ROOT / "tools" / "contract-eval.py"
 REGISTRY = Path("config") / "main-chain-capabilities.yaml"
+
+# 审计关联的进程内串行化（Spec 附一 §3.1 补强，2026-10-23 验收裁定）：
+# 冻结工具的审计记录无 per-run 唯一 token（execution_id 为上下文确定性），
+# 同上下文并发追加在内容上不可区分 —— 归属证明靠「串行化 + 新增段切片 +
+# 歧义即败 + 完成性门」的结构性组合。锁消除进程内交错；跨进程同上下文
+# 并发时双方记录都落窗 → |新增|≥2 → ambiguous fail-closed（无假成功）。
+_EVAL_LOCK = threading.Lock()
 
 # Spec §4：待实施期确定项，初值 600s（非冻结，调整不需改契约）。
 TIMEOUT_SECONDS = 600
@@ -184,6 +192,14 @@ def invoke_contract_eval(project, change, task, workflow, phase, workspace=None)
     机器证据 = 审计 JSONL 中本次新增的记录（spawn 前记行数，spawn 后取新增段）。
     运行时不重算 execution_id 作关联键（写入方唯一计算）；上下文一致性用记录内
     project/change/task/phase/workflow 字段比对。
+
+    归属模型（§3.1 补强，2026-10-23 验收裁定）：进程内由 _EVAL_LOCK 串行化；
+    新增段恰一条 = 本次记录（同上下文并发交错 → ≥2 → ambiguous fail-closed）；
+    stdout 为空 = 工具未走完 finalize（任何窗内记录都不可归属本执行）→
+    eval-evidence-missing。结构性残余（如实声明）：跨进程同上下文并发 + 本执行
+    追加失败（record-unwritable）+ 外部写者恰落窗 —— 三者叠加时单条外来记录在
+    内容上与本次不可区分；彻底消除需工具侧 per-run token（P79 冻结面，越界），
+    已记录于 Spec 附一 §3.1 补强注记。
     """
     argv = [sys.executable, str(CONTRACT_EVAL),
             "--project", str(project), "--change", str(change),
@@ -193,21 +209,32 @@ def invoke_contract_eval(project, change, task, workflow, phase, workspace=None)
         argv += ["--workspace", str(workspace)]
 
     audit_path = _audit_path(workspace)
-    before = len(_read_lines(audit_path))
-    start = time.monotonic()
-    try:
-        proc = subprocess.run(argv, capture_output=True, timeout=TIMEOUT_SECONDS)
-    except (OSError, subprocess.SubprocessError) as exc:
-        return _result("contract-eval", argv, "spawn-failed",
-                       duration_ms=_ms(start),
-                       stderr_raw=str(exc)[-_STDERR_TAIL:],
-                       diagnostics={"audit_path": str(audit_path),
-                                    "detail": f"{type(exc).__name__}: {exc}"[:500]})
-    duration_ms = _ms(start)
-    stdout_raw = (proc.stdout or b"").decode("utf-8", errors="replace")
-    stderr_raw = (proc.stderr or b"").decode("utf-8", errors="replace")
+    with _EVAL_LOCK:
+        before = len(_read_lines(audit_path))
+        start = time.monotonic()
+        try:
+            proc = subprocess.run(argv, capture_output=True, timeout=TIMEOUT_SECONDS)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return _result("contract-eval", argv, "spawn-failed",
+                           duration_ms=_ms(start),
+                           stderr_raw=str(exc)[-_STDERR_TAIL:],
+                           diagnostics={"audit_path": str(audit_path),
+                                        "detail": f"{type(exc).__name__}: {exc}"[:500]})
+        duration_ms = _ms(start)
+        stdout_raw = (proc.stdout or b"").decode("utf-8", errors="replace")
+        stderr_raw = (proc.stderr or b"").decode("utf-8", errors="replace")
 
-    new_lines = _read_lines(audit_path)[before:]
+        new_lines = _read_lines(audit_path)[before:]
+
+    # 完成性门（Spec §3.1 补强）：工具未走完 finalize（stdout 无人读行）→ 其
+    # 记录不可归属本执行。只取「是否有输出」的布尔事实，不解析 stdout 内容
+    # （保持非机器协议边界）。
+    if not stdout_raw.strip():
+        return _result("contract-eval", argv, "eval-evidence-missing",
+                       exit_code=proc.returncode, stdout_raw=stdout_raw,
+                       stderr_raw=stderr_raw, duration_ms=duration_ms,
+                       diagnostics={"audit_path": str(audit_path),
+                                    "reason": "tool-did-not-complete"})
     if not new_lines:
         return _result("contract-eval", argv, "eval-evidence-missing",
                        exit_code=proc.returncode, stdout_raw=stdout_raw,
