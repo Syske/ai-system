@@ -16,7 +16,7 @@
 | Implemented | skill-optimizer 脚本拆分（消除 3 个超限文件 + 双入口重复） | 2026 | `proposals/P10-SKILL-OPTIMIZER-SPLIT.md` |
 | Implemented | repo-lint 存量告警基线化（存量冻结 / 新增可行动） | 2026 | `proposals/P100-LINT-BASELINE-FREEZE.md` |
 | Implemented | MR 评审评论驱动的修复闭环（Codeup · 两场景） | 2026 | `proposals/P101-MR-REVIEW-FEEDBACK-CLOSED-LOOP.md` |
-| Proposed | AIC 可信事件采集与机器判定接线（run 日志 + resume 原型） | 2026 | `proposals/P102-AIC-TRUSTED-EVENT-COLLECTION.md` |
+| Approved | AIC 可信事件采集与机器判定接线（run 日志 + resume 原型） | 2026 | `proposals/P102-AIC-TRUSTED-EVENT-COLLECTION.md` |
 | Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `proposals/P11-SKILL-OPTIMIZER-ABSORPTION.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
