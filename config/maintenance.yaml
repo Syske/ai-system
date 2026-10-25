@@ -19,9 +19,24 @@
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
 last_run: 2026-10-25
-mode: on-demand
-next_maintenance: '2026-10-26'   # weekly 节奏 +7d
+mode: weekly
+next_maintenance: '2026-11-01'   # weekly 节奏 +7d
 last_findings:
+- >-
+  **weekly 巡检（2026-10-25，Scope = 系统状态确认 + 决策负担样本 + A+ 就绪依据）**：
+  资格考 5/5（metrics/maintenance-exam-20261025-175848.json）；全工具门禁绿（lint 0-0-199
+  基线持平、path 0 broken、proposal-audit 0/0、extensions 干净同步）；指标与 10-22 快照
+  零漂移；健康分 13/13=100 HEALTHY（playbooks 与 checklists 两维 N/A 不计分母）。一致性抽查
+  10 项全过（八节结构 16/16、注册表最小性 17 文件无回潮、Runtime 引用全存在、Next 链闭合、
+  引用路径可达、doc-vs-reality、aic-state 六项目无悬空、run-log 覆盖双仓干净、
+  proposal-audit 复核、RFC/ADR 编号连续）。P104 已于本日评审通过落库 Implemented（24eb261），
+  开放提案 16→15。低 1 项：工作区 AGENTS.md 非规范目录表缺 ai-external-memory 行（单点
+  doc-drift，待用户确认后补一行，无需 P-proposal）；issues 3 项 fixed 待关闭转档。D-丙
+  数据点照录：开放提案 15（>10）、最老 P46 立案 54 天（>21 天），本周期与上一维护周期
+  均满足阈值，「连续两周期」起算口径由用户判定。P71 五计数 0/0/0/0/0（Inbox 空，合法）；
+  logs 回收无新增需捕获复现；分母快照追加（独立复数 = 记录值 develop=12 review=8 bugfix=0
+  change-impact=4，水位 20260929-170742 不变，+0）。报告
+  reports/maintenance/MAINTENANCE-2026-10-25-weekly.md；机器级观察仅入本机诊断日志。
 - >-
   **on-demand 提案清点（2026-10-25，Scope = 近期立案记录实施条件评估）**：资格考 5/5
   （metrics/maintenance-exam-20261025-135850.json）；quick-check OK(0)；maintain-delta
