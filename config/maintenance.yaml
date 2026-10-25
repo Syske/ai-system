@@ -18,10 +18,26 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-23
+last_run: 2026-10-25
 mode: on-demand
 next_maintenance: '2026-10-26'   # weekly 节奏 +7d
 last_findings:
+- >-
+  **on-demand 提案清点（2026-10-25，Scope = 近期立案记录实施条件评估）**：资格考 5/5
+  （metrics/maintenance-exam-20261025-135850.json）；quick-check OK(0)；maintain-delta
+  CHANGED（cli、config、reports、templates、tools）→ 执行建议子集 proposal-audit。
+  核心结论：唯一具备实施条件的开放提案 = P102（P1 已验收 2026-10-23，下一阶段 P2
+  运行事件契约待独立授权）；P103 用户 2026-10-23 已裁定 Implemented 但 cb00cb2 仅落库
+  裁定正文，机读 Status 字段与 PROPOSALS.md 索引未同步（仍 Approved，门禁盲区：
+  文件与索引同旧时 proposal-audit 检不出）→ 本次机械补齐（817ddb2，proposal-audit
+  复核 0 error 0 warn，README/文件/索引三处一致）；P104 与 P92-P95 均卡评审轮
+  （立案通过但子决策待裁定），存量 11 项 Proposed 待批量裁定（最早 P46 2026-09-01）。
+  一致性抽查（提案域）：P102-P104 引用路径全部可达（outputs/logs 为 workspace 根相对）；
+  metrics 与 10-22 快照零漂移（40/16/68/27/14，frontmatter missing=1 = skills/architecture
+  分类容器目录基线工件，非缺陷）。P71 五计数 0/0/0/0/0（Inbox 空）；分母快照追加
+  （累计 develop=12 review=8 bugfix=0 change-impact=4，本 run +0）。
+  报告 reports/maintenance/MAINTENANCE-2026-10-25.md；
+  next_maintenance 保持 2026-10-26（on-demand 不重置周检节奏，明日周检补全量项）。
 - >-
   **P102-P1 治理闭环收口（2026-10-23，on-demand run 延续日）**：探索报告立案 → P102 注册
   （4db4bc8，Status Proposed）→ 正式评审 Approved（2fac26b，三判据 + §6.0 依赖表
