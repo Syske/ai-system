@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented** |
 | Type | Structural（调研与决策提案：产出能力边界与实施决策报告；**本提案阶段零代码改动**） |
 | Author | AI Maintainer |
 | Created | 2026-10-23 |
@@ -119,7 +119,28 @@ AIC 的任务生命周期被三个层次持有，且当前只有一个层次可�
 | Reviewer | Decision | Date |
 |---|---|---|
 | User (AI Maintainer operator) | **Pending** | 2026-10-23 |
+| User (AI Maintainer operator) | **正式评审通过（有条件）→ Implemented**：调研报告 v1.2（outputs/maintain/261025-p104-lifecycle-research/CAPABILITY-BOUNDARY-REPORT.md，仓外归档）评审**有条件通过**，两项前置修订（Q3 事件交付保证表述、Q6.4 候选路径表述）已落实；四条裁定——①调研报告评审通过；②**实施仍须单独授权**（Hook Runtime / 客户端桥接 / 事件采集均不在本提案授权内）；③P102-P2 继续延期、P102-P3 保持未授权、不预决 client 区；④P103 维持 Implemented 不重开。三类再评估条件保留（触发成立 = 启动评估 ≠ 立项/授权）。落库经用户单点授权（2026-10-25，范围 = Review Log + 索引，不触实现代码） | 2026-10-25 |
 
 > 立案说明（2026-10-23）：按用户生命周期基线裁定立案（基线原文 = 本提案 §1-§6 主体）。
 > **立案 ≠ 调研授权？** —— 用户已确认「可以独立立案和只读调研」（基线 §1 当前阶段），
 > 故调研阶段随立案启动；**实施（任何仓库修改）待调研报告评审后单独授权**。
+
+
+## Implementation Record (2026-10-25 — 只读调研交付收口)
+
+按立案授权（2026-10-23）完成只读调研，按正式评审（2026-10-25，有条件通过）收口：
+
+1. **交付**：能力边界与实施决策报告 v1.2（216 行，六核心问题逐项作答）——
+   `outputs/maintain/261025-p104-lifecycle-research/CAPABILITY-BOUNDARY-REPORT.md`
+   （workspace 级 outputs/，仓外归档；v1.0→v1.1→v1.2 修订链见报告头部）。
+2. **证据**：本机实测（OpenCode 1.18.33 / Pi 0.84.2，CLI 面 + 会话文件）+
+   SDK 静态分析（@opencode-ai/sdk 1.18.4 事件词表与载荷）+ 官方文档
+  （opencode.ai/docs/plugins、pi json.md）+ AIC 侧 HEAD 锚点复核；
+   未验证项 5 项显式标 unknown（报告 §5，含随决策记录保留义务）。
+3. **验证**：用户正式评审（v1.1 全文）有条件通过，两项前置修订已于 v1.2 落实；
+   诊断日志三份（logs/p104-research / p104-review-revision / p104-formal-review，机器态）。
+
+**Implemented 语义限定**：仅表示本提案既定范围（调研与决策报告）已交付并评审通过；
+**不构成**对生命周期 Hook Runtime、客户端观测者/桥接、事件采集的任何实施授权——
+上述属未来独立提案，受报告 Q6 三类再评估条件约束（触发成立 = 启动评估）。
+P102-P2/P3 维持未授权；P103 维持 Implemented 不重开。
