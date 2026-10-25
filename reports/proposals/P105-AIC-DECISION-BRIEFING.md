@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved**(with conditions — 2026-10-25 评审,见 Review Log) |
+| Status | **Implemented**(2026-10-25 授权实施,C1→C2→C3 完成;见 Implementation Record) |
 | Type | Structural(提示词/模板文档层;零代码、零新状态机) |
 | Author | AI Maintainer |
 | Created | 2026-10-25 |
@@ -100,3 +100,28 @@ V1-V8 全表与基线口径见材料 §6.1(要点:V1 方向级裁决 ≤3 项/�
 ## Implementation Record (待实施授权后追加)
 
 未开始。实施授权 = 四段流程第③段,须在 Review Log Approved 后单独授予。
+
+---
+
+## Implementation Record (2026-10-25)
+
+授权:用户 2026-10-25 按 `P105-AUTHZ-READINESS.md` 锁定的变更集与纪律授予(不含七类排除项;250-tok 硬停线;门禁红即停)。
+
+**提交序列**(三提交,纪律逐条执行):
+
+1. **C1 `7eedeb9`**:`templates/prompts/decision-brief.md` 新建(7 要素 + A3 判据表)+ aic-explore +5 行指针 + aic-maintain +1 行指针并合并 Persist 节两 bullet 腾行。**L1 偏差(已修正入档)**:指针初版(2 行+空行)使正文达 101 行破薄命令门禁,压缩为单行后过(0 err/0 warn)。
+2. **C2 `169529d`**:runtime-base @keep 三行 + aic-propose +5 行指针 + **prompt-golden `--update` 同 commit**(P99)。更新前 verify 取证:4/6 金样差异**逐字等于授权内容**,无意外漂移(证据:`outputs/proposal/261025-aplus-decision-mechanism/GOLDEN-DIFF-C2-EVIDENCE.txt`);更新后 6/6 一致。
+3. **C3(本提交)**:prompt-metrics 复跑 + 本 Record + Status → Implemented + 双索引同步。
+
+**Token 四步实测(§6.3 执行)**:
+
+| 步 | 结果 |
+|---|---|
+| S1 静态 | @keep 三行 695 字符 ≈ **174 tok**(4 chars/tok 启发式;预估 187,偏差 −7%) |
+| S2 金样差分 | per-task 注入净增 = 同三行 695 字符 ≈ **174 tok < 250 硬停线** → 通过;命令侧(propose 指针 ~350 字符 ≈ 88 tok/次调用,非 per-task 注入)单列 |
+| S3 总量 | 179,807 → 191,109 chars(+11,302 ≈ +2,826 tok)= **15 个继承模板各携 695 字符的算术和,非单任务成本**;workflow_avg 7006 → 7661 chars;**prefix_stable 保持 16/16** |
+| S4 落账 | 本表即落账;S2 原始 diff 已存档(见 C2) |
+
+**门禁**:C1(command-audit 0/0/0 / lint 0-0-199 基线 / path 0 broken)、C2(同左 + golden 6/6)、C3(proposal-audit 复核)全绿。
+
+**验收状态(启动,非结论)**:V1-V8 按 §6 启动条件就绪——首样本接入点 = 下一个 explore / 2026-11-01 周检 / 下一次 retro P-proposal 材料;SAMPLE-001 为实施前基线。**实施完成 ≠ 效果已验证**(用户授权原文约束);三评审条件持续生效(覆盖面分列/实测/不扩展)。

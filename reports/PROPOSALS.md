@@ -19,7 +19,7 @@
 | Approved | AIC 可信事件采集与机器判定接线（run 日志 + resume 原型） | 2026 | `proposals/P102-AIC-TRUSTED-EVENT-COLLECTION.md` |
 | Implemented | AI Notify 跨平台通知接口（V1） | 2026 | `proposals/P103-AI-NOTIFY-CROSS-PLATFORM.md` |
 | Implemented | AIC 任务生命周期：语义基线与观测能力调研 | 2026 | `proposals/P104-AIC-TASK-LIFECYCLE.md` |
-| Approved | AIC 决策简报与交付链决策纪律（A+ 路径 A1-A3） | 2026 | `proposals/P105-AIC-DECISION-BRIEFING.md` |
+| Implemented | AIC 决策简报与交付链决策纪律（A+ 路径 A1-A3） | 2026 | `proposals/P105-AIC-DECISION-BRIEFING.md` |
 | Approved | 待决聚合只读视图（proposal-audit 聚合输出 + 仓外快照） | 2026 | `proposals/P106-PENDING-DECISION-AGGREGATE-VIEW.md` |
 | Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `proposals/P11-SKILL-OPTIMIZER-ABSORPTION.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
