@@ -149,6 +149,9 @@ Phases of the full runtime template (read the referenced file when executing a p
   Verify:
   Only lines marked `
   Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+  Decision rights single source: governance/AI_USER_RESPONSIBILITY_CONTRACT.md (§2 matrix + default rule) — reversible decisions inside the task are AI-owned (D6-D9); contract, scope, or irreversible changes default to the user (D1-D5). Never redefine matrix semantics here.
+  Record every AI-owned decision (D6-D9) in the Completion Report Deviations (or the workflow's decision record) — an unrecorded autonomous decision is a violation, not a shortcut.
+  Escalate to the user only for D1-D5, contradictory evidence (E2), repeated failure (E4), or irreversible external actions (E5); at each decision point use the contract §5.2 three-line format with a recommended answer, one decision per turn.
   During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
   Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
   Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless.

@@ -66,6 +66,12 @@ After all artifacts are created, summarize:
 - Readiness: "All artifacts created! Ready to implement."
 - Prompt: "Use the develop workflow to implement the change."
 
+Report-type outputs open with a **decision brief** (7 elements: problem /
+benefit / risks / recommendation / trade-offs / pending / unverified) per
+`templates/prompts/decision-brief.md`; render in the system language.
+Technical detail and evidence go to appendices — the brief routes attention,
+it never omits risk or unresolved items.
+
 **Artifact Creation Guidelines**
 
 - Follow the `instruction` field in `openspec-cn instructions` for each artifact type
