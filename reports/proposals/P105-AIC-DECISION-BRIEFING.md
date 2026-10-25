@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Approved**(with conditions — 2026-10-25 评审,见 Review Log) |
 | Type | Structural(提示词/模板文档层;零代码、零新状态机) |
 | Author | AI Maintainer |
 | Created | 2026-10-25 |
@@ -59,7 +59,11 @@
 3. **A3** 升级判据表并入 decision-brief.md,六行,内容全部引自契约原文并标注出处行(材料 §5.3)。
 4. **B(延后,不在本提案实施面)** 开放决策登记册触发式延后照录 D-丙;**触发事实已经 2026-10-25 复核成立**(开放数自 10-13 起各观察点 ≥13、P46 最老 54 天,来源:提案文件 Created 字段 + maintenance.yaml 历史条目),B 机制独立评估已启动(`outputs/proposal/261025-aplus-decision-mechanism/B-EVALUATION-20261025.md`);L2(proposal-audit 聚合输出)按 Q-B2 裁定**暂缓立案**,待评估比较后再决。
 
-**范围声明(评审必读)**:简报纪律仅落 3 个命令文档,**未入 runtime-base**——本轮覆盖面更窄(会话式工作流 develop/review 等不经命令入口的报告不在简报契约内);在 V1-V8 验证完成前**不得宣称所有工作流已获得同等改善**。该取舍为技术层收敛(避免把 A1 语义扩张到全部 15/18 模板、超出 D-甲方向),留待评审确认或加宽。
+**范围声明(评审裁定后定稿,2026-10-25)**:覆盖面按机制**分列、不得混为一个覆盖率**——
+- **A1 简报格式:3/14 命令路径**(aic-explore / aic-maintain / aic-propose);
+- **A2 决策纪律:15/18 runtime 模板**(analysis/bootstrap/bugfix/change-impact/code-review/dev-setup/develop/hotfix-test-doc/knowledge/prepare/proposal/release/review/spec/verify);**`runtime-external-review` 不继承 `runtime-base`,未获 A2 纪律**(其提示词层 `templates/prompts/external-ai-review.md` 为契约既有唯一模板级消费者),`runtime-diagnostic-log` 为日志模板不在任务面;
+- 在 V1-V8 验证完成前**不得宣称所有工作流已获得同等改善**;
+- 扩展至 `runtime-code-review`、`runtime-external-review` 等路径 = 验证期后**另行裁定**,本次批准不含隐含授权(评审条件 3)。
 
 ## 6. Validation Plan
 
@@ -79,12 +83,17 @@ V1-V8 全表与基线口径见材料 §6.1(要点:V1 方向级裁决 ≤3 项/�
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| User (AI Maintainer operator) | **Pending** | 2026-10-25 |
+| User (AI Maintainer operator) | **Approved-with-conditions** | 2026-10-25 |
 
-**评审要点(用户 2026-10-25 Q1 裁定指定,三项)**:
-1. 是否严格遵循原有责任契约(不重复定义、不重抄语义——对照 `AI_USER_RESPONSIBILITY_CONTRACT.md` §2/§5.2/§6 逐条核);
-2. 是否满足现有命令门禁(aic-maintain 正文 ≤100 行;@keep/golden 同 commit;path-audit/语言门禁);
-3. 验收标准能否验证真实决策负担下降(§6 三观察项齐备性)。
+**裁定内容(2026-10-25,用户;要点照录)**:
+
+- **条件 = 焦点 4 选项 (i)**:维持当前窄范围,验证后再决定是否扩展。未选 (ii)——立即扩范围会改变已收敛的实施范围并增加需验证的工作量。
+- **评审理由(照录要点)**:A1 简报覆盖 3/14 命令路径、A2 决策纪律覆盖 15/18 模板,是**两种不同机制的覆盖面,不应混为一个覆盖率**;现有证据支持先在已选定命令路径验证简报机制;`runtime-external-review` 不继承 `runtime-base`,须在覆盖清单中**单独注明**(不得误认为已获 A2 纪律);当前无实测证据证明把简报义务扩展到全部 15 模板值得其额外成本。
+- **三项评审条件(约束实施与验收)**:
+  1. 保留 A1 与 A2 的覆盖面差异,不宣称全工作流同等改善;
+  2. 按既定 V1-V8 方案收集实际决策负担和成本证据;
+  3. 后续是否扩展至 `runtime-code-review`、`runtime-external-review` 等路径,**另行裁定,不作为本次隐含授权**。
+- 本裁定为治理评审通过,**不构成实施授权**(四段流程③ 另授)。评审依据:P105-REVIEW-PACK(仓外 `outputs/proposal/261025-aplus-decision-mechanism/`)。
 
 ---
 
