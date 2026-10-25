@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** |
+| Status | **Implemented** |
 | Type | Structural（新增 `tools/ai-notify/` 工具三件套 + 入口部署；不改 Gate / Runtime / Workflow） |
 | Author | AI Maintainer |
 | Created | 2026-10-23 |
