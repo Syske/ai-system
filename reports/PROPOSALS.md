@@ -55,7 +55,7 @@
 | Implemented | tr5 §0 数据槽位恒空（inline 正文解析缺失 → 发布页 §0 露引导占位符） | 2026 | `proposals/P43-TR5-SECTION0-INLINE-BODIES.md` |
 | Implemented | Worktree 约定完善（项目级隔离 + 生命周期管理） | 2026 | `proposals/P44-WORKTREE-CONVENTION.md` |
 | Implemented | 运行时语言门禁（completion-time language gate，方案 B 正式化） | 2026 | `proposals/P45-RUNTIME-LANGUAGE-GATE.md` |
-| Proposed | tr5 发布债收口 + review/verify 验证标记检查 | 2026 | `proposals/P46-TR5-DEBT-VALIDATION-MARKER.md` |
+| Implemented | tr5 发布债收口 + review/verify 验证标记检查（(b) 验证核验已实施；(a) TR5 业务触发迁出跟踪暂缓） | 2026 | `proposals/P46-TR5-DEBT-VALIDATION-MARKER.md` |
 | Implemented | develop 前置处理规则与产物目录约定 | 2026 | `proposals/P47-WORKFLOW-PRECONDITIONS-OUTPUTS.md` |
 | Implemented | 配置默认值治理（@Value 单一默认源 + 对象化路线） | 2026 | `proposals/P48-CONFIG-DEFAULT-SOURCING.md` |
 | Implemented | 返回值粒度可区分性 + 非必要不新增实体/方法 + 实现层复用核验（清单三落点） | 2026 | `proposals/P49-RETURN-GRANULARITY-REUSE-CHECKLIST.md` |
@@ -96,7 +96,7 @@
 | Implemented | 提交期代码注释语言门禁（Rule 2 行级增量） | 2026 | `proposals/P81-COMMENT-LANGUAGE-GATE.md` |
 | Implemented | 变异验证纳入质量纪律（接线层零覆盖缺口） | 2026 | `proposals/P82-MUTATION-VERIFICATION-DISCIPLINE.md` |
 | Proposed | release 退出条件补报告覆盖门禁（每卡 review/verify 齐备性） | 2026 | `proposals/P83-RELEASE-REPORT-COVERAGE-GATE.md` |
-| Proposed | 归档 `aic propose` + `verify` 契约维度显式降级 | 2026 | `proposals/P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
+| Proposed | verify 契约维度显式降级（原含 aic propose 归档，2026-10-25 撤回：与 P105-A1 冲突） | 2026 | `proposals/P84-ARCHIVE-PROPOSE-LITE-FULL-TIER.md` |
 | Proposed | 规格校验工具抽象层（配置化 provider + 约束前置校验） | 2026 | `proposals/P85-SPEC-TOOL-ABSTRACTION-LAYER.md` |
 | Proposed | 归档 `knowledge` 工作流；`bootstrap` 拆分归档（保留 setup.py） | 2026 | `proposals/P86-ARCHIVE-KNOWLEDGE-BOOTSTRAP.md` |
 | Implemented | Environment Context 供给归属校正（替代 P86 的归档议题） | 2026 | `proposals/P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` |

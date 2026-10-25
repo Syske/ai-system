@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Implemented**((b) 验证状态核验已实施 2026-09-05 commit 00c8c34;(a) TR5 业务触发事项迁出跟踪、暂缓待业务侧确认归属——见 Review Log 与 Implementation Record 追记;不声称业务问题已解决) |
 | Type | Fix + Structural（tr5 发布闸门修复 / 运行时模板机制补充，收口批次） |
 | Author | AI Maintainer |
 | Created | 2026-09-01 |
@@ -107,6 +107,7 @@
 |---|---|---|
 | 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有嫌疑**，已补 jQAssistant baseline + severity 分级 / evidence attestation。 |
 | User (AI Maintainer operator) | **Pending**（(b) 已按方案先行实施，见 Implementation Record；待用户决策 (a) 与 P41/P42 联动批次） | 2026-09-01 |
+| User (AI Maintainer operator) | **案 A 裁定 → Implemented（语义限定）**：(b) 验证状态核验按实施证据（2026-09-05 commit 00c8c34 + Implementation Record）转 Implemented；(a) TR5 业务触发事项暂缓、迁出提案跟踪（Implementation Record 追记为唯一跟踪位，待业务侧确认归属），**不声称业务问题已解决**；仅更新有实施证据支持的部分 | 2026-10-25 |
 
 ---
 
@@ -121,3 +122,5 @@
 **P46(a) — tr5 发布闸门 8 FAIL 遗留债（未实施，待审批）**
 
 - 随线上 TR5 update 执行 `check_tr5.py` 8 FAIL 逐项修复（TR3 引用/SVG/§0 标注/题图粘连），与 P41/P42 决策联动；Status 保持 Proposed 直至 (a) 完成
+
+**P46(a) 处置追记（2026-10-25 裁定，替代上段「Status 保持 Proposed 直至 (a) 完成」）**：TR5 8-FAIL 发布债与「线上 update」触发属业务/extensions 侧事件，迁出提案生命周期跟踪；归属与后续跟踪方式**待业务侧确认**——确认前以本条为唯一跟踪位（防丢失），确认后迁 ISSUES.md 或业务侧清单。本裁定不声称业务问题已解决；Status 按 (b) 实施证据转 Implemented（语义限定见 Status 行与 Review Log）。

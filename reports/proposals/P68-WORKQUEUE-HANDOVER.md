@@ -141,3 +141,4 @@
 |---|---|---|
 | 2026-10-13 | **§3.1 已补**（状态不变） | 事后按 proposal-policy §1.2 评估闭门造车嫌疑：补前无外部依据 → **有嫌疑**，已补 Diátaxis handover 文档类型。 |
 | User (AI Maintainer operator) | **Pending**（用户于 2026-09-23 指示立案） | 2026-09-23 |
+| 2026-10-25 | **核验记录（非交付物、非裁定）**：Option B 交付物 0/3 落地（skills/handoff 无 work-queue 模式；templates/prompts/handover-workqueue.md 不存在；CONTEXT_LOADING/OPERATIONS 入口未登记）；P93 §F47 明示载体缺口归 P68 轨道——关闭/并入条件不成立，**维持分案，待与 P93 同轮裁定**（用户 2026-10-25 裁定）。证据：DISPOSITION-PREP.md（仓外 outputs/proposal/261025-cleanup-inventory/） | 2026-10-25 |
