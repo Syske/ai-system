@@ -223,6 +223,7 @@
 
 | 类型 | 主题 | 日期 | 文件 | 遗留待办 |
 |------|------|------|------|----------|
+| Review | 外部盲检（qwen3.8-max + kimi-k2.7-code 双评委 · 7 包 12 pass · 278 发现 → 30 核验 KEEP / 2 REJECT / 2 REVISE） | 2026-10-25 | `assessments/EXTERNAL-BLIND-REVIEW-2026-10-25.md` | §六 路由：6 项立即小修候选 + 6 项提案候选（fail-open 收敛 / 双源对账 / skills 无测试）；§五 长尾未裁决清单 |
 | Assessment | Registry Governance V1 立案前调研（方案 B / V1 分层交付 / Q1–Q8 推荐裁定；14 节报告） | 2026-10-14 | `assessments/REGISTRY-GOVERNANCE-V1-REPORT.md` | 已立案 → P89（Proposed，2026-10-14）；待评审（Q2–Q6 细节 · Q9 退出码测量纪律） |
 | Review | P79 D2 集成契约审查（runtime-develop Gate 执行链只读审查 + D2-2 冻结设计；Stage 6 单点结论） | 2026-09-30 | `proposals/P79-D2-INTEGRATION-REVIEW.md` | —（D2 收口 Complete；N4/N3a/N3b 已随缺陷族闭合、A2 冻结、D1/N2 转 V2） |
 | Review | P79 V1 Gate Runtime 契约一致性审计（四份冻结契约互检 / 端到端闭环 / 缺陷族 N1-N5 / A-D 四类结论） | 2026-09-30 | `proposals/P79-V1-AUDIT.md` | —（全部结论已裁定；V1 已 FREEZE，`1f8483b`） |
