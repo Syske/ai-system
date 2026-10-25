@@ -78,9 +78,8 @@ Run routine maintenance on ai-system and the workflow system: tool checks, mode-
    - **Proposal leftovers**: `python3 tools/proposal-audit.py --refresh-index`; report each open proposal / `- [ ]` item's disposition (approve / implement / reject / defer)
 
 4. **Persist report**
-   - Skeleton first: `python3 tools/maintain-report.py --date {date}`, then fill
-     findings / consistency / fix list. Non-destructive.
-   - Write reports/MAINTENANCE-{date}.md: findings by severity, fix suggestions, metric
+   - Skeleton first: `python3 tools/maintain-report.py --date {date}` (non-destructive), then fill
+     reports/MAINTENANCE-{date}.md: findings by severity, fix suggestions, metric
      comparison (vs previous snapshot), P71 5.9 counts + run-denominator snapshot path.
    - Language-gate the report (P45): `python3 tools/language-gate.py reports/MAINTENANCE-{date}.md`
    - Minor issues fixed in place after confirmation and recorded; structural
@@ -91,6 +90,7 @@ Run routine maintenance on ai-system and the workflow system: tool checks, mode-
 ## Maintenance Report
 
 报告字段、`config/maintenance.yaml` 更新与 last_findings 纪律见 `skills/repository-maintainer/health.md` §Maintenance State Update。
+The report opens with a **decision brief** per `templates/prompts/decision-brief.md` (7 elements; each pending decision carries recommendation + cost + cost of not deciding).
 
 **Guardrails**
 

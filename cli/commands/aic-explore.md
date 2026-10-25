@@ -49,3 +49,8 @@ artifact (proposal/design/specs/tasks).
   no mandatory deliverable).
 - Optional capture: OpenSpec artifacts (proposal / design / specs — capturing
   thinking, not implementing); offer to save, do not auto-write.
+- Report-type conclusions open with a **decision brief** (7 elements:
+  problem / benefit / risks / recommendation / trade-offs / pending /
+  unverified) per `templates/prompts/decision-brief.md`; render in the
+  system language. Technical detail and evidence go to appendices —
+  the brief routes attention, it never omits risk or unresolved items.
