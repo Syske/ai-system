@@ -95,7 +95,11 @@ class TestPromptBuilder(unittest.TestCase):
         # 骨架化后显著小于全量 runtime（release 原 ~16K 字符）
         # 上限 9000：P103-T3 base 通知纪律（裁定批准，+~0.7K/任务 prompt，
         # 见 reports/proposals/P103 §5.2/附一）后自 8000 调整；非漂移豁免。
+        # prepare 双钉（2026-10-26）：prepare 曾超限 65 字符无测试覆盖
+        # （P105-A2 注入后 9764），维护收尾修复后一并钉住。
         self.assertLess(len(prompt), 9000)
+        prepare_prompt = self.pb.build(workflow="prepare", context={})
+        self.assertLess(len(prepare_prompt), 9000)
 
     def test_workflow_prompt_prefix_stable(self):
         # 同一工作流不同输入 → 前缀稳定（缓存优化：静态前置/动态后置）

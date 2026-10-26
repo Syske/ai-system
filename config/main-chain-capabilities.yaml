@@ -13,15 +13,15 @@ capabilities:
   prepare:
     - skill: confluence-markdown-publisher
       path: extensions/confluence-markdown-publisher
-      desc: Fetch intranet wiki requirement documents (e.g. pageId pages, tr3/tr4 product/architecture designs)
+      desc: Fetch intranet wiki requirement documents (pageId, tr3/tr4 designs)
       enabled: true
     - skill: tr5
       path: extensions/tr5
-      desc: "Backend TR5 pipeline preparation (TR3/TR4 + iteration-page ID entry, openspec requirement ingestion & clarification): forward-pipeline entry for the 4-stage tr5 flow; skip for non-backend-TR5 scenarios"
+      desc: "TR5 pipeline preparation: TR3/TR4 + iteration-page ID entry, openspec ingestion & clarification; 4-stage tr5 flow entry; skip non-backend-TR5"
       enabled: true
     - skill: wayfinder
       path: skills/wayfinder
-      desc: "Pre-spec fog planning (2026-09-17 接入): if the requirement is a cross-session vague/large-scale idea with unclear route (exceeds one session, fog of war) → use wayfinder to generate a .wayfinder/ decision map BEFORE spec; if the requirement is concrete/CR-driven/small → explicitly SKIP (do not generate); on real use, log to skills/wayfinder/OPTIMIZATION_LOG.md"
+      desc: "Pre-spec fog planning: vague/large cross-session requirement → .wayfinder/ decision map BEFORE spec; concrete/small → explicitly SKIP; log real use to skills/wayfinder/OPTIMIZATION_LOG.md"
       enabled: true
   spec:
     - skill: tr5

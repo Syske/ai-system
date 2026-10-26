@@ -240,9 +240,8 @@ class PromptBuilder:
         lines = [
             "## Phase Contract",
             "",
-            "Execution map for this Runtime. `Activation` is `always` unless a "
-            "`WHEN` condition is given; a conditional Phase runs only when its "
-            "condition holds. `Declares` lists artifacts this Phase is "
+            "Execution map. `Activation` defaults to `always`; a `WHEN` condition "
+            "gates conditional Phases; `Declares` = artifacts the Phase is "
             "directly responsible for (per `governance/policies/phase-contract.md`).",
             "",
             "| # | Phase | Activation | Declares |",
@@ -362,8 +361,7 @@ class PromptBuilder:
         if normal:
             lines += [
                 "## Optional External Capabilities",
-                "You may use these registered external skills on demand for "
-                "this stage:",
+                "Optional registered external skills (use on demand):",
                 "",
             ]
             for r in normal:
@@ -794,15 +792,15 @@ class PromptBuilder:
         )
         skeleton.append(
             f"Full runtime template: {self.root / runtime_path} "
-            "(read the phase's section when executing it; the Phase Contract "
-            "above lists which phases run and in what order)"
+            "(read a phase's section there when executing it; the Phase "
+            "Contract above lists which phases run)"
         )
 
         body = "\n".join(skeleton)
 
         return (
             "## Runtime Skeleton\n\n"
-            "Phases of the full runtime template (read the referenced file "
+            "Phase headings of the runtime (read the referenced file "
             "when executing a phase):\n\n"
             + body
         )

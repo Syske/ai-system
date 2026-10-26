@@ -93,13 +93,9 @@ only the text shown to the user is localized.
 
 Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log. <!-- @keep -->
 
-Decision rights single source: governance/AI_USER_RESPONSIBILITY_CONTRACT.md (§2 matrix + default rule) — reversible decisions inside the task are AI-owned (D6-D9); contract, scope, or irreversible changes default to the user (D1-D5). Never redefine matrix semantics here. <!-- @keep -->
+Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here. <!-- @keep -->
 
-Record every AI-owned decision (D6-D9) in the Completion Report Deviations (or the workflow's decision record) — an unrecorded autonomous decision is a violation, not a shortcut. <!-- @keep -->
-
-Escalate to the user only for D1-D5, contradictory evidence (E2), repeated failure (E4), or irreversible external actions (E5); at each decision point use the contract §5.2 three-line format with a recommended answer, one decision per turn. <!-- @keep -->
-
-During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place. <!-- @keep -->
+During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place. <!-- @keep -->
 
 ---
 
@@ -301,8 +297,8 @@ Never duplicate source data
 
 Always record execution history
 
-Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee). <!-- @keep -->
+Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there, after the node's obligations are met — at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee). <!-- @keep -->
 
-Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless. <!-- @keep -->
+Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — failure or non-zero exit never changes the task's exit code, Completion Report, or Gate outcome; continue regardless. <!-- @keep -->
 
-`agent.idle` is a client lifecycle event, never used inside AIC runtimes; do not map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger). <!-- @keep -->
+`agent.idle` is a client lifecycle event, not an AIC notification; never map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger). <!-- @keep -->

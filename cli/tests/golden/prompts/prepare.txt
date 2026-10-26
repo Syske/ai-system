@@ -125,7 +125,7 @@ artifact — that silent substitution is what made "Prepare completed" unverifia
 
 ## Runtime Skeleton
 
-Phases of the full runtime template (read the referenced file when executing a phase):
+Phase headings of the runtime (read the referenced file when executing a phase):
 
 ## Phase 1 — Requirement Collection
   Collect:
@@ -149,19 +149,17 @@ Phases of the full runtime template (read the referenced file when executing a p
   Verify:
   Only lines marked `
   Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
-  Decision rights single source: governance/AI_USER_RESPONSIBILITY_CONTRACT.md (§2 matrix + default rule) — reversible decisions inside the task are AI-owned (D6-D9); contract, scope, or irreversible changes default to the user (D1-D5). Never redefine matrix semantics here.
-  Record every AI-owned decision (D6-D9) in the Completion Report Deviations (or the workflow's decision record) — an unrecorded autonomous decision is a violation, not a shortcut.
-  Escalate to the user only for D1-D5, contradictory evidence (E2), repeated failure (E4), or irreversible external actions (E5); at each decision point use the contract §5.2 three-line format with a recommended answer, one decision per turn.
-  During Reflection (per governance/REFLECTION_RULES.md), observe and record only. Do NOT modify code during Reflection. A finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card; never repair it in place.
-  Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there — after the node's obligations are met, at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
-  Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — a notification failure or non-zero exit must never change the task's exit code, the Completion Report, or any Gate outcome; continue the workflow regardless.
-  `agent.idle` is a client lifecycle event, never used inside AIC runtimes; do not map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
+  Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here.
+  During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place.
+  Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there, after the node's obligations are met — at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
+  Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — failure or non-zero exit never changes the task's exit code, Completion Report, or Gate outcome; continue regardless.
+  `agent.idle` is a client lifecycle event, not an AIC notification; never map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
 
-Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-prepare.md (read the phase's section when executing it; the Phase Contract above lists which phases run and in what order)
+Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-prepare.md (read a phase's section there when executing it; the Phase Contract above lists which phases run)
 
 ## Phase Contract
 
-Execution map for this Runtime. `Activation` is `always` unless a `WHEN` condition is given; a conditional Phase runs only when its condition holds. `Declares` lists artifacts this Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`).
 
 | # | Phase | Activation | Declares |
 |---|---|---|---|
@@ -174,11 +172,11 @@ Execution map for this Runtime. `Activation` is `always` unless a `WHEN` conditi
 | 7 | Readiness Assessment | always | — |
 
 ## Optional External Capabilities
-You may use these registered external skills on demand for this stage:
+Optional registered external skills (use on demand):
 
-- confluence-markdown-publisher (<WORKSPACE_ROOT>/extensions/confluence-markdown-publisher) — Fetch intranet wiki requirement documents (e.g. pageId pages, tr3/tr4 product/architecture designs)
-- tr5 (<WORKSPACE_ROOT>/extensions/tr5) — Backend TR5 pipeline preparation (TR3/TR4 + iteration-page ID entry, openspec requirement ingestion & clarification): forward-pipeline entry for the 4-stage tr5 flow; skip for non-backend-TR5 scenarios
-- wayfinder (<AI_SYSTEM_ROOT>/skills/wayfinder) — Pre-spec fog planning (2026-09-17 接入): if the requirement is a cross-session vague/large-scale idea with unclear route (exceeds one session, fog of war) → use wayfinder to generate a .wayfinder/ decision map BEFORE spec; if the requirement is concrete/CR-driven/small → explicitly SKIP (do not generate); on real use, log to skills/wayfinder/OPTIMIZATION_LOG.md
+- confluence-markdown-publisher (<WORKSPACE_ROOT>/extensions/confluence-markdown-publisher) — Fetch intranet wiki requirement documents (pageId, tr3/tr4 designs)
+- tr5 (<WORKSPACE_ROOT>/extensions/tr5) — TR5 pipeline preparation: TR3/TR4 + iteration-page ID entry, openspec ingestion & clarification; 4-stage tr5 flow entry; skip non-backend-TR5
+- wayfinder (<AI_SYSTEM_ROOT>/skills/wayfinder) — Pre-spec fog planning: vague/large cross-session requirement → .wayfinder/ decision map BEFORE spec; concrete/small → explicitly SKIP; log real use to skills/wayfinder/OPTIMIZATION_LOG.md
 
 ## Language Discipline (LANGUAGE_CONVENTION)
 
