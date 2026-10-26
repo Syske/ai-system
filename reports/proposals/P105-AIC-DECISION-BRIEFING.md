@@ -125,3 +125,14 @@ V1-V8 全表与基线口径见材料 §6.1(要点:V1 方向级裁决 ≤3 项/�
 **门禁**:C1(command-audit 0/0/0 / lint 0-0-199 基线 / path 0 broken)、C2(同左 + golden 6/6)、C3(proposal-audit 复核)全绿。
 
 **验收状态(启动,非结论)**:V1-V8 按 §6 启动条件就绪——首样本接入点 = 下一个 explore / 2026-11-01 周检 / 下一次 retro P-proposal 材料;SAMPLE-001 为实施前基线。**实施完成 ≠ 效果已验证**(用户授权原文约束);三评审条件持续生效(覆盖面分列/实测/不扩展)。
+
+## Implementation Record (补充, 2026-10-26 — A2 注入行预算收敛)
+
+**状态:完成(维护收尾修复,用户两轮裁定:先取证评估、后定稿方案)**
+
+- 背景:A2 三行注入(695c × 15 工作流)使 release 骨架提示词 9403 超 9000 预算(prepare 注入前已 9065 同超且无测试钉住);P103-T3 后全量单测未跑致红灯漏网,由 2026-10-26 维护巡检发现。
+- 证据先行(用户要求):根因三层实测——注入 699c/工作流、prepare 基线已超、骨架节体积由 base @keep 公共栈主导(P103 三行受 4 个逐字断言保护,合并方案经评估被否决——三行行内压缩收益相同且零契约改动)。
+- 落地(等义压缩,逐字断言全保留):决策纪律三行 → 一行(恢复执法句 "unrecorded = violation");ai-notify 三行**形态保留**、行内压缩(−61c);P45 行开头按 test_prompt_builder 断言原样保留;Reflection 行保 "Do NOT modify code during Reflection" 原文(单源守护测试);决策行恢复 D/E 码不抄语义(P105 §A2「不重抄矩阵语义」条款一致);prepare 侧 capabilities 描述等义压缩(wayfinder/confluence/tr5);prompt_builder 生成样板文本三处压缩。
+- 实测:decision 纪律行 695c → ~371c(≈174 tok → ~93 tok/任务);prompt 总量 191,109 → 183,053 chars(−8,056);workflow_avg 7661 → 7163;prefix_stable 16/16;release 8881 / prepare 8976,全部 16 工作流 ≤9000。
+- 门禁:check.py PASS(2 既有 warning);1406 单测全绿;golden 同 commit 更新(P99),diff 与授权内容逐字一致;repo-lint 0-0-199;path-audit 0 broken。
+- 契约同步:预算测试改为 release+prepare 双钉(cli/tests/test_services.py);P103「恰三行」计数契约**未动**。prepare 余量 ~24c(99.7% 占用)——系统性体积治理归口 P75(开放提案),建议提级。
