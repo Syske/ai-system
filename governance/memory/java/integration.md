@@ -201,3 +201,34 @@ Scope:
 
 - Spring JMS + ActiveMQ clients
 - Any "remove redundant throws" review comment
+
+## [Integration] Replicate a live-chain data action by reading the chain's actual request parameters, not by designing stricter criteria
+
+Date: 2026-10-27
+
+Priority: P1
+
+Context:
+
+T-077 (bs-integration, commit 09738452) repaired the "cool active x Beisen dimission" population by replicating the live activation chain (doActive). The live chain (BsUserSyncHandler.processEmploymentRecords) fetches only the latest main-job segment (GetServiceInfoByIds, option=LatestEffectiveMainJob) and unconditionally calls DeleteEmploymentRecord on it; users with an existing mapping are routed to UPDATE (BatchUpdateInService) by onActive, which never deletes the residual segment, so that population is never repaired by the real-time chain.
+
+Problem:
+
+A self-designed stricter criterion ("among ALL employment records there is a dimission segment and no in-service segment") never fires: dimissioned users usually still keep historical in-service segments, so the guard swallows the repair (missed repair). Deleting "the first record with lastWorkDate" can touch a historical segment of rehired users.
+
+Root Cause:
+
+The criterion was designed from the full record set plus a combined condition instead of reading the live chain's actual request parameters and per-segment semantics (serviceStatus: 0=in service, 1=employment ended; LatestEffectiveMainJob = latest main-job segment).
+
+Solution:
+
+Mirror the live chain exactly: fetch the latest main-job segment (LatestEffectiveMainJob); skip when that segment is clearly in service (serviceStatus=0, lastWorkDate fallback, missing fields conservatively treated as in service); otherwise delete that segment. Anchor the criterion to the latest segment only, so historical segments of rehired/multi-segment users are never touched; the error surface stays strictly smaller than the live chain, which deletes unconditionally. Verified by 66/66 unit tests green plus a mutation check (inverting isInServiceSegment was captured: 22 run, 8 failures).
+
+Lesson:
+
+Before replicating a live-chain data action, read that chain's actual request parameters and criteria (here: LatestEffectiveMainJob plus unconditional deletion); do not invent stricter criteria from "full records + combined conditions" - in this case stricter criteria meant missed repairs.
+
+Scope:
+
+- bs-integration reconcile state repair (BeisenTenantBizIntegrationServiceImpl)
+- Any replication of a third-party live-chain data action
