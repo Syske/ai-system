@@ -242,6 +242,7 @@
 | Assessment | 三方 Skill 参考价值 | 2026-08-01 | `assessments/THIRD-PARTY-SKILL-ASSESSMENT-2026-08-01.md` | — |
 | Assessment | Skill 来源评估: mattpocock wayfinder（吸收为 skills/wayfinder, On-Demand） | 2026-08-17 | `skill-source-2026-08-17-wayfinder/skill-source-report.md` | ✅ 已处置（2026-09-17）: TRIAL 终止回退 On-Demand，见 §九 |
 | Assessment | Skill 来源评估: 阿里云云效 Codeup 代码评审能力（CLI / OpenAPI / MCP；未替换现有工具，建议派生扩展；评论接口已只读实测闭环） | 2026-10-16 | `skill-sources/skill-source-2026-10-16-codeup-review/skill-source-report.md` | 待用户决策落地形态（直接吸收 / **派生扩展** / 新建） |
+| Assessment | Skill 来源评估: mattpocock/skills 增量再评估（38 skills；2026-08-01 先例已判定 24 项维持；新评估 14 项 = 高价值 2 / 中价值 4 借鉴 / 低 8；安全扫描 42 命中全良性） | 2026-10-27 | `skill-sources/skill-source-2026-10-27-mattpocock-skills/skill-source-report.md` | 待用户决策吸收选项（直接吸收 / 派生扩展 / 新建） |
 | Assessment | wayfinder 价值重评估（零试用案例 → 终止 TRIAL，保留 On-Demand） | 2026-09-17 | `assessments/wayfinder-value-reevaluation-2026-09-17.md` | 低频备用工具；未来真实雾区案例再评估升格 |
 | Assessment | aic 交互与提示词链路专项优化（B1/H1-H6/M1-M8 等 16 项） | 2026-08-18 | `assessments/CLI-INTERACTION-OPTIMIZATION-2026-08-18.md` | 意图链连续执行/P22 阶段二待后续 |
 | Assessment | 运行诊断日志机制（logs/ 每运行落盘, 模板 + governance 契约） | 2026-08-17 | `templates/runtime/runtime-diagnostic-log.md`（经 AI_OPERATING_RULES §Completion、REFLECTION_RULES 落盘条目登记） | 待随一次实际 command/workflow 跑一轮验证字段/拆分阈值 |
@@ -293,6 +294,7 @@
 - [`skill-sources/skill-source-2026-08-17-wayfinder/`](./skill-sources/skill-source-2026-08-17-wayfinder/)
 - [`skill-sources/skill-source-2026-08-20-discernment-nudge/`](./skill-sources/skill-source-2026-08-20-discernment-nudge/)
 - [`skill-sources/skill-source-2026-10-16-codeup-review/`](./skill-sources/skill-source-2026-10-16-codeup-review/)
+- [`skill-sources/skill-source-2026-10-27-mattpocock-skills/`](./skill-sources/skill-source-2026-10-27-mattpocock-skills/)
 
 
 ## 维护纪律
