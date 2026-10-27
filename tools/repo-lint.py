@@ -538,6 +538,12 @@ def check_language(root, results):
                 continue
             if any(x in p.parts for x in exempt_subdirs):
                 continue
+            # P71 Experience Inbox（governance/memory/drafts/）：草稿区按设计任何
+            # 语言可写（MEMORY_GUIDELINES "Any language, any format"），目录已
+            # gitignore，属机器本地运行态。语言规则与 checks/memory.py 同口径，
+            # 只豁免该目录，正典区中文文档仍照常告警。
+            if "memory" in p.parts and "drafts" in p.parts:
+                continue
             try:
                 text = p.read_text(encoding="utf-8", errors="replace")
             except OSError:

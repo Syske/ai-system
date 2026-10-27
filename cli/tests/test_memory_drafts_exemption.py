@@ -25,6 +25,7 @@ Run:
     python3 -m unittest cli.tests.test_memory_drafts_exemption
 """
 
+import importlib.util
 import subprocess
 import sys
 import unittest
@@ -258,6 +259,67 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertIn("Hard Rule: Inbox Is Not Knowledge", text)
         for field in ("- What:", "- Why:", "- Source:", "- Candidate Category:"):
             self.assertIn(field, text, f"missing mandatory field {field}")
+
+
+class RepoLintLanguageExemptionTests(unittest.TestCase):
+    """repo-lint check_language Rule 3 与 memory 门禁同口径：drafts 跳过。
+
+    P71 落地时只给 `tools/checks/memory.py` 加了豁免；`tools/repo-lint.py` 的
+    check_language Rule 3 同样 rglob `governance/**/*.md`，.gitignore 挡不住它，
+    中文候选草稿会击中冻结基线（2026-10-27 实证：Inbox 一份候选使 baseline
+    199 → 200，test_repo_lint_baseline FAIL）。豁免同样只限 drafts 目录本身：
+    正典区（governance 其余位置）的中文文档仍必须照常告警。
+    """
+
+    def setUp(self):
+        DRAFTS.mkdir(parents=True, exist_ok=True)
+        self._created = []
+        self.addCleanup(self._cleanup)
+
+    def _write(self, path, body):
+        path.write_text(body, encoding="utf-8")
+        self._created.append(path)
+        return path
+
+    def _cleanup(self):
+        # 与本文件既有纪律一致：只删自己创建的探针，绝不触碰真实 Inbox。
+        for p in self._created:
+            p.unlink(missing_ok=True)
+
+    @classmethod
+    def _check_language(cls):
+        spec = importlib.util.spec_from_file_location(
+            "repo_lint_mod", REPO_ROOT / "tools" / "repo-lint.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        c = mod.Results()
+        mod.check_language(REPO_ROOT, c)
+        return c
+
+    def test_chinese_draft_produces_no_language_warning(self):
+        """Any-language 草稿不得被语言规则击中（冻结基线 199 的守卫）。"""
+
+        self._write(
+            DRAFTS / "20260101-probe.md",
+            "# 候选\n\n第一行中文。\n第二行中文。\n第三行中文。\n",
+        )
+        c = self._check_language()
+        hits = [w for w in c.warnings if "20260101-probe.md" in w["message"]]
+        self.assertEqual(
+            hits, [], "drafts 草稿被语言规则告警：P71 豁免未对齐 repo-lint"
+        )
+
+    def test_non_draft_governance_still_flagged(self):
+        """豁免只限 drafts 目录：正典区的中文文档仍须照常告警。"""
+
+        probe = REPO_ROOT / "governance" / "memory" / "_probe_language.md"
+        self._write(probe, "# probe\n\n第一行中文。\n第二行中文。\n第三行中文。\n")
+        c = self._check_language()
+        self.assertTrue(
+            any("_probe_language.md" in w["message"] for w in c.warnings),
+            "非 drafts 的 governance 中文文档未被告警：豁免被放大了",
+        )
 
 
 if __name__ == "__main__":
