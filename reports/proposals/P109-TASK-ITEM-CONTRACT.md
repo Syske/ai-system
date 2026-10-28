@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved**（2026-10-28 第三轮立项评审通过；S1-S4 实施授权另行逐段申请，本批准不含任何阶段实施授权） |
+| Status | **Implemented**（2026-10-28；四段全部完成——S1 `7b6939f` / S2 `48c2e92` / S3 `e589ee2` / S4 `1f5ff10`；V5 观察契约 2 周期起算） |
 | Type | Structural（任务卡模板冻结块增补 + 生成入口步骤 + 运行时措辞行 + 检查器可选旁路；零硬门禁 / 零 P79 变更 / 零 P62 变更 / 零新文件类目） |
 | Author | AI Maintainer |
 | Created | 2026-10-28 |
@@ -122,7 +122,11 @@
 
 **S3（消费侧措辞）— 2026-10-28 完成**（同日授权）：`templates/runtime/runtime-develop.md` 两处（Outputs 区 L398 + Phase 4 完成清单 L411）+ `templates/runtime/runtime-review.md` 一处（回退规则 L219）各增一行英文措辞——「按 C-ID 定位定义行，只翻括号不动描述，零/多匹配或畸形即停（规则 SSOT：模板冻结块）」。**Validation**: runtime 引用相关七测试模块 OK；repo-lint `199 (new 0)`；path-audit OK；check.py **PASS**；落点抽检 develop ×2 / review ×1（含空行排版修正）。**证据边界**：runtime 骨架化只保留 Phase 标题——新增行在执行期 agent 读源文件时可见，不进渲染提示词（零预算风险，test_services 实测）。
 
-**S4（检查器旁路）：未授权，未实施。** 历史卡 157 张未迁移。V2 实测验收挂起至下次真实 task-splitter 运行（窗口内无任务则记录原因、不记通过）。
+**S4（检查器旁路）— 2026-10-28 完成**（同日授权）：`tools/checks/task_card.py` 追加「任务项 ID 契约检查」段（274→404 行）：纯读函数 `ids_check(text)`（五态判定，状态机 = SPEC v0.13 §A.5 冻结规则：先「有无合法 ID」后「逐行 L2 完整性」，畸形 ID 行即 L2 违规行；缺陷分类含 ID 语法非法 / 缺类型 / 缺 ID / 重复 / [X] 历史变体）+ `--check-ids` CLI（WARN-only、**退出码恒 0**、历史卡零告警 + stdout 汇总行——评审二约定措辞「历史未编号卡 N 张（不启用项级寻址）」；不接 check.py 硬门禁、不进 P79 Registry）。测试：新增 `cli/tests/test_task_card_ids.py` 20 用例（§8 示例表 / 五态 / 评审四混合卡 / V4 契约 / 真实语料可判定性）。
+
+**Validation**: 新增测试 20/20 OK；家族测试（baseline/axes/p62，含源码禁写与禁子进程扫描覆盖新增代码）54/54 OK；repo-lint `199 (new 0)`（横幅裸 ═ 行被判英文注释 2 条——改为中文分隔行修复）；path-audit OK；check.py **PASS**；CLI 全量语料实跑：汇总 157 = 合规 0 + 规范错误 0 + 疑似畸形 0 + 历史未编号 154 + 零 checkbox 3，**零 WARN 行、rc=0**。
+
+**范围裁定**：「报告引用悬空」检查未实现（需先盘点完成报告引用分布，§10.3 同款留白，另行评估）。**历史卡 157 张未迁移。** V2 实测验收挂起至下次真实 task-splitter 运行；V5 观察契约自本日起算 2 个维护周期。
 
 ---
 
