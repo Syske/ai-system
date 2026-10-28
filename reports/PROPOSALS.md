@@ -22,6 +22,7 @@
 | Implemented | AIC 决策简报与交付链决策纪律(A+ 路径 A1-A3) | 2026 | `proposals/P105-AIC-DECISION-BRIEFING.md` |
 | Approved | 待决聚合只读视图(proposal-audit 聚合输出 + 仓外快照) | 2026 | `proposals/P106-PENDING-DECISION-AGGREGATE-VIEW.md` |
 | Proposed | retro 会话复盘→环境资产回路吸收（skill-source 派生扩展；REFLECTION_RULES 增补复盘纪律，落地走既有 proposal/issue 通道） | 2026 | `proposals/P107-RETRO-ABSORPTION.md` |
+| Proposed | writing-for-agents 写作杠杆吸收（skill-author 增补式派生；完成判据/信息层级/剪枝/leading word 四杠杆 + 调用边角两规则，含二次核查矩阵） | 2026 | `proposals/P108-WRITING-LEVERS-ABSORPTION.md` |
 | Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `proposals/P11-SKILL-OPTIMIZER-ABSORPTION.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
