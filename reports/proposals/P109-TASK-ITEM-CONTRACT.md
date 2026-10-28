@@ -120,7 +120,9 @@
 
 **Validation**: 模板相关测试 54/54 OK（含骨架同步断言）；repo-lint `199 (new 0)`；check.py **PASS**；落点抽检（标注 ×1 / 规则引用 ×3 / v0.13 引用 ×1）。
 
-**S3（消费侧措辞）/ S4（检查器旁路）：未授权，未实施。** 历史卡 157 张未迁移。V2 的实测验收（新卡 ID 自 C-01 递增）在下次真实 task-splitter 运行时执行，窗口内无真实任务则记录原因、不记通过。
+**S3（消费侧措辞）— 2026-10-28 完成**（同日授权）：`templates/runtime/runtime-develop.md` 两处（Outputs 区 L398 + Phase 4 完成清单 L411）+ `templates/runtime/runtime-review.md` 一处（回退规则 L219）各增一行英文措辞——「按 C-ID 定位定义行，只翻括号不动描述，零/多匹配或畸形即停（规则 SSOT：模板冻结块）」。**Validation**: runtime 引用相关七测试模块 OK；repo-lint `199 (new 0)`；path-audit OK；check.py **PASS**；落点抽检 develop ×2 / review ×1（含空行排版修正）。**证据边界**：runtime 骨架化只保留 Phase 标题——新增行在执行期 agent 读源文件时可见，不进渲染提示词（零预算风险，test_services 实测）。
+
+**S4（检查器旁路）：未授权，未实施。** 历史卡 157 张未迁移。V2 实测验收挂起至下次真实 task-splitter 运行（窗口内无任务则记录原因、不记通过）。
 
 ---
 
