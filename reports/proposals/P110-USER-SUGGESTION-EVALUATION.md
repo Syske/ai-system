@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Proposed**（Pending Formal Approval——V4 定向复审 Approved；整体正式批准评审待启动） |
 | Type | Structural（runtime-develop 增节；压缩规则约 10-12 行设计目标；零新工具 / 零新文件类目 / 零硬门禁） |
 | Author | AI Maintainer |
 | Created | 2026-10-28 |
@@ -129,6 +129,8 @@ pre-validated technical decisions.
 
 | Reviewer | Decision | Date |
 |---|---|---|
+| User (AI Maintainer operator) | **Approved（V4 定向复审）**（仅针对 V4 两项必修问题及其判定逻辑：① 强证据/弱证据/无法判断三级分级消除「评估早于提交 ≠ 评估早于修改」漏洞——弱证据计入 U；② N = P + V + U 分类完整性 + 保留条件 N ≥ 1 且 P = N 且 V = 0 且 U = 0，P 成为必要条件；判定规则四分支逻辑完整，未将「无违规记录」误当「证明无违规」；对工具链无法证明实际写入时间的限制采用诚实不确定性分类而非新增工具，符合轻量化边界。**非整体批准**——复审依据 f4edeff 修订摘要，提案全文与提交未独立核验） | 2026-10-28 |
+| User (AI Maintainer operator) | **Pending**（Formal Approval——V4 已定向复审通过，整体提案待正式批准评审；实施授权未授予；runtime-develop.md 不得修改；跨工作流候选仍是后续诊断对象，不自动纳入本提案） | 2026-10-28 |
 | User (AI Maintainer operator) | **Changes Required（第二轮立项复审）**（针对性复审，仅 V4：① P 证据定义修正——提交时间不能单独证明修改发生在评估之后，证据强度分强/弱/无法判断三级，弱证据计入 U；② 分类完整性约束 N = P + V + U（每事件归入且仅归入一类），支持保留条件收紧为 N ≥ 1 且 P = N 且 V = 0 且 U = 0。保留 2 个维护周期窗口；不新增工具；P110 实施范围不变；仅修订 V4 与 Review Log，runtime-develop.md 未触碰；修订后仅需复审 V4） | 2026-10-28 |
 | User (AI Maintainer operator) | **Changes Required（第一轮立项评审）**（有条件通过，4 项批准条件：① 明确三态评估触发范围，避免误伤纯偏好选择——偏好附带技术效果主张 → 该主张走 D-EFFECT；② V4 改为可观察的行为顺序指标 N/P/V/U，零违规记录 ≠ 证明无违规；③ 定义观察窗口边界及样本不足处理；④ §8 区分静态规则证据 / 运行事件证据 / 后续观察证据三类口径。修订仅限提案文本、不触碰 runtime-develop.md；修订版附逐条响应后针对性复审，无需重新全量诊断） | 2026-10-28 |
 | User (AI Maintainer operator) | **Pending**（修订后再审；正式批准待条件完成；runtime 文件修改未授权） | 2026-10-28 |
@@ -138,3 +140,5 @@ pre-validated technical decisions.
 ## Implementation Record (待实施授权后追加)
 
 未开始。立项获批 ≠ 实施授权；实施须在 Review Log Approved 后单独授予（四段纪律同 P105-P109）。
+
+**Implementation Authorization: Not Granted**（截至 2026-10-28）。若后续正式批准并授权实施：先定义 V4 两个维护周期的起止边界，再开始观察。
