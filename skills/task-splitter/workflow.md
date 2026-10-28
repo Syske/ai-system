@@ -41,16 +41,23 @@
 **证据等级**: E1 代码事实 / E2 文档事实 / E3 推断 / E4 假设——完成定义与验收中的技术结论须标注等级；证据不足写 `⚠️ 待确认: {owner}/{deadline}` 占位符，禁止捏造（见 governance/standards/common/evidence-levels.md）
 
 **完成定义**（**Code Work 轴**）:
-- [ ] {代码完成项——只放影响源码 / 测试代码 / 代码结构的工作}
+- [ ] {代码完成项——只放影响源码 / 测试代码 / 代码结构的工作} (C-01) [implementation]
 
 **外部动作**（**External Work 轴**）:
-- [ ] {非代码动作项}（owner: {谁做}；期限: {何时}）<!-- 无则写「无」 -->
+- [ ] {非代码动作项}（owner: {谁做}；期限: {何时}） (C-02) [external-action]<!-- 无则写「无」 -->
 
 <!-- 完成轴规则与轴的 SSOT 见 templates/prompts/tasks-template.md 的冻结块：
      Code completion 只看「完成定义」；Task completion = Code + External；
      develop eligibility 只看是否存在未完成的 Code Work。
      **外部动作（Apollo/Nacos 登记、发布、灰度、联调、上线观察、统计、运维）
      不得写入「完成定义」或「任务类型」各节。** -->
+<!-- 任务项 ID 与类型标注（task governance，2026-10-28 冻结，P109 / Task Item Contract v0.13）：
+     生成时对全部 checkbox 行（完成定义 / 外部动作 / 代码质量检查各节，含验收标准中的
+     checkbox）按**最终卡片全文顺序**分配 `(C-nn) [类型]`（行尾固定顺序）；类型 ∈
+     implementation / verification / external-action / approval——以任务要完成的结果及
+     责任性质分类，执行者与 section 均不决定类型，禁止从文本推断；卡内唯一、退役不复用、
+     缺号合法、永不重编号；语义唯一（同一交付结果不拆多条同条件项）。
+     规则 SSOT 见 templates/prompts/tasks-template.md 的冻结块。 -->
 
 **验收标准**:
 - Given {前提} When {动作} Then {预期}
@@ -68,6 +75,7 @@
   - **Verify 强化**：卡片 branch 行不得含 `{` 占位符；发现占位符即视为拆分缺陷，须重写该卡。
 - **代码质量检查推导**：按 runtime-spec 6.X 规则——基线清单仅引用一行（Single Source of Truth，不逐项展开）；条件检查仅在某条件命中时逐项展开（REST 接口 / MQ / RPC / 影响数据访问或远程调用的性能 / 新增功能 / 修改既有代码 / 删除）。
 - **实现后置确认推导（P50）**：按卡验收准则是否涉接口/契约（RPC/MQ/REST 返回语义、枚举/错误码）、重构/行为变更、跨组件/跨仓契约判定 `required`；机械类（纯 DTO/通道 bean/配置/文档）判 `skip`。
+- **任务项 ID 与类型标注（P109 / v0.13，2026-10-28 冻结）**：写卡时对全部 checkbox 行——完成定义 / 外部动作 / 代码质量检查各节，含验收标准中的 checkbox——按**最终卡片全文顺序**分配 `(C-nn) [类型]`（行尾固定顺序；类型 ∈ implementation / verification / external-action / approval，以结果及责任性质分类，执行者与 section 不决定类型，禁止文本推断）；卡内唯一、退役不复用、缺号合法、永不重编号；语义唯一（同一交付结果不拆多条同条件项）。规则 SSOT 见 tasks-template.md 冻结块；历史卡不迁移、不猜测。
 - 卡片中出现的每个文件引用须为完整仓库相对路径。
 
 ---
@@ -87,10 +95,10 @@
    - 必须标注依赖提示（如"依赖 T-XXX 的被调用方接口就绪"），但不在此步骤排序。
    - 若任务涉及企业库切库，必须引用 `switch_scenarios.yml` 中的场景 ID。
    - 单任务工时 4h ≤ t ≤ 8h；超 8h 继续拆分。
-6. 为每个任务分配唯一 ID `T-{3位序号}`，写入 `tasks/cards/T-{id}.md`（使用上面的 Task Card 字段结构 + 代码质量检查推导 + branch）。
+6. 为每个任务分配唯一 ID `T-{3位序号}`，写入 `tasks/cards/T-{id}.md`（使用上面的 Task Card 字段结构 + 代码质量检查推导 + branch + 任务项 ID 与类型标注）。
 7. 扩展 `tasks/<service-name>-tasks.md` 索引（列出本服务卡 ID 与标题）。
 
-Verify by: 每张卡可溯源到唯一 Spec 需求 + 契约条目；无遗漏需求；粒度不超过 8h 工时；卡片含 branch / 完成定义 / 代码质量检查。
+Verify by: 每张卡可溯源到唯一 Spec 需求 + 契约条目；无遗漏需求；粒度不超过 8h 工时；卡片含 branch / 完成定义 / 代码质量检查；全部 checkbox 行带 `(C-nn) [类型]` 标注（卡内唯一、自 C-01 按序、无重复）。
 
 拆分对象：
 

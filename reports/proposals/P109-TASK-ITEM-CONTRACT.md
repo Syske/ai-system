@@ -116,7 +116,11 @@
 
 **Validation**: 模板相关四测试文件 54/54 OK；repo-lint `199 (baseline 199, new 0)`；path-audit `OK: no broken`；check.py **PASS**（2 warning = 开放提案提示；含提示词骨架预算测试）；标注行契约正则匹配验证全过。
 
-**S2（生成侧启用）/ S3（消费侧措辞）/ S4（检查器旁路）：未授权，未实施。** 历史卡 157 张未迁移。
+**S2（生成侧启用）— 2026-10-28 完成**（同日授权，与 S1 同日分阶段推进；提交见本记录所在提交）：`skills/task-splitter/workflow.md` 6 处——骨架两轴示例行标注 `(C-01) [implementation]` / `(C-02) [external-action]`（镜像模板 S1 形态，防第二漂移副本）、新增「任务项 ID 与类型标注」冻结注释（规则 SSOT 指向 tasks-template.md 冻结块）、推导 bullet（含“不同卡片允许重复使用相同 ID”单卡作用域声明）、T1 第 6 步与 Verify by 扩展；`skills/task-splitter/SKILL.md` 能力表 T1 描述补句（Task Item Contract v0.13 引用）。
+
+**Validation**: 模板相关测试 54/54 OK（含骨架同步断言）；repo-lint `199 (new 0)`；check.py **PASS**；落点抽检（标注 ×1 / 规则引用 ×3 / v0.13 引用 ×1）。
+
+**S3（消费侧措辞）/ S4（检查器旁路）：未授权，未实施。** 历史卡 157 张未迁移。V2 的实测验收（新卡 ID 自 C-01 递增）在下次真实 task-splitter 运行时执行，窗口内无真实任务则记录原因、不记通过。
 
 ---
 
