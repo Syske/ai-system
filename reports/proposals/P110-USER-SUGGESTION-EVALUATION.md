@@ -52,11 +52,15 @@ develop 运行中，用户提出技术建议后，AI **未经证据评估直接�
 ```markdown
 ## User Suggestions — Evaluate Before Modifying
 
-User suggestions (optimization ideas, technical judgments, candidate
-approaches) enter evaluation by default — they are never pre-validated
-technical decisions.
+User suggestions involving technical-effect claims or implementation
+judgments require evaluation before suggestion-driven modification. Pure
+direction or preference choices follow D-DECIDE without an evidence
+requirement. When a preference is accompanied by a technical-effect claim,
+evaluate that claim under D-EFFECT. In-scope suggestions are never
+pre-validated technical decisions.
 
-- Before any modification driven by a suggestion, produce an explicit
+- Before any in-scope modification (technical-effect claims or
+  implementation judgments), produce an explicit
   three-state conclusion: **adopt / reject / defer**, each with evidence,
   rationale, impact, and how it will be verified. Keep the analysis
   proportional to risk and complexity.
@@ -88,7 +92,7 @@ technical decisions.
 | V1 | 骨架预算复测：develop 渲染提示词增量 = 0（正文被骨架化，Phase 标题保留——实测确认）；release/prepare < 9000 不受影响（test_services 全量） |
 | V2 | 既有 develop Gate 测试全绿（test_develop_gate_integration 等）；repo-lint `new 0`；check.py 全量 PASS |
 | V3 | 新节落点抽检：Phase 1 区末尾、英文、与 §Validation 无重复表述 |
-| V4 | 观察契约（D-EFFECT 五字段）：Claim = 建议评估纪律消除"未评估直接修改"；Metric = 真实 develop 运行中用户建议事件的三态结论记录数（有结论 = 纪律生效）与未评估直接修改次数；Baseline = 1 次（本事件）；Window = 2 个维护周期；Decision rule = 有结论记录且零未评估修改 → 保留；未评估修改再现 → 回评审 |
+| V4 | 观察契约（D-EFFECT 五字段 + 行为顺序指标，第一轮立项评审修订）：**窗口** = 实施授权日起 2 个维护周期（起止边界在实施授权时定义：授权日 → 第 2 个周期末的维护 run）。**四指标**：N = 窗口内符合触发范围的用户建议事件总数；P = 有证据证明评估结论先于建议驱动修改的事件数（证据 = 评估结论的时间戳记录（诊断日志/会话记录）早于修改的 diff/提交时间）；V = 确认发生未经评估直接修改的事件数（修改记录早于评估结论）；U = 因缺乏事件顺序证据而无法判定的事件数。**判定**：V > 0 → 规则未阻止复发，回评审；V = 0 且 U = 0 且 N ≥ 1 → 支持保留（小样本局限如实声明，观察不中断）；N = 0 或 U > 0 → **证据不足**，继续观察或改进观测方式，不自动判定规则有效。**重点：零违规记录 ≠ 有证据证明没有违规。** Baseline = 1 次（本事件，属运行事件证据） |
 
 ## 7. Risks
 
@@ -109,13 +113,24 @@ technical decisions.
 
 **扩展候选（不在 P110 范围，留档待后续提案）**：prepare / spec / bugfix 三个次高频路径的同类节；skills 层三技能的输入纪律。触发条件：任一路径再现同类事件，或 V4 观察显示 develop 单点不足以覆盖。
 
+**证据口径（三类互不替代，第一轮立项评审修订）**：
+
+| 证据类别 | 对应内容 |
+| ------ | ----------------------------- |
+| 静态规则证据 | 18/18 runtime 模板缺少显式三态评估纪律（§1） |
+| 运行事件证据 | 本次 develop 建议未经评估直接修改，随后评估并撤回（§1） |
+| 后续观察证据 | V4 用于验证新纪律是否按正确顺序执行（上表） |
+
+静态扫描不能单独证明其他流程在运行中一定会犯同样的错误——扩展候选的优先级以运行事件证据为准。
+
 ---
 
 ## Review Log
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| User (AI Maintainer operator) | **Pending** | 2026-10-28 |
+| User (AI Maintainer operator) | **Changes Required（第一轮立项评审）**（有条件通过，4 项批准条件：① 明确三态评估触发范围，避免误伤纯偏好选择——偏好附带技术效果主张 → 该主张走 D-EFFECT；② V4 改为可观察的行为顺序指标 N/P/V/U，零违规记录 ≠ 证明无违规；③ 定义观察窗口边界及样本不足处理；④ §8 区分静态规则证据 / 运行事件证据 / 后续观察证据三类口径。修订仅限提案文本、不触碰 runtime-develop.md；修订版附逐条响应后针对性复审，无需重新全量诊断） | 2026-10-28 |
+| User (AI Maintainer operator) | **Pending**（修订后再审；正式批准待条件完成；runtime 文件修改未授权） | 2026-10-28 |
 
 ---
 
