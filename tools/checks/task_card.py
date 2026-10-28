@@ -272,3 +272,132 @@ def baseline(text):
                     reason="归属不完整（需 change 与 branch）")
 
     return dict(out, status=BASELINE_OK, reason="起点提交记录完整")
+
+
+# ── 任务项 ID 契约检查（ids 旁路，P109 S4 / Task Item Contract v0.13 Approved）──
+#
+# 只读、WARN 级诊断；不接 check.py 硬门禁、不进 P79 Registry、不改退出码契约。
+# 规则 SSOT：templates/prompts/tasks-template.md 冻结块（P109 附录 A / SPEC v0.13）。
+#
+# 扫描面 = checkbox 候选行（`- [ ]` / `- [x]`；`[X]` 历史变体计入候选但不满足
+# L2 规范形）。散文 / 示例 / 引用中的 ID token 不在扫描面（v0.13 §5 排除规则）。
+# 疑似畸形 = ID-like token（半/全角括号、大小写不限、数字串无位数上限）但 L1
+# 语法非法——判定完全服从 L1，不以位数上限代替合法性判断。
+#
+# 「报告引用悬空」检查（已知项级引用 → 存在的任务项）未在本段实现：需要先
+# 盘点完成报告的引用分布，另行评估（P109 §10.3 同款留白，Evolution Principle）。
+
+ITEM_STATES = ("conforming", "nonconforming", "suspect-malformed",
+               "unnumbered", "no-items")
+
+_ID_NUM = r"(?:0[1-9]|[1-9]\d+)"
+_ID_LEGAL = re.compile(r"\(C-(?:0[1-9]|[1-9]\d+)\)")
+_ID_TOKEN = re.compile(r"[(（][cC]-\d+[)）]")
+_CANDIDATE = re.compile(r"^\s*-\s*\[(?: |x|X)\]")
+_DEF_LINE = re.compile(
+    r"^\s*-\s*\[(?: |x)\] .*\(C-(?:0[1-9]|[1-9]\d+)\) "
+    r"\[(implementation|verification|external-action|approval)\]\s*$")
+
+
+def ids_check(text):
+    """任务项 ID 契约检查（单卡，纯读）。
+
+    返回 `{state, warnings, defects}`：
+
+    | 键 | 含义 |
+    |---|---|
+    | `state` | ITEM_STATES 五态之一（判定优先级：先「有无合法 ID」后「完整性」，SPEC v0.13 §A.5） |
+    | `warnings` | 人类可读诊断（`行号: 原因 —— 行摘录`）；**仅 suspect-malformed / nonconforming 产生**，历史卡零告警（V4） |
+    | `defects` | 机器可读缺陷（`{line_no, reason, line}`），与 warnings 一一对应 |
+    """
+    lines = text.splitlines()
+    cands = [(i + 1, ln) for i, ln in enumerate(lines) if _CANDIDATE.match(ln)]
+    if not cands:
+        return {"state": "no-items", "warnings": [], "defects": []}
+
+    legal = [(n, ln) for n, ln in cands if _ID_LEGAL.search(ln)]
+    if not legal:
+        suspects = [(n, ln) for n, ln in cands if _ID_TOKEN.search(ln)]
+        if suspects:
+            warnings = ["%d: 疑似任务项 ID（L1 语法非法）—— %s"
+                        % (n, ln.strip()[:80]) for n, ln in suspects]
+            defects = [{"line_no": n,
+                        "reason": "ID 语法非法（疑似编号尝试）",
+                        "line": ln.strip()} for n, ln in suspects]
+            return {"state": "suspect-malformed",
+                    "warnings": warnings, "defects": defects}
+        return {"state": "unnumbered", "warnings": [], "defects": []}
+
+    # 存在合法 ID：全部候选行逐行 L2 完整性判定（畸形 ID 行本身即 L2 违规行）
+    defects = []
+    for n, ln in cands:
+        if _DEF_LINE.match(ln):
+            continue
+        if re.match(r"^\s*-\s*\[X\]", ln):
+            reason = "状态标记历史变体 [X]（规范形为小写 [x]）"
+        elif _ID_LEGAL.search(ln):
+            reason = "缺类型标注或行尾结构不完整"
+        elif _ID_TOKEN.search(ln):
+            reason = "ID 语法非法（L1）"
+        else:
+            reason = "缺 ID 标注"
+        defects.append({"line_no": n, "reason": reason, "line": ln.strip()})
+
+    id_map = {}
+    for n, ln in legal:
+        i = re.search(r"\(C-(\d+)\)", ln).group(1)
+        id_map.setdefault(i, []).append(n)
+    for i, ns in sorted(id_map.items()):
+        if len(ns) > 1:
+            defects.append({"line_no": ns[0],
+                            "reason": "ID 重复（出现 %d 次：行 %s）" % (len(ns), ns),
+                            "line": "(C-%s)" % i})
+
+    if defects:
+        warnings = ["%d: %s —— %s" % (d["line_no"], d["reason"], d["line"][:80])
+                    for d in defects]
+        return {"state": "nonconforming", "warnings": warnings, "defects": defects}
+    return {"state": "conforming", "warnings": [], "defects": []}
+
+
+def main(argv=None):
+    """`--check-ids`：在册任务卡只读诊断（P109 S4）。
+
+    WARN-only 契约：诊断写 stdout；**退出码恒 0**——不接硬门禁、不改既有
+    退出码语义、不进 P79 Registry。历史未编号卡零告警（仅汇总行）。
+    """
+    import argparse
+    from pathlib import Path
+    ap = argparse.ArgumentParser(
+        prog="task_card.py --check-ids",
+        description="Task Card 任务项 ID 契约检查（只读、WARN-only、退出码恒 0）")
+    ap.add_argument("--check-ids", action="store_true",
+                    help="扫描 workspaces 下在册任务卡并输出 ID 契约诊断")
+    ap.add_argument("--repo-root", default=None,
+                    help="ai-system 根目录（默认按本文件位置推导）")
+    args = ap.parse_args(argv)
+    if not args.check_ids:
+        ap.print_help()
+        return 0
+    root = Path(args.repo_root) if args.repo_root \
+        else Path(__file__).resolve().parents[2]
+    ws = root.parent / "workspaces"
+    cards = sorted(ws.glob("*/openspec/changes/*/tasks/cards/*.md"))
+    counts = {s: 0 for s in ITEM_STATES}
+    for p in cards:
+        rel = p.relative_to(ws).as_posix()
+        r = ids_check(p.read_text(encoding="utf-8", errors="replace"))
+        counts[r["state"]] += 1
+        for w in r["warnings"]:
+            print("WARN %s | %s" % (rel, w))
+    print("汇总：在册卡 %d 张 = 合规 %d + 规范错误 %d + 疑似畸形 %d + "
+          "历史未编号 %d + 零 checkbox %d"
+          % (len(cards), counts["conforming"], counts["nonconforming"],
+             counts["suspect-malformed"], counts["unnumbered"],
+             counts["no-items"]))
+    print("历史未编号卡 %d 张（不启用项级寻址）" % counts["unnumbered"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
