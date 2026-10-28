@@ -217,6 +217,8 @@ If any item is marked [x] but not actually satisfied:
 
 Revert to [ ], classify as Critical finding.
 
+Revert locates the definition line by C-ID (`(C-nn) [type]`): flip the bracket only — never the description; zero/multiple matches or a malformed line → stop and report (rule SSOT: tasks-template.md frozen block).
+
 ---
 
 # Phase 8 — Validation Status Check

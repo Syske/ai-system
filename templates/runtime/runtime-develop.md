@@ -395,6 +395,7 @@ Generate:
 - Implementation changes (code and documentation)
 - Test results
 - Updated Task Card (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
+- Task item status flips locate the definition line by C-ID (`(C-nn) [type]`): flip the bracket only — never the description; zero/multiple matches or a malformed line → stop and report (rule SSOT: tasks-template.md frozen block).
 - Updated Workspace Context
 - Completion Report
 - **Location**: code → `projects/<service-id>/`; Completion Report + Test results →
@@ -407,6 +408,7 @@ Generate:
 Verify:
 
 - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
+- Task item status flips locate the definition line by C-ID (`(C-nn) [type]`): flip the bracket only — never the description; zero/multiple matches or a malformed line → stop and report (rule SSOT: tasks-template.md frozen block).
 - Workspace Context updated
 - Completion Report generated
 
