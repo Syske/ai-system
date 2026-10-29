@@ -21,11 +21,11 @@
 | Implemented | AIC 任务生命周期：语义基线与观测能力调研 | 2026 | `proposals/P104-AIC-TASK-LIFECYCLE.md` |
 | Implemented | AIC 决策简报与交付链决策纪律(A+ 路径 A1-A3) | 2026 | `proposals/P105-AIC-DECISION-BRIEFING.md` |
 | Approved | 待决聚合只读视图(proposal-audit 聚合输出 + 仓外快照) | 2026 | `proposals/P106-PENDING-DECISION-AGGREGATE-VIEW.md` |
-| Proposed | retro 会话复盘→环境资产回路吸收（skill-source 派生扩展；REFLECTION_RULES 增补复盘纪律，落地走既有 proposal/issue 通道） | 2026 | `proposals/P107-RETRO-ABSORPTION.md` |
-| Proposed | writing-for-agents 写作杠杆吸收（skill-author 增补式派生；完成判据/信息层级/剪枝/leading word 四杠杆 + 调用边角两规则，含二次核查矩阵） | 2026 | `proposals/P108-WRITING-LEVERS-ABSORPTION.md` |
-| Implemented | 任务项契约（Task Item Contract v0.13）入库落地：稳定 ID `(C-nn)` + 四类型标注 + 四态卡片状态机 + 按 ID 定位更新协议；分四阶段（模板冻结块→生成侧→消费侧措辞→检查器旁路），不批量迁移历史卡 | 2026 | `proposals/P109-TASK-ITEM-CONTRACT.md` |
-| Proposed | develop 用户建议评估与实施控制纪律（三态评估结论 + D-DECIDE/D-EFFECT 边界细化；跨工作流诊断 18/18 缺口，develop 首点落地） | 2026 | `proposals/P110-USER-SUGGESTION-EVALUATION.md` |
+| Proposed | retro 会话复盘→环境资产回路吸收（skill-source 派生扩展） | 2026 | `proposals/P107-RETRO-ABSORPTION.md` |
+| Proposed | writing-for-agents 写作杠杆吸收（skill-author 增补式派生） | 2026 | `proposals/P108-WRITING-LEVERS-ABSORPTION.md` |
+| Implemented | 任务项契约（Task Item Contract v0.13）入库落地 | 2026 | `proposals/P109-TASK-ITEM-CONTRACT.md` |
 | Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `proposals/P11-SKILL-OPTIMIZER-ABSORPTION.md` |
+| Approved | develop 用户建议评估与实施控制纪律（跨工作流决策质量诊断后首点落地） | 2026 | `proposals/P110-USER-SUGGESTION-EVALUATION.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |

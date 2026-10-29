@@ -18,10 +18,38 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-10-26
-mode: weekly
-next_maintenance: '2026-11-01'   # weekly 节奏 +7d
+last_run: 2026-10-29
+mode: on-demand
+next_maintenance: '2026-11-01'   # weekly 节奏不变（on-demand 不顺延）
 last_findings:
+- >-
+  **on-demand AIC 举证能力诊断（2026-10-29，Scope = AIC「读取 → 校验 → 判定」现状与缺口，只读）**：
+  资格考 5/5；quick-check OK(0)、lint 0-0-199 持平、path 0 broken、workflow-command-audit
+  0-0-0、proposal-audit 0 gate err（16 开放）、prompt 16/16 稳定；contract-eval 39 / machine_calls
+  21 / gate_runner* 64 全绿（本次新跑）；contract-eval 活体三态复现（1/0/1）。
+  **check.py FAIL（1/1428）**：test_task_card_baseline:176 断言「missing ⇒ commit==''」与本机新建
+  workspaces/syskedown 卡的「显式未记录」标记（实现 task_card.py:246-255 有意保留原文）冲突；
+  修法（二次核查后修正）= 把卡源换成同类兄弟测试已在用的 P96 基线扫描面 self._cards()
+  （一行）；实测 P1 28/28 + 全量 1428/0/0 绿、且对「缺失兜底填 HEAD」变异体 2/2 捕获；
+  首版方案「只放宽 commit 断言」实测仍 RED，已作废。该测试扫仓外 workspaces 属 P96
+  已知取舍，非新缺陷（遗留未收敛）。**S5 已于 2026-10-29 经用户单独批准实施并验收**（diff +1/-1，
+  仅卡源一行，断言零改动；该文件 28/28、全量 1428/0/0、check.py PASS(3w)）。R1/S2/S3/S4 暂缓排队；
+  R1 口径已按用户裁定更正：只提供可审计性，不提供强制执行。
+  **结论：三条能力分别存在但从未串联，最该补的是「调用编排」而非采集或校验**。
+  高危三项：①develop Phase 4 `pass_criterion` 唯一读取者 contract-eval 在 workflow/runtime/cli
+  生产路径零调用（审计 JSONL 仅 6 条、全为 2026-09-30；watermark 后 14 次 develop 运行 0 新增）；
+  ②machine_calls（P102-P1）生产调用方 0（仅 cli/tests 引用，cli/main.py 不 import）且按 Spec 不落盘
+  → 采集结果无消费者；③gate-runner.py:193 空洞 pass 活体 exit 0 仍可达（runtime-develop.md:280
+  指令直调 Runner、绕过 machine_calls 校验），ISSUE-20261022-03 的「fixed」字面成立但生产不经过其调用方。
+  中：场景 2（失败却声称完成）无任何 claim/evidence 对账；checks/task_card.py 403 行三态判定器未接入
+  run_all（同族第三个「判了没人调」）。低：workflows/README.md 与 aic-maintain.md 仍写 8 节
+  （被强制的契约是 9 节，check 通过）；proposal-audit --refresh-index 会覆盖手工索引描述（本次 4 行）。
+  **建议最小修复 = R1（runtime Phase 4 加一条 contract-eval 调用）+ 复用零改造**，本轮不建议新增组件
+  （N1 归 P102-P2 既定分步，N2 claim 对账暂不新建）。P79 V1 未动、P102 P2-P5 未实施、P103 与完成判定
+  保持分离。P71 五计数 0/0/0/0/0（Inbox 空，合法）；logs 回收：主题「判定器无调用方/空洞 pass」2 次
+  已达阈值但已被 ISSUE-20261022-03 捕获 → 回写该 issue，不新建；分母快照追加（develop=14 review=11
+  bugfix=0 change-impact=4，水位 20260929-170742，+2/+3 为新增文件与族前缀计数规则明确化）。
+  报告 reports/maintenance/MAINTENANCE-2026-10-29.md；机器级观察仅入本机诊断日志。
 - >-
   **收尾确认巡检（2026-10-26，mode=weekly 输入、Scope=最近运维与外部评审收尾确认）**：资格考 5/5；
   quick-check OK、lint 0-0-199 基线持平、path 0 broken、workflow-command-audit 0-0-0、proposal-audit
