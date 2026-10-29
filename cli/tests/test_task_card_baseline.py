@@ -173,7 +173,7 @@ class TestNoHistoricalBackfill(unittest.TestCase):
         上一版只检查「历史卡片不含该标记」，**没有调用** baseline()，
         所以「缺失时兜底填 HEAD」这类变异不会被抓到（Failure-Proof 变异⑤）。
         """
-        cards = list((REPO.parent / "workspaces").rglob("cards/*.md"))
+        cards = self._cards()
         if not cards:
             self.skipTest("workspaces 不可用")
         for c in cards[:20]:
