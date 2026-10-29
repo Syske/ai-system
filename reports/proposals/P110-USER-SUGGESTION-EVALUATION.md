@@ -143,3 +143,23 @@ pre-validated technical decisions.
 未开始。立项获批 ≠ 实施授权；实施须在 Review Log Approved 后单独授予（四段纪律同 P105-P109）。
 
 **Implementation Authorization: Not Granted**（截至 2026-10-28）。若后续正式批准并授权实施：先定义 V4 两个维护周期的起止边界，再开始观察。
+
+---
+
+## Implementation Record — Limited-Trial Rollout（2026-10-29，用户授权的有限试用范围扩展）
+
+**范围声明**：原 P110 为 develop-only 提案；本节记录的跨入口落地是**用户 2026-10-29「P110 高频入口优先的小范围实施授权」明确授权的有限试用范围扩展**（2–3 个入口、最小文件集、不 commit/push），不是原提案的历史范围——上文历史描述保持原样。
+
+**日志统计**（口径与局限）：数据源 = `ai-workspace 级 logs/ 目录（仓库外，路径含本地用户名故不写入仓库文件）` 289 个日志（2026-08-18 → 2026-10-29，约 72 天）；按文件名前缀统计调用频次（前缀 = 记录者命名，非严格命令遥测，含子标记噪声）：maintain 38 / develop 30 / spec 27（其中 9 个为 P109 评审版本日志，口径噪声大）/ proposal 17（多为提案流程工作日志）/ explore 14 / prepare 11 / change-impact 10 / code-review 10 / verify 7 / bugfix 2。「建议评估事件」以关键词命中为弱信号未逐条人工定性：maintain 四次进入 top（20261016/1022/1019/1012）+ explore-20261019 + prepare-20260820；事件锚 = develop-T-001（本提案事故）与 maintain-20261026（P105-A2 用户裁定链）。覆盖仅本机 logs/，不虚构精确频次。
+
+**选中入口（3/3 上限）**：① **develop**（频次第 2 + 事故锚 + 提案 §5 文本现成）；② **maintain**（频次第 1 + 用户裁定/建议事件最密集 + 自身 suggestions-only 约束与本纪律自然衔接）；③ **explore**（频次第 5 + 用户点名候选 + 预防性试用——**明确标注：基于频次与风险，非已有事故证明**）。排除：spec（频次口径噪声大）、prepare / proposal / review / verify / bugfix（频次或事件证据不足）。
+
+**修改**（4 文件，+37 行）：① `templates/runtime/runtime-develop.md` Phase 1 区末尾（Contradiction Stop 后）新增 §User Suggestions 正文节（提案 §5 原文，骨架化剥离、不进渲染）+ Compact execution rule 单行 `<!-- @keep -->`（进渲染，骨架机制粒度 = 物理行——多行段落注入不完整被验证抓出后改为单行）；② `cli/commands/aic-maintain.md` Guardrails 尾 +1 行（command 渲染整文件进提示词、无 @keep 机制，纯文本行）；③ `cli/commands/aic-explore.md` Guardrails 尾 +1 行（同）；④ `cli/tests/golden/prompts/develop.txt` 随 develop 渲染变化由 `prompt-golden --update` 同步（6/6 一致）。三处规则语义同源（三态结论 + D-DECIDE/D-EFFECT 边界 + 证据不足最廉核验 + 已改先查 diff 回滚），表达按入口适配未改语义。
+
+**与提案 V1 的偏离声明（五点完整记录，经用户收口评审确认）**：① 原设计要求 = 提案 V1「渲染提示词零增量」（正文骨架化剥离，规则依赖 AI 读模板全文生效）；② 渲染需增加的原因 = 本次授权 §5.1 验证标准要求「修改确实进入实际运行提示词」，纯正文节方案经骨架化剥离后规则不在渲染中，等于规则在试用入口不生效，无法通过该验证；③ 最小必要调整论证 = 满足 §5.1 的可行方案中：(a) 多行 @keep 段——骨架保留粒度为物理行，注入不完整（实测仅 +62 且内容残缺，被渲染断言抓出）；(b) base 全局注入——影响未选入口且 prepare 仅余 24 字符必超限，超出授权范围；(c) 单行 @keep 压缩——唯一同时满足「进入渲染 + 语义完整 + 预算安全 + 不影响未选入口」的方案，故为最小必要调整；④ 三入口实际预算与剩余空间 = develop 8141（余 859）/ explore 4766（余 4234）/ maintain 8173（余 827），均 < 9000；⑤ 性质声明 = 本偏离是**有限试用阶段的已知偏离并经用户收口评审确认接受**，原提案 V1 契约文本未被修改、非静默改写；正式实施授权时 V1 是否按新标准修订由后续评审裁定。
+
+**验证（真实执行）**：渲染断言三入口关键词全命中、无 @keep 泄漏、develop 8141 / explore 4766（+290）/ maintain 8173（+415）均 <9000；`prompt-golden --check` 6/6；test_prompt_contract 8 OK；test_prompt_builder 35 OK；test_services OK（release/prepare 双钉仍绿）；check.py PASS（2 既有 warning）；repo-lint BLOCKERS 0 / ERRORS 0 / WARNINGS 199（baseline 199，**new 0**）；path-audit OK。
+
+**已知证据局限**：develop 无预算钉（release/prepare 有，本次不新增以免扩权）；maintain/explore 无 golden 基线；日志频次为命名前缀口径非遥测。
+
+**试用计划**：**试用起点（2026-10-29，规则进入实际渲染）与正式 V4 观察窗口严格区分——起点之后的日志不自动纳入正式 V4 统计，正式统计自窗口起止边界定义后开始**；规则已进入三入口渲染提示词，下次对应 run 即生效；V4 观察沿用 N/P/V/U 分类（N=P+V+U），无法证明修改前完成评估的事件一律计 U，不将 U 统计为成功，也不将 U 计入支持保留的证据；窗口边界待正式实施授权时定义；观察结果只用于判断规则修订或保留，不自动授权扩大到其他入口；本变更 commit/push 待用户单独授权（本次工作树 dirty=4）。

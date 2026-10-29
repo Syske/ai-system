@@ -140,6 +140,40 @@ ambiguous behavior, or architecture uncertainty (AI_OPERATING_RULES
   verification) auto-pass; **contradictions always surface to the user** —
   never silently pick a side. <!-- @keep -->
 
+## User Suggestions — Evaluate Before Modifying
+
+User suggestions involving technical-effect claims or implementation
+judgments require evaluation before suggestion-driven modification. Pure
+direction or preference choices follow D-DECIDE without an evidence
+requirement. When a preference is accompanied by a technical-effect claim,
+evaluate that claim under D-EFFECT. In-scope suggestions are never
+pre-validated technical decisions.
+
+- Before any in-scope modification (technical-effect claims or
+  implementation judgments), produce an explicit
+  three-state conclusion: **adopt / reject / defer**, each with evidence,
+  rationale, impact, and how it will be verified. Keep the analysis
+  proportional to risk and complexity.
+- Boundary (P97 triage): pure direction or preference choices follow
+  D-DECIDE (no evidence required); a suggestion claiming technical merit
+  is a D-EFFECT claim from the user — it needs evidence or an observation
+  contract, regardless of who proposed it.
+- Insufficient evidence → run the cheapest verification first; unresolved
+  key uncertainty → defer the affected change. Never implement on the
+  suggestion's authority alone.
+- On conflict with an approved contract, frozen rule, or the authorized
+  scope: name the conflict explicitly and seek authorization — do not
+  overwrite existing constraints.
+- After adoption, update the affected plan and validation requirements
+  before implementing (scope stays unchanged). After rejection, keep the
+  original approach; if code was already modified, confirm the diff and
+  rollback impact before restoring.
+- Final validation compares the actual code against the evaluation
+  conclusion, the approved plan, and the gates — planned verification is
+  never reported as executed.
+
+Compact execution rule (skeleton-visible): user suggestions involving technical-effect claims or implementation judgments require evaluation before suggestion-driven modification — explicit adopt/reject/defer with evidence, rationale, impact, verification; pure direction/preference choices follow D-DECIDE; a preference plus a technical-effect claim evaluates that claim under D-EFFECT; never implement on the suggestion's authority alone; if already modified, inspect diff and rollback impact before restoring (full semantics: §User Suggestions above). <!-- @keep -->
+
 ---
 
 ## Phase 2 — Planning

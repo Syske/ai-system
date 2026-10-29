@@ -41,6 +41,7 @@ artifact (proposal/design/specs/tasks).
 - **Do not auto-capture** - offer to save insights, don't do it directly
 - **Do visualize** - a good diagram beats a thousand words
 - **Do explore the codebase** - ground the discussion in reality
+- **Evaluate suggestion claims** - direction or preference choices follow D-DECIDE (no evidence required); a suggestion claiming a technical effect (D-EFFECT) gets a cheapest-first verification or an explicit defer before its claim is treated as fact; record the conclusion in the findings
 - **Do question assumptions** - the user's and your own
 
 **Output**

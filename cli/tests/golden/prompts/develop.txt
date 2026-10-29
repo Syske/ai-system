@@ -113,6 +113,7 @@ Phase headings of the runtime (read the referenced file when executing a phase):
     write them into the Phase 2 plan, and wait for user confirmation.
     unless the confirmed plan depends on it.
     never silently pick a side.
+  Compact execution rule (skeleton-visible): user suggestions involving technical-effect claims or implementation judgments require evaluation before suggestion-driven modification — explicit adopt/reject/defer with evidence, rationale, impact, verification; pure direction/preference choices follow D-DECIDE; a preference plus a technical-effect claim evaluates that claim under D-EFFECT; never implement on the suggestion's authority alone; if already modified, inspect diff and rollback impact before restoring (full semantics: §User Suggestions above).
 ## Phase 2 — Planning
   Output:
     - Objective

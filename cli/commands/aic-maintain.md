@@ -100,3 +100,4 @@ The report opens with a **decision brief** per `templates/prompts/decision-brief
 - Maintenance experience is recorded in reports/ — consult the index, not this file
 - CI without the extensions repo: parser/mr.provider checks degrade to WARN, not ERROR
 - The Inbox is triage-read only; never cite a candidate as knowledge (P71 4.10)
+- User suggestions with technical-effect claims (optimization ideas, performance or correctness judgments): evaluate before acting — explicit adopt/reject/defer with evidence and verification; pure direction or preference choices follow D-DECIDE (no evidence required); a preference plus a technical-effect claim evaluates that claim under D-EFFECT. Maintain-mode code changes stay suggestions-only (OPERATIONS 11)
