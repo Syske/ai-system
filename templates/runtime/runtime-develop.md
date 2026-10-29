@@ -446,6 +446,42 @@ Verify:
 - Workspace Context updated
 - Completion Report generated
 
+Completion judgment (P79 Contract Evaluator) — the only judgment for this Phase.
+Run it **once** per Phase 4 attempt, with all arguments explicit (never derived):
+
+```
+python3 ai-system/tools/contract-eval.py --project <project-id> \
+    --change <change-id> --task <task-id> --workflow develop --phase 4
+```
+
+Consume the **exit code** only — stdout is human-facing prose, not a machine protocol:
+
+| exit | meaning | action |
+|---|---|---|
+| `0` | `completed` — the criterion is satisfied | continue |
+| `1` | not `completed` | distinguish below; **never** treat as satisfied |
+| any other | the evaluator itself failed | stop and report; do not proceed |
+
+On `exit 1` the verdict comes from the machine record, never from parsing stdout.
+The record is `<workspace>/metrics/by-machine/<machine-id>/contract-eval.jsonl`;
+resolve its path through the SSOT rather than re-deriving it:
+
+```
+python3 -c "import sys,platform,pathlib;sys.path.insert(0,'ai-system/tools');from runtime_state import workspace_root;print(workspace_root()/'metrics'/'by-machine'/(platform.node() or 'unknown-host')/'contract-eval.jsonl')"
+```
+
+Read the last record and act on its `verdict`:
+
+- `not-satisfied` — the criterion is genuinely not met (e.g. `report-missing`): produce the Completion Report, then re-run this step.
+- `undetermined` — the evaluator could not judge (input / criterion / task-card problem, or the record could not be written): **not a pass**; report the evidence type and stop.
+- no new record (an input or criterion rejection writes none), or the last record's `project`/`change`/`task`/`phase`/`workflow` do not match this run: treat as `undetermined` — the judgment cannot be attributed to this run — and stop.
+
+Known limitation of the frozen V1 criterion: it asserts the report **file exists**, so a report
+produced by an earlier run also reads as `completed`. Do not present `completed` as proof that
+this run produced the report. Record in the diagnostic log: the report path, its mtime, this
+run's start time, and whether `mtime >= run start`. Flag a report older than the run; do not
+reinterpret the verdict to compensate for it.
+
 Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`. <!-- @keep -->
 
 Return Completion Report.
