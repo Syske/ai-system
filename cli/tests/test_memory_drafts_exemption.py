@@ -226,9 +226,20 @@ class SecurityGateStillAppliesTests(unittest.TestCase):
         self.assertIn("S1", {h[2] for h in findings([p])})
 
 
+def _git_repo_available():
+    """P112：无 .git 时 `git check-ignore` 恒失败，该断言应 SKIP。"""
+
+    r = subprocess.run(
+        ["git", "rev-parse", "--git-dir"],
+        cwd=str(REPO_ROOT), capture_output=True, text=True,
+    )
+    return r.returncode == 0
+
+
 class RepositoryHygieneTests(unittest.TestCase):
     """The Inbox must never reach the repository."""
 
+    @unittest.skipUnless(_git_repo_available(), "git work tree required")
     def test_drafts_is_git_ignored(self):
         r = subprocess.run(
             ["git", "check-ignore", "-q", "governance/memory/drafts/x.md"],

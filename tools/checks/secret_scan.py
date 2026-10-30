@@ -436,7 +436,19 @@ def check_secret_scan(c, files=None):
 
     - S1/S2/S3/S5 (critical) -> ERROR: Triage has no authority to release.
     - I1 (high) and S4 (low) -> WARN: must be adjudicated before promotion.
+
+    P112：全仓扫描的"仅跟踪集"保证依赖 `git ls-files`。Git 不可用时
+    `findings()` 退化为文件系统遍历——判据仍执行，但"只扫跟踪内容"这一
+    保证无法验证，故显式 SKIP 该腿，避免空判成 PASS（`files` 显式传入时
+    由调用方保证范围，不 SKIP）。
     """
+
+    if files is None and _tracked_rels() is None:
+        c.skip(
+            "secret_scan[coverage]",
+            "git unavailable (git ls-files failed) — tracked-set coverage "
+            "unverifiable; scan fell back to filesystem walk",
+        )
 
     hits = findings(files)
 

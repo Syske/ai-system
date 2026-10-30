@@ -28,6 +28,18 @@ from pre_commit_gate import (  # noqa: E402
 )
 
 
+def _git_repo_available():
+    """P112：无 .git（如 `git archive` 导出）时，git 依赖用例应 SKIP 而非失败。"""
+
+    import subprocess
+
+    r = subprocess.run(
+        ["git", "rev-parse", "--git-dir"],
+        cwd=str(REPO_ROOT), capture_output=True, text=True,
+    )
+    return r.returncode == 0
+
+
 class TestZoneMatch(unittest.TestCase):
 
     def test_zone_re_matches_english_discipline_zone(self):
@@ -45,6 +57,7 @@ class TestZoneMatch(unittest.TestCase):
         for path, expected in cases:
             self.assertEqual(bool(ZONE_RE.match(path)), expected, path)
 
+    @unittest.skipUnless(_git_repo_available(), "git work tree required")
     def test_git_repo_root(self):
         self.assertIsNotNone(git_repo_root())
         self.assertEqual(git_repo_root(), REPO_ROOT)
@@ -63,6 +76,7 @@ class TestRunChecks(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(lines, [])
 
+    @unittest.skipUnless(_git_repo_available(), "git work tree required")
     def test_clean_repo_not_blocked(self):
         # 无 zone staged 文件时，gate 不应阻塞（main 短路路径）
         from pre_commit_gate import main

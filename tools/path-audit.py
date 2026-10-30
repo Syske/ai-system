@@ -287,6 +287,16 @@ def main():
         help="Root to audit (default: the ai-system checkout). Any directory; "
              "non-ai-system roots are walked fully for .md/.yaml.",
     )
+    # P112：按可复现性切分审计范围。
+    #   repo       = 仅仓库内引用（Repository scope；跨根引用不属本层判定）
+    #   cross-root = 仅跨根引用（Environment scope；依赖 <workspace> 下的运行时根）
+    #   all        = 现状行为（默认，保持既有调用兼容）
+    parser.add_argument(
+        "--scope",
+        choices=("repo", "cross-root", "all"),
+        default="all",
+        help="Reference scope to audit (default: all).",
+    )
     args = parser.parse_args()
 
     root, ws_root = resolve_root(args.repo_root)
@@ -304,7 +314,8 @@ def main():
         rel = str(f.relative_to(ws_root))
 
         # 显式相对引用（./x）以文件目录为基准解析（P60 §5.3）
-        for m in DOT_REL_RE.finditer(text):
+        for m in (DOT_REL_RE.finditer(text)
+                  if args.scope != "cross-root" else ()):
 
             tok = m.group(0).rstrip(".,;:)`'\"*")
 
@@ -368,6 +379,9 @@ def main():
 
             if tok.startswith("../"):
 
+                if args.scope == "cross-root":
+                    continue
+
                 checked += 1
 
                 if not (f.parent / tok).resolve().exists():
@@ -391,9 +405,16 @@ def main():
             if not any(c.exists() for c in candidates):
                 if is_runtime_reference(tok):
                     continue
+                # P112：顶层目录不在仓库内 = 跨根引用（运行时根），按 scope 归属
+                cross_root = not (root / tok.split("/", 1)[0]).exists()
+                if args.scope == "repo" and cross_root:
+                    continue
+                if args.scope == "cross-root" and not cross_root:
+                    continue
                 missing.setdefault(tok, set()).add(rel)
 
-        for m in RETIRED_LAYOUT_RE.finditer(text):
+        for m in (RETIRED_LAYOUT_RE.finditer(text)
+                  if args.scope != "cross-root" else ()):
 
             tok = m.group(0).rstrip(".,;:)`'\"*")
 
@@ -413,7 +434,8 @@ def main():
             checked += 1
             missing.setdefault(tok, set()).add(rel)
 
-    for target, source in reports_markdown_link_errors(root):
+    for target, source in (reports_markdown_link_errors(root)
+                           if args.scope != "cross-root" else ()):
         checked += 1
         missing.setdefault(target, set()).add(source)
 
@@ -422,7 +444,8 @@ def main():
 
     print(
         f"files={len(files)} refs_checked={checked} "
-        f"placeholders={placeholders} known_debt={len(debt)}"
+        f"placeholders={placeholders} known_debt={len(debt)} "
+        f"scope={args.scope}"
     )
 
     print()

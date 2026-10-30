@@ -177,13 +177,17 @@ def _scan_field(c, rid, value, ctx):
             if core.startswith(ROOT_FRAME_PREFIXES):
                 agg["candidates"] += 1
                 agg["root_paths"].append(core)
-                _resolve_root_path(c, rid, core, ctx)
+                # P112：路径可达性属运行时腿；仓库腿只看格式与计数。
+                if ctx.get("leg") != "repo":
+                    _resolve_root_path(c, rid, core, ctx)
             elif len(parts) == 1 and core.startswith(INTERNAL_TOP_DIRS):
                 agg["candidates"] += 1
-                c.error(
-                    f"issue-pointers {rid}: root-frame violation "
-                    f"(missing top-level prefix): {core}"
-                )
+                # 根帧违例是书写格式问题，属仓库腿。
+                if ctx.get("leg") != "reachability":
+                    c.error(
+                        f"issue-pointers {rid}: root-frame violation "
+                        f"(missing top-level prefix): {core}"
+                    )
             elif len(parts) == 1 and "/" in core:
                 agg["candidates"] += 1
                 agg["relative"].append(core)
@@ -355,6 +359,34 @@ def _judge_record(c, rid, agg, ctx):
 def check_issue_pointers(c, root=None, ws_root=None):
     """Graded check; uncovered/undecidable are diagnostic counts only."""
 
+    _run_issue_pointers(c, root, ws_root, "all")
+
+
+def check_issue_pointers_repo(c, root=None, ws_root=None):
+    """Repository 腿：注册表解析、字段与计数一致性、根帧书写格式（不判可达性）。"""
+
+    _run_issue_pointers(c, root, ws_root, "repo")
+
+
+def check_issue_pointers_reachability(c, root=None, ws_root=None):
+    """Environment 腿：指针目标（logs/、projects/、worktrees/、提交）是否可达。"""
+
+    _run_issue_pointers(c, root, ws_root, "reachability")
+
+
+# 指针可达性依赖的工作区形态：`workspaces/` 存在，或 `projects/` 与 `repositories/`
+# 同时存在。只用 logs/ 之类的单目录存在性会误判（`/tmp/logs` 之类无关目录）。
+POINTER_RUNTIME_ROOTS = ("projects", "workspaces", "repositories")
+
+
+def _workspace_roots_present(ws_root):
+    from .base import workspace_present
+
+    return workspace_present(ws_root)
+
+
+def _run_issue_pointers(c, root, ws_root, leg):
+
     root = Path(root) if root else ROOT
     ws_root = Path(ws_root) if ws_root else root.parent
 
@@ -363,9 +395,22 @@ def check_issue_pointers(c, root=None, ws_root=None):
         c.warn("issue-pointers: reports/ISSUES.md not found, skipped")
         return
 
+    reachability = leg != "repo"
+
+    # 可达性腿依赖工作区根；缺失时**只**跳过该腿（leg="all" 时仓库腿照常执行）。
+    if reachability and not _workspace_roots_present(ws_root):
+        c.skip(
+            "issue_pointers[reachability]",
+            "workspace roots absent under %s (looked for %s)"
+            % (ws_root, ", ".join(POINTER_RUNTIME_ROOTS)),
+        )
+        reachability = False
+        if leg == "reachability":
+            return
+
     text = registry.read_text(encoding="utf-8", errors="replace")
     records = _parse_records(text)
-    ctx = {"root": root, "ws_root": ws_root, "unverifiable": 0}
+    ctx = {"root": root, "ws_root": ws_root, "unverifiable": 0, "leg": leg}
 
     fields_total = covered = uncovered = 0
     for rec in records:
@@ -381,10 +426,22 @@ def check_issue_pointers(c, root=None, ws_root=None):
                 covered += 1
             else:
                 uncovered += 1
-        _judge_record(c, rec["id"], agg, ctx)
+        if reachability:
+            _judge_record(c, rec["id"], agg, ctx)
 
+    if leg == "reachability":
+        print(
+            f"[INFO] issue-pointers[reachability]: "
+            f"unverifiable={ctx['unverifiable']}"
+        )
+        return
+
+    # 仓库腿的行与历史输出保持一致（含 unverifiable 仅当本调用同时跑了可达性腿）
+    tail = (
+        f" unverifiable={ctx['unverifiable']}"
+        if leg == "all" and reachability else ""
+    )
     print(
         f"[INFO] issue-pointers: records={len(records)} "
-        f"fields={fields_total} covered={covered} uncovered={uncovered} "
-        f"unverifiable={ctx['unverifiable']}"
+        f"fields={fields_total} covered={covered} uncovered={uncovered}{tail}"
     )

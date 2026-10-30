@@ -13,6 +13,7 @@ Run:
 
 import contextlib
 import io
+import re
 import subprocess
 import sys
 import tempfile
@@ -428,7 +429,7 @@ class TestRealRegistry(unittest.TestCase):
         checker = Checker()
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            issue_pointers.check_issue_pointers(checker)
+            issue_pointers.check_issue_pointers_repo(checker)
         info = buf.getvalue()
         text = (REPO_ROOT / "reports" / "ISSUES.md").read_text(
             encoding="utf-8")
@@ -451,7 +452,27 @@ class TestRealRegistry(unittest.TestCase):
         # completion-report；其中 mapper XML 位于未在本机检出的分支上，结构上
         # 不可判定。断言精确值仍是必要的：它把「指针解析能力」的变化暴露出来，
         # 但数值随注册表内容变化，登记新证据时须同步（2026-10-18）。
-        self.assertIn("unverifiable=4", info)
+        # P112：可达性腿在无工作区环境下 SKIP，其计数不应出现在仓库腿输出中。
+        self.assertNotIn("unverifiable=", info)
+
+    def test_reachability_leg_is_clean_or_skipped(self):
+        """P112：可达性腿要么真实执行且 0 error，要么因缺依赖 SKIP（不得假绿）。"""
+
+        checker = Checker()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            issue_pointers.check_issue_pointers_reachability(checker)
+        self.assertEqual([], checker.errors)
+        if checker.skips:
+            self.assertIn("workspace roots absent", checker.skips[0][1])
+            return
+        # P112：诊断计数随机器的工作区内容变化（`unverifiable` 精确断言属
+        # P112 明确排除项）。此处只校验「计数被报出且为整数」，真实门禁是
+        # 上面的 errors == []——否则 Repository 层无法跨机器移植。
+        info = buf.getvalue()
+        match = re.search(r"unverifiable=(\d+)", info)
+        self.assertIsNotNone(match, info)
+        self.assertGreaterEqual(int(match.group(1)), 0)
 
 
 class TestWiring(unittest.TestCase):
@@ -459,11 +480,12 @@ class TestWiring(unittest.TestCase):
     def test_registered_in_check_aggregate(self):
         aggregate = (REPO_ROOT / "tools" / "checks" / "__init__.py").read_text(
             encoding="utf-8")
-        self.assertIn(
-            "from .issue_pointers import check_issue_pointers", aggregate)
-        self.assertIn("check_issue_pointers(c)", aggregate)
+        self.assertIn("from .issue_pointers import (", aggregate)
+        self.assertIn("check_issue_pointers_repo", aggregate)
+        self.assertIn("check_issue_pointers_reachability", aggregate)
+        self.assertIn('"issue_pointers"', aggregate)
         entry = (REPO_ROOT / "tools" / "check.py").read_text(encoding="utf-8")
-        self.assertIn("Issue pointer frame", entry)
+        self.assertIn("issue_pointers", entry)
 
 
 if __name__ == "__main__":

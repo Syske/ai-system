@@ -232,6 +232,16 @@ class TestRealCorpus(unittest.TestCase):
     def test_baseline(self):
         results, skipped = dsa.audit(self.ROOT)
         by_id = {item.id: item for item in results}
+        # P112：本用例记录的是**本机参考语料**的基线。工作区根存在但不是该语料
+        # （空目录、别的机器的工作区）时不适用 → SKIP；同一语料下数字漂移仍 FAIL。
+        reference = {
+            "syskedown",
+            "pywechat-live-2608",
+            "202610-qa-housekeeping-optimization",
+            "202610-housekeeping-oss-backup-cleanup",
+        }
+        if not reference & set(by_id):
+            self.skipTest("reference workspace corpus absent (not a real-corpus env)")
         self.assertEqual(len(results), 9, "in-scope 数变化需人工复核作用域规则")
         self.assertEqual({item["reason"] for item in skipped}, {"no-cards", "archived"})
         self.assertEqual(by_id["syskedown"].context, "missing")

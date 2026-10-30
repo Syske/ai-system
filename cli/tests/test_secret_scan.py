@@ -401,6 +401,18 @@ def _neutralise(target):
 class RealRepositoryTests(unittest.TestCase):
     """The real repository must be clean, or the gate is unusable."""
 
+    def _require_tracked(self):
+        """P112：Git 不可用时"仅跟踪集"无法验证 → 覆盖断言腿 SKIP。
+
+        对应 `check_secret_scan` 的 SKIP 语义：不把"没验证"伪装成 PASS，
+        也不把"环境缺 git"判成 FAIL。扫描本体（findings）不受影响。
+        """
+
+        tracked = secret_scan._tracked_rels()
+        if tracked is None:
+            self.skipTest("git unavailable: tracked-set coverage unverifiable")
+        return tracked
+
     def test_zero_findings(self):
         hits = secret_scan.findings()
         if hits:
@@ -415,8 +427,7 @@ class RealRepositoryTests(unittest.TestCase):
         repository test would pass while nothing was actually scanned.
         """
 
-        tracked = secret_scan._tracked_rels()
-        self.assertIsNotNone(tracked, "git ls-files failed; scan coverage unknown")
+        tracked = self._require_tracked()
         self.assertGreater(
             len(tracked), 200,
             f"tracked set implausibly small ({len(tracked)}); scan is not covering the repo",
@@ -430,7 +441,7 @@ class RealRepositoryTests(unittest.TestCase):
         untracked until its first commit.
         """
 
-        tracked = secret_scan._tracked_rels() or set()
+        tracked = self._require_tracked()
         for rel in (
             "governance/policies/security-policy.md",
             "governance/memory/coding-memory.md",
@@ -442,7 +453,7 @@ class RealRepositoryTests(unittest.TestCase):
     def test_gitignored_build_artifact_is_not_scanned(self):
         """`__pycache__` and friends are never in the tracked set."""
 
-        tracked = secret_scan._tracked_rels() or set()
+        tracked = self._require_tracked()
         self.assertFalse(
             [t for t in tracked if "__pycache__" in t or t.endswith(".pyc")]
         )

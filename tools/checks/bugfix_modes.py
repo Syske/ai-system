@@ -125,50 +125,12 @@ def check_bugfix_modes(c):
                     f"{sorted(KNOWN_PLACEHOLDERS)})"
                 )
 
-        # 3. parser 解析可用（若配置）
-        parser = branch.get("parser") if isinstance(branch, dict) else None
-        if parser:
-            resolved = _resolve_parser(parser)
-            if resolved is None:
-                if _extensions_available():
-                    c.error(
-                        f"{CONFIG.name} [{name}]: parser '{parser}' "
-                        "does not resolve to an existing "
-                        f"extensions/<name>/scripts/{CONTRACT_SCRIPT}"
-                    )
-                else:
-                    c.warn(
-                        f"{CONFIG.name} [{name}]: parser '{parser}' not "
-                        f"verified — extensions/ unavailable (CI/env "
-                        "without the extensions repo); run extensions-init "
-                        "to provision"
-                    )
-            else:
-                _check_parser_contract(c, name, parser, resolved)
-
-        # 4. mr.provider 解析可用（若配置）
+        # 3/4. provider 解析与契约属运行时腿（P112 拆分：
+        #      check_bugfix_modes_providers，依赖 extensions/）。
         mr = mode.get("mr", {})
         provider = mr.get("provider") if isinstance(mr, dict) else None
-        if provider:
-            script = _resolve_mr_provider(provider)
-            if script is None:
-                if _extensions_available():
-                    c.error(
-                        f"{CONFIG.name} [{name}]: mr.provider '{provider}' "
-                        "does not resolve to an existing "
-                        f"extensions/<name>/scripts/{MR_SCRIPT}"
-                    )
-                else:
-                    c.warn(
-                        f"{CONFIG.name} [{name}]: mr.provider '{provider}' "
-                        f"not verified — extensions/ unavailable (CI/env "
-                        "without the extensions repo); run extensions-init "
-                        "to provision"
-                    )
-            else:
-                _check_mr_contract(c, name, provider, script)
 
-        # 5. mr 阶段依赖校验：phases 含 mr 必须有 mr.provider
+        # 5. mr 阶段依赖校验：phases 含 mr 必须有 mr.provider（纯配置，属仓库腿）
         if "mr" in phases and not provider:
             c.warn(
                 f"{CONFIG.name} [{name}]: phases contains 'mr' "
@@ -176,6 +138,56 @@ def check_bugfix_modes(c):
             )
 
     _check_active_mode(c, cfg)
+
+
+def check_bugfix_modes_providers(c):
+    """Environment 腿：parser / mr.provider 在 extensions/ 中是否可解析（P112 拆分）。
+
+    仓库腿（check_bugfix_modes）只判定配置结构与占位符；本腿才碰仓外扩展。
+    extensions/ 不可用时整腿 SKIP——不得把"无法验证"写成 WARN 混入基线。
+    """
+
+    if not _extensions_available():
+        c.skip(
+            "bugfix_modes[providers]",
+            "extensions/ unavailable (run extensions-init to provision)",
+        )
+        return
+
+    cfg = load_yaml(CONFIG)
+    if "__error__" in cfg or not isinstance(cfg.get("modes"), dict):
+        return
+
+    for name, mode in cfg["modes"].items():
+
+        if not isinstance(mode, dict):
+            continue
+
+        branch = mode.get("branch", {})
+        parser = branch.get("parser") if isinstance(branch, dict) else None
+        if parser:
+            resolved = _resolve_parser(parser)
+            if resolved is None:
+                c.error(
+                    f"{CONFIG.name} [{name}]: parser '{parser}' does not "
+                    f"resolve to an existing extensions/<name>/scripts/"
+                    f"{CONTRACT_SCRIPT}"
+                )
+            else:
+                _check_parser_contract(c, name, parser, resolved)
+
+        mr = mode.get("mr", {})
+        provider = mr.get("provider") if isinstance(mr, dict) else None
+        if provider:
+            script = _resolve_mr_provider(provider)
+            if script is None:
+                c.error(
+                    f"{CONFIG.name} [{name}]: mr.provider '{provider}' does "
+                    f"not resolve to an existing extensions/<name>/scripts/"
+                    f"{MR_SCRIPT}"
+                )
+            else:
+                _check_mr_contract(c, name, provider, script)
 
 
 def _configured_mode():

@@ -78,7 +78,7 @@ last_findings:
   报告 maintenance/MAINTENANCE-2026-10-26.md；next_maintenance 保持 2026-11-01（Scope 驱动不重置节奏）。
 - >-
   **weekly 巡检（2026-10-25，Scope = 系统状态确认 + 决策负担样本 + A+ 就绪依据）**：
-  资格考 5/5（metrics/maintenance-exam-20261025-175848.json）；全工具门禁绿（lint 0-0-199
+  资格考 5/5（本机 metrics 快照，2026-10-25 17:58）；全工具门禁绿（lint 0-0-199
   基线持平、path 0 broken、proposal-audit 0/0、extensions 干净同步）；指标与 10-22 快照
   零漂移；健康分 13/13=100 HEALTHY（playbooks 与 checklists 两维 N/A 不计分母）。一致性抽查
   10 项全过（八节结构 16/16、注册表最小性 17 文件无回潮、Runtime 引用全存在、Next 链闭合、
@@ -93,7 +93,7 @@ last_findings:
   reports/maintenance/MAINTENANCE-2026-10-25-weekly.md；机器级观察仅入本机诊断日志。
 - >-
   **on-demand 提案清点（2026-10-25，Scope = 近期立案记录实施条件评估）**：资格考 5/5
-  （metrics/maintenance-exam-20261025-135850.json）；quick-check OK(0)；maintain-delta
+  （本机 metrics 快照，2026-10-25 13:58）；quick-check OK(0)；maintain-delta
   CHANGED（cli、config、reports、templates、tools）→ 执行建议子集 proposal-audit。
   核心结论：唯一具备实施条件的开放提案 = P102（P1 已验收 2026-10-23，下一阶段 P2
   运行事件契约待独立授权）；P103 用户 2026-10-23 已裁定 Implemented 但 cb00cb2 仅落库
@@ -227,7 +227,7 @@ last_findings:
   `exclude=memory/drafts`（P71 Inbox 草稿不再计入），`git log --diff-filter=D` 无 governance 删除记录。
   门禁：check.py PASS(2 warning) · repo-lint 0-0-**199** · path-audit 0 broken · quick-check OK ·
   extensions-lint 0 error/**1 warning** · language-gate PASS(0.47) · 资格考 5/5
-  （`metrics/maintenance-exam-20261019-185145.json`）。P71 五计数 0/0/0/0/0（Inbox 空），运行分母 +0
+  （本机 metrics 快照，2026-10-19 18:51）。P71 五计数 0/0/0/0/0（Inbox 空），运行分母 +0
   （最新仪表化日志仍 `review-20261015-214611.md`），快照已追加。一致性抽查 8 项：7 过，仅提案存量遗留
   （15 开放提案 + 4 open item）。报告 reports/maintenance/MAINTENANCE-2026-10-19-on-demand-extensions.md（索引已登记）。
   **on-demand 不重置周检节奏**：next_maintenance 保持 2026-10-26。

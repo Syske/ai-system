@@ -263,14 +263,38 @@ def check_repo_lint(c):
         )
 
 
-def check_path_audit(c):
+def check_path_audit(c, scope="all"):
+    """Path dependency audit.
+
+    `scope`（P112）：`all` 保持既有行为；`repo` 只判仓库内引用（Repository 腿）；
+    `cross-root` 只判跨根引用（Environment 腿），工作区缺失时整腿 SKIP。
+    """
+
     audit = ROOT / "tools" / "path-audit.py"
 
     if not audit.exists():
         c.warn("tools/path-audit.py not found, skipped")
         return
 
-    out, rc = _run_gate_tool([sys.executable, str(audit)], c, "path-audit")
+    label = "path-audit" if scope == "all" else f"path-audit[{scope}]"
+
+    if scope == "cross-root":
+        ws_root = ROOT.parent
+        from .base import workspace_present
+
+        if not workspace_present(ws_root):
+            c.skip(
+                label,
+                "workspace absent under %s (looked for workspaces/, or "
+                "projects/ + repositories/)" % ws_root,
+            )
+            return
+
+    cmd = [sys.executable, str(audit)]
+    if scope != "all":
+        cmd += ["--scope", scope]
+
+    out, rc = _run_gate_tool(cmd, c, label)
 
     if out is None:
         return
@@ -421,8 +445,47 @@ def check_workflow_command_audit(c, root=None):
         c.warn(f"wfc-audit: {w}")
 
 
-def check_cli_tests(c):
-    """CLI service unit tests (C1 test base) must pass."""
+# P112：显式声明依赖外部运行时资源（JDK/JDT 工具链、extensions/、工作区、
+# Gate 运行链）的测试模块。默认：新模块进 Repository；只有确证依赖外部资源的
+# 才登记到本清单。清单必须与磁盘实际模块对齐（陈旧/拼错即 ERROR）。
+ENV_DEPENDENT_TEST_MODULES = frozenset({
+    "test_capability_matrix",
+    "test_d2_6_integration",
+    "test_gate_runner",
+    "test_gate_runner_cli",
+    "test_gate_runner_faults",
+    "test_machine_calls",
+    "test_n5_single_result",
+    "test_prompt_contract",
+    "test_skip_semantics",
+    "test_source_scope",
+})
+
+
+def _test_module_plan(tests_dir):
+    """返回 (仓库腿模块, 运行时腿模块, 未分类, 陈旧声明)。
+
+    仓库腿 = 磁盘上的全部测试模块 − 运行时清单 → **新模块默认进 A**，
+    结构上不存在"被静默排除"的模块；未分类恒为空集，但保留该出口以便
+    将来引入第三种归属时失败而非静默。
+    """
+
+    discovered = sorted(p.stem for p in tests_dir.glob("test_*.py"))
+    runtime = [m for m in discovered if m in ENV_DEPENDENT_TEST_MODULES]
+    repo = [m for m in discovered if m not in ENV_DEPENDENT_TEST_MODULES]
+    unclassified = [
+        m for m in discovered if m not in set(repo) | set(runtime)
+    ]
+    stale = sorted(ENV_DEPENDENT_TEST_MODULES - set(discovered))
+    return repo, runtime, unclassified, stale
+
+
+def check_cli_tests(c, selection="all"):
+    """CLI service unit tests (C1 test base) must pass.
+
+    `selection`（P112）：`all` 保持既有行为（单次 discover）；`repo`/`runtime`
+    只跑对应腿的模块，使缺失工具链的机器上运行时腿可被单独判定。
+    """
 
     tests_dir = ROOT / "cli" / "tests"
     if not tests_dir.exists():
@@ -430,8 +493,50 @@ def check_cli_tests(c):
         c.error("cli/tests not found —— 测试门禁无法执行")
         return
 
+    if selection == "all":
+        cmd = [sys.executable, "-m", "unittest", "discover", "-s", str(tests_dir)]
+    else:
+        repo_mods, runtime_mods, unclassified, stale = _test_module_plan(tests_dir)
+        if unclassified:
+            c.error(
+                "cli tests: unclassified test modules (neither repo nor runtime): "
+                + ", ".join(unclassified)
+            )
+        if stale:
+            c.error(
+                "cli tests: runtime module list names modules that do not exist: "
+                + ", ".join(stale)
+            )
+        targets = repo_mods if selection == "repo" else runtime_mods
+        if not targets:
+            return
+        if selection == "runtime":
+            # 运行时测试环境 = extensions/ + 至少一个工作区根（projects/ 或
+            # workspaces/）。缺失即整腿 SKIP，避免在干净克隆上产生"环境缺失假红"。
+            ws_root = ROOT.parent
+            missing = []
+            if not (ws_root / "extensions").exists():
+                missing.append("extensions/")
+            if not ((ws_root / "projects").exists()
+                    or (ws_root / "workspaces").exists()):
+                missing.append("projects/ or workspaces/")
+            if missing:
+                c.skip(
+                    f"cli_tests[{selection}]",
+                    "runtime test environment absent under %s (missing %s)"
+                    % (ws_root, ", ".join(missing)),
+                )
+                return
+        print(
+            f"[INFO] cli tests[{selection}]: modules={len(targets)} "
+            f"(repo={len(repo_mods)}, runtime={len(runtime_mods)})"
+        )
+        cmd = [sys.executable, "-m", "unittest"] + [
+            f"cli.tests.{m}" for m in targets
+        ]
+
     result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", str(tests_dir)],
+        cmd,
         capture_output=True,
         text=True,
         timeout=180,
@@ -440,7 +545,7 @@ def check_cli_tests(c):
 
     out = result.stdout + result.stderr
     if result.returncode != 0:
-        c.error("cli tests failed:\n" + out[-2000:])
+        c.error(f"cli tests[{selection}] failed:\n" + out[-2000:])
 
 
 def check_outputs_convention(c):

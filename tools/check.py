@@ -3,39 +3,40 @@ r"""check.py — System integrity + runnability gate (thin entrypoint).
 
 Run after any ai-system modification:
 
-    python tools/check.py
+    python tools/check.py                      # 等价 --scope=all（默认）
+    python tools/check.py --scope=repo         # Repository 检查
+    python tools/check.py --scope=environment  # Environment 检查
 
-Validates:
-1. Python sources compile and all CLI modules import
-2. config/menu.yaml structure and referential integrity
-3. config/workflow-registry.yaml chain (config -> workflow -> runtime)
-4. Command files (aic-* prefix, kebab-case, no opsx- remnants)
-5. Prompt build smoke: every registered workflow and command builds a prompt
-6. Wizard dry-run: the config-driven target menu builds without a TTY
-7. tools/repo-lint.py passes (BLOCKER/ERROR == 0)
-8. governance/memory structure, entry format, language, and index
-9. tools/path-audit.py reports no broken path references
-10. Every tools/*.py is registered in tools/README.md
-11. ADR integrity: numbering, status, date, sections, README registry
-12. Workflow definition size <= 100 lines (RFC-0003 gate)
-13. CLI service unit tests pass (C1 test base)
-14. Workflow/command audit: dangling command refs, menu registration
-15. bugfix-modes.yaml availability: modes/phases/template/parser resolve,
-    and the active `bugfix.mode` in the merged environment config is registered
-16. Phase contract: frontmatter `phases` vs runtime Phase headings, activation
-    expressions, pass_criterion references, declared artifacts (P76)
-17. reports/ ownership: every entry matches a declared category pattern;
-    business artifacts rejected (P74)
-18. Issue pointer frame: reports/ISSUES.md source/evidence pointers resolve
-    under the unified ai-workspace root frame; code evidence locators are
-    verified in the declared repository's checkout (P91)
-19. Identity desensitization: tracked content must not name the local machine
-    (host name / user name) — use <machine-id> / <user>
+P112：33 条检查按**依赖边界**分为两个 scope（依赖分类，不是执行阶段，也不是
+质量等级；`environment` 不代表重要性更低）：
 
-The check logic lives in `tools/checks/` submodules; this file keeps the
-documented command entrypoint stable.
+Repository（依赖仓库可携带、可复现的内容；`git clone` 副本内应 0 error）：
+config_yaml / jdt_ignore / compile / imports / tuple_return_arity /
+tests_collected / menu / hidden_registry / registry / runtime_attribution /
+next_sections / workflow_size / frontmatter_consistency / branch_parser /
+commands / outputs_convention / build / wizard_dry_run / repo_lint /
+tools_readme / workflow_command_audit / proposal_audit / memory /
+protected_paths / adr / phase_contract / reports_scope / desensitize，
+加上 4 条混合检查的 Repository 腿与 2 条需 `git` 的检查：
+- cli_tests[repo]：除显式环境依赖模块外的全部测试
+- path_audit[repo]：仓库内路径引用
+- bugfix_modes[repo]：配置结构 / 阶段 / 占位符（不含 provider 解析）
+- issue_pointers[repo]：注册表解析、字段与计数一致性、根帧书写格式
+- secret_scan：内容扫描；`git ls-files` 不可用时其"仅跟踪集"覆盖腿 SKIP
+- protected_paths：`git` 不可用时删除检测腿受限（沿用既有 WARN）
 
-Exit code 0 = pass, 1 = failures (system may be unrunnable).
+Environment（依赖仓库之外的运行环境、工作区资源或机器状态）：
+- cli_tests[runtime]：显式声明的环境依赖测试模块
+- path_audit[cross-root]：跨根引用（依赖 `<workspace>` 下的运行时根）
+- bugfix_modes[providers]：`extensions/` 中的 parser / mr.provider 解析
+- issue_pointers[reachability]：`logs/`、`projects/`、`worktrees/`、提交可达性
+
+外部依赖缺失时该腿 **SKIP(原因)**：不计 error、不计 warning、不计 PASS，
+且在汇总行与每层统计中显式可见。依赖存在时照常真实执行，失败即 FAIL。
+
+`--lane=a|b|all` 是兼容别名（曾对外发布），映射为 repo / environment / all。
+
+Exit code: 0 = pass, 1 = failures, 2 = 参数错误（argparse）。
 """
 
 import sys
@@ -53,8 +54,32 @@ sys.path.insert(0, str(_TOOLS_DIR))
 from checks import run_all
 
 
-def main():
-    return run_all()
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="System integrity + runnability gate (P112 scopes).",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--scope",
+        choices=("repo", "environment", "all"),
+        default=None,
+        help="repo = repository-only checks; environment = runtime checks; "
+             "all = both (default)",
+    )
+    group.add_argument(
+        "--lane",
+        choices=("a", "b", "all"),
+        default=None,
+        help="compatibility alias for --scope (a=repo, b=environment)",
+    )
+    args = parser.parse_args(argv)
+
+    scope = args.scope or {"a": "repo", "b": "environment"}.get(
+        args.lane, "all"
+    )
+    return run_all(scope=scope)
 
 
 if __name__ == "__main__":
