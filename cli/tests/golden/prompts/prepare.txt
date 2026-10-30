@@ -159,17 +159,17 @@ Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-prepare.md (re
 
 ## Phase Contract
 
-Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`); `Criterion` = the completion condition declared by the workflow (verbatim; `—` = none declared — do not infer one).
 
-| # | Phase | Activation | Declares |
-|---|---|---|---|
-| 1 | Requirement Collection | always | — |
-| 2 | Repository Analysis | always | — |
-| 3 | Architecture Analysis | always | — |
-| 4 | Dependency Analysis (on-demand) | always | — |
-| 5 | Impact Analysis | always | — |
-| 6 | Risk Assessment (on-demand) | always | — |
-| 7 | Readiness Assessment | always | — |
+| # | Phase | Activation | Declares | Criterion |
+|---|---|---|---|---|
+| 1 | Requirement Collection | always | — | — |
+| 2 | Repository Analysis | always | — | — |
+| 3 | Architecture Analysis | always | — | — |
+| 4 | Dependency Analysis (on-demand) | always | — | — |
+| 5 | Impact Analysis | always | — | — |
+| 6 | Risk Assessment (on-demand) | always | — | — |
+| 7 | Readiness Assessment | always | — | — |
 
 ## Optional External Capabilities
 Optional registered external skills (use on demand):

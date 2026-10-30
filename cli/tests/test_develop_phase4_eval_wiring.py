@@ -34,8 +34,16 @@ class TestPhase4CallsTheEvaluator(unittest.TestCase):
 
     def test_calls_the_existing_evaluator(self):
         self.assertIn("tools/contract-eval.py", self.p4)
-        # 不得引入第二套判定器
-        self.assertEqual(len(re.findall(r"tools/[a-z-]*eval[a-z-]*\.py", self.p4)), 1)
+        # 不得引入第二套判定器；也不得把同一条调用复制成两处（B1/Q2 后本段新增
+        # 了 @keep 要求行，它们只能**引用**脚本，不得再起一条 `python3 …` 调用）。
+        self.assertEqual(
+            set(re.findall(r"tools/[a-z-]*eval[a-z-]*\.py", self.p4)),
+            {"tools/contract-eval.py"},
+        )
+        self.assertEqual(
+            len(re.findall(r"python3 ai-system/tools/contract-eval\.py", self.p4)), 1,
+            "Phase 4 必须恰有一条可执行调用，其余只允许引用",
+        )
 
     def test_all_cli_arguments_are_explicit_and_exist(self):
         """六个参数必须显式给出，且必须都是 argparse 里真实存在的选项。"""
@@ -75,16 +83,34 @@ class TestPhase4CallsTheEvaluator(unittest.TestCase):
 
 
 class TestWiringStaysOutOfThePrompt(unittest.TestCase):
-    """接线靠 runtime 按需读取，不得把指令塞进骨架化 prompt 抬高预算。"""
+    """B1/Q2 边界：判定**要求**进 prompt，判定**规则正文**仍只在 runtime 全文。
 
-    def test_prompt_stays_within_budget_and_does_not_embed_the_calls(self):
+    本类替换了 S-a 时期的断言「prompt 不得出现 contract-eval」。那条断言把「指令
+    按需读取」当成优化，实际后果是 Phase 4 判定在提示词中完全不可见（H1 根因：
+    contract-eval 生产记录 6 条 / logs 中 develop 运行 34 次，近一个月 0 条）。
+    新边界更窄也更具体：要求行必须在，完整调用块与三态表必须不在。
+    """
+
+    def test_requirement_is_delivered_but_full_rules_are_not(self):
         import sys
         sys.path.insert(0, str(REPO))
         from cli.services.prompt_builder import PromptBuilder
 
         prompt = PromptBuilder().build("develop", {})
-        self.assertLess(len(prompt), 9000)
-        self.assertNotIn("contract-eval", prompt)
+        # 要求：必须执行 + 必须记录 command/verdict
+        self.assertIn("tools/contract-eval.py", prompt)
+        self.assertIn("Before reporting completion", prompt)
+        # 规则正文：只允许在 runtime 全文里按需读取
+        for rule_body in (
+            "contract-eval.jsonl",
+            "never from parsing stdout",
+            "mtime >= run start",
+            "earlier run also reads as `completed`",
+        ):
+            self.assertNotIn(rule_body, prompt, f"判定规则正文不得进 prompt: {rule_body}")
+        # 预算护栏：要求行约 800 字符 + criterion 列约 150；完整 Phase 4 正文约
+        # 4.5K——一旦整段塞回 prompt，长度会跳到 13K 以上。
+        self.assertLess(len(prompt), 9800, f"prompt 膨胀到 {len(prompt)} 字符")
 
 
 if __name__ == "__main__":

@@ -158,16 +158,16 @@ Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-code-review.md
 
 ## Phase Contract
 
-Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`); `Criterion` = the completion condition declared by the workflow (verbatim; `—` = none declared — do not infer one).
 
-| # | Phase | Activation | Declares |
-|---|---|---|---|
-| 1 | Target Resolution | always | — |
-| 2 | Scope Definition | always | — |
-| 3 | Code Review | always | — |
-| 4 | Baseline Comparison | always | — |
-| 5 | Finding Classification | always | — |
-| 6 | Review Report | always | — |
+| # | Phase | Activation | Declares | Criterion |
+|---|---|---|---|---|
+| 1 | Target Resolution | always | — | — |
+| 2 | Scope Definition | always | — | — |
+| 3 | Code Review | always | — | — |
+| 4 | Baseline Comparison | always | — | — |
+| 5 | Finding Classification | always | — | — |
+| 6 | Review Report | always | — | — |
 
 
 

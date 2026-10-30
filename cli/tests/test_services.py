@@ -23,6 +23,9 @@ from cli.services.prompt_builder import PromptBuilder  # noqa: E402
 
 ROOT = REPO_ROOT
 
+# 骨架化提示词体积上限（理由与历次调整见 test_workflow_prompt_skeletonized）。
+PROMPT_BUDGET = 9300
+
 
 class TestMenuConfig(unittest.TestCase):
     """MenuConfig: YAML loading, i18n, command_fields resolution."""
@@ -97,9 +100,14 @@ class TestPromptBuilder(unittest.TestCase):
         # 见 reports/proposals/P103 §5.2/附一）后自 8000 调整；非漂移豁免。
         # prepare 双钉（2026-10-26）：prepare 曾超限 65 字符无测试覆盖
         # （P105-A2 注入后 9764），维护收尾修复后一并钉住。
-        self.assertLess(len(prompt), 9000)
+        #
+        # 9000 → 9300（B1/Q1，2026-10-31）：Phase Contract 表新增必需的
+        # `Criterion` 列（每个 Phase 行 +4 字符，另加表头/caption）。实测同根
+        # 增量 release +168、prepare +192，改后 9049 / 9136 超旧上限；判据仍是
+        # “骨架化后远小于全量 runtime”（release 全文 ~16K，骨架 ~9K）。
+        self.assertLess(len(prompt), PROMPT_BUDGET)
         prepare_prompt = self.pb.build(workflow="prepare", context={})
-        self.assertLess(len(prepare_prompt), 9000)
+        self.assertLess(len(prepare_prompt), PROMPT_BUDGET)
 
     def test_workflow_prompt_prefix_stable(self):
         # 同一工作流不同输入 → 前缀稳定（缓存优化：静态前置/动态后置）

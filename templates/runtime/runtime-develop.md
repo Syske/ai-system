@@ -439,6 +439,12 @@ Generate:
 
 ## Phase 4 — Completion
 
+Before reporting completion, run the P79 judgment — never self-assess: <!-- @keep -->
+- Run `ai-system/tools/contract-eval.py` exactly as this Phase's full section specifies; take every argument from this run's artifacts and never invent ids or paths. <!-- @keep -->
+- Judge from the exit code and machine record only: not run, failed, missing evidence, or `undetermined` must never be reported as `completed`. <!-- @keep -->
+- Record the exact command and the resulting verdict in the Completion Report; no recorded verdict = not run. <!-- @keep -->
+- Verdict semantics stay single-sourced in P79 Result Contract V1 (`reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`); never restate or reinterpret them. <!-- @keep -->
+
 Verify:
 
 - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])

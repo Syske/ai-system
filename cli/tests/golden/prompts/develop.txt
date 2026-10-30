@@ -124,6 +124,11 @@ Phase headings of the runtime (read the referenced file when executing a phase):
   Execute Implement Skill (skills/implement/SKILL.md).
     Outcome recorded in the per-run diagnostic log.
 ## Phase 4 — Completion
+  Before reporting completion, run the P79 judgment — never self-assess:
+  - Run `ai-system/tools/contract-eval.py` exactly as this Phase's full section specifies; take every argument from this run's artifacts and never invent ids or paths.
+  - Judge from the exit code and machine record only: not run, failed, missing evidence, or `undetermined` must never be reported as `completed`.
+  - Record the exact command and the resulting verdict in the Completion Report; no recorded verdict = not run.
+  - Verdict semantics stay single-sourced in P79 Result Contract V1 (`reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`); never restate or reinterpret them.
   Verify:
     - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
   Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`.
@@ -139,14 +144,14 @@ Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-develop.md (re
 
 ## Phase Contract
 
-Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`).
+Execution map. `Activation` defaults to `always`; a `WHEN` condition gates conditional Phases; `Declares` = artifacts the Phase is directly responsible for (per `governance/policies/phase-contract.md`); `Criterion` = the completion condition declared by the workflow (verbatim; `—` = none declared — do not infer one).
 
-| # | Phase | Activation | Declares |
-|---|---|---|---|
-| 1 | Resolve Development Context | always | — |
-| 2 | Planning | always | — |
-| 3 | Invoke Implement Skill | always | — |
-| 4 | Completion | always | — |
+| # | Phase | Activation | Declares | Criterion |
+|---|---|---|---|---|
+| 1 | Resolve Development Context | always | — | — |
+| 2 | Planning | always | — | — |
+| 3 | Invoke Implement Skill | always | — | — |
+| 4 | Completion | always | — | Completion Report for <task> exists (workspaces/<project>/openspec/changes/<change>/completion-reports/<task>-completion-report.md) |
 
 
 

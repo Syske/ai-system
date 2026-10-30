@@ -70,6 +70,21 @@ def _declares_list(raw):
     return [x.strip().strip("\"'`") for x in s.strip("[]").split(",") if x.strip()]
 
 
+def _criterion_cell(raw):
+    """Render a declared `pass_criterion` as one Markdown table cell.
+
+    Verbatim by contract (P76 ownership + P79 semantics): the only
+    transformation allowed is table hygiene — pipes are escaped and the value
+    is collapsed onto one line, because a raw pipe would split the row and a
+    newline would break the table. No truncation, no rephrasing, no default:
+    a missing criterion is `—`, never an invented one.
+    """
+    s = " ".join((raw or "").split())
+    if not s:
+        return "—"
+    return s.replace("|", "\\|")
+
+
 class PromptBuilder:
 
     def __init__(self, root=None, environment=None):
@@ -224,6 +239,13 @@ class PromptBuilder:
         Markdown stays the execution spec ("how"). Rendered unconditionally
         (never skeletoned) — the whole point is that it must always be visible.
 
+        The `Criterion` column renders `pass_criterion` **verbatim** when the
+        workflow declares one, so the completion condition reaches the agent
+        even though the Runtime Skeleton drops Phase bodies. It never derives,
+        rewrites or invents a criterion: a workflow without one renders `—`,
+        and the criterion's semantics stay owned by the workflow frontmatter
+        (P76) and P79 — this column is a delivery channel, not a second source.
+
         Returns an empty string when the workflow declares no contract, so a
         runtime without one degrades to the previous behaviour.
         """
@@ -242,10 +264,12 @@ class PromptBuilder:
             "",
             "Execution map. `Activation` defaults to `always`; a `WHEN` condition "
             "gates conditional Phases; `Declares` = artifacts the Phase is "
-            "directly responsible for (per `governance/policies/phase-contract.md`).",
+            "directly responsible for (per `governance/policies/phase-contract.md`); "
+            "`Criterion` = the completion condition declared by the workflow "
+            "(verbatim; `—` = none declared — do not infer one).",
             "",
-            "| # | Phase | Activation | Declares |",
-            "|---|---|---|---|",
+            "| # | Phase | Activation | Declares | Criterion |",
+            "|---|---|---|---|---|",
         ]
 
         for entry in phases:
@@ -254,9 +278,11 @@ class PromptBuilder:
             activation = entry.get("activation", "") or "always"
             declares = entry.get("declares", "")
             artifacts = _declares_list(declares)
+            criterion = entry.get("pass_criterion", "").strip()
             lines.append(
                 f"| {pid} | {name} | {activation} | "
-                f"{', '.join(artifacts) if artifacts else '—'} |"
+                f"{', '.join(artifacts) if artifacts else '—'} | "
+                f"{_criterion_cell(criterion)} |"
             )
 
         return "\n".join(lines)
