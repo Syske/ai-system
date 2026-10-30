@@ -162,8 +162,12 @@ Load project-level configuration.
 
 Sources:
 
-- workspaces/{project_id}/runtime/contexts/project-context.yaml
+- workspaces/{project_id}/contexts/project-context.yaml
 - {workspace_root}/repositories/{service_id}.yaml (technology per service)
+
+If the Project Context cannot be read, stop and report the missing artifact —
+never continue with an empty context (an empty context silently drops the
+service/branch/standard facts the later phases depend on).
 
 Do not duplicate technology information in project context.
 
