@@ -139,28 +139,41 @@ def average_skill_size(root):
 
 
 def get_frontmatter_quality(root):
-    skills_dir = root / SKILLS_SUBDIR
-    if not skills_dir.exists():
+    """Frontmatter quality over the same skill set as `count_skills`.
+
+    R3 (2026-11-02): the enumeration here used to be a first-level
+    `skills_dir.iterdir()`. That counted the `skills/architecture/` container
+    directory as a skill whose entrypoint is missing, while silently dropping
+    the 7 nested skills under it — 33 valid / 1 missing against `count_skills`
+    reporting 40. Both now read `tools/skill_index.py`, the repository's single
+    definition of a skill (containers are not skills; nested skills are).
+    """
+
+    import skill_index
+
+    skills, _containers = skill_index.skill_dirs(root)
+
+    if not skills:
         return {"valid": 0, "missing": 0, "no_desc": 0}
 
     valid = 0
     missing = 0
     no_desc = 0
 
-    for skill_dir in skills_dir.iterdir():
-        if not skill_dir.is_dir():
+    for skill_dir in skills:
+
+        path = skill_index.find_entrypoint(skill_dir)
+
+        if path is None:  # defensive: skill_dirs only yields dirs with an entry
+            missing += 1
             continue
-        for name in ("skill.md", "SKILL.md"):
-            path = skill_dir / name
-            if path.exists():
-                content = path.read_text(encoding="utf-8")
-                if re.match(r"^---\s*\n.*?\n---", content, re.DOTALL):
-                    valid += 1
-                    if "description:" not in content:
-                        no_desc += 1
-                else:
-                    missing += 1
-                break
+
+        content = path.read_text(encoding="utf-8")
+
+        if re.match(r"^---\s*\n.*?\n---", content, re.DOTALL):
+            valid += 1
+            if "description:" not in content:
+                no_desc += 1
         else:
             missing += 1
 

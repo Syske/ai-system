@@ -267,6 +267,54 @@ class TestGovernanceCountExcludesInbox(unittest.TestCase):
         self.assertEqual(rm.collect_metrics(self.root)["governance"]["count"], 3)
 
 
+class TestFrontmatterQualitySingleEnumeration(unittest.TestCase):
+    """R3 (2026-11-02): frontmatter 质量统计必须与 `count_skills` 同口径。
+
+    缺陷：原实现用 `skills_dir.iterdir()` 只扫第一层 —— 容器目录（自身无
+    SKILL.md）被计为 missing，其下嵌套技能被漏计（实测 33 valid / 1 missing
+    vs `count_skills` 的 40）。修复后两处都读 `tools/skill_index.py`。
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        # get_frontmatter_quality → `import skill_index`（同 tools/ 目录）
+        sys.path.insert(0, str(TOOLS))
+        self.addCleanup(sys.path.remove, str(TOOLS))
+
+        skills = self.root / "skills"
+        (skills / "leaf").mkdir(parents=True)
+        (skills / "leaf" / "SKILL.md").write_text(
+            "---\nname: leaf\ndescription: d\n---\nbody\n", encoding="utf-8"
+        )
+        (skills / "no-desc").mkdir()
+        (skills / "no-desc" / "SKILL.md").write_text(
+            "---\nname: no-desc\n---\n", encoding="utf-8"
+        )
+        (skills / "bad").mkdir()
+        (skills / "bad" / "SKILL.md").write_text("# no frontmatter\n", encoding="utf-8")
+        (skills / "group" / "nested").mkdir(parents=True)
+        (skills / "group" / "nested" / "SKILL.md").write_text(
+            "---\nname: nested\ndescription: d\n---\n", encoding="utf-8"
+        )
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_container_not_counted_as_missing_nested_counted(self):
+        rm = _load("repo-metrics")
+        self.assertEqual(
+            rm.get_frontmatter_quality(self.root),
+            {"valid": 3, "missing": 1, "no_desc": 1},
+        )
+
+    def test_same_denominator_as_count_skills(self):
+        rm = _load("repo-metrics")
+        n_skills, _names = rm.count_skills(self.root)
+        quality = rm.get_frontmatter_quality(self.root)
+        self.assertEqual(n_skills, quality["valid"] + quality["missing"])
+
+
 class TestQuickCheckSeverityCollection(unittest.TestCase):
     """quick-check 严重度采集（2026-09-21 外部盲检 T4）。
 
