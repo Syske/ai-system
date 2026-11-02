@@ -102,6 +102,7 @@
 | [P108](proposals/P108-WRITING-LEVERS-ABSORPTION.md) | writing-for-agents 写作杠杆吸收（skill-author 增补式派生）：完成判据 clarity×demand / 信息层级阶梯 / 剪枝 no-op·cache·sediment / leading words+negation 四杠杆入 design.md + 校验规则 #11；含二次核查矩阵（11 主张：8 确认 / 修正 A·B·C / 1 证据强度限定）— **Proposed** | 2026-10-28 |
 | [P109](proposals/P109-TASK-ITEM-CONTRACT.md) | 任务项契约入库落地（Task Item Contract v0.13 Approved 规范基线）：稳定 ID `(C-nn)` 卡内唯一退役不复用 + 四类型编写期标注（section 不决定类型）+ 四态卡片状态机（unnumbered/suspect/nonconforming/conforming）+ 按 ID 定位更新协议（只翻括号、异常即停、更新器不判完成）；分四阶段 S1-S4 各自验证回滚，不批量迁移历史卡、P79/P62/P104 零变更 — **Implemented**（S1-S4 四段完成：模板 `7b6939f` / 生成侧 `48c2e92` / 消费侧 `e589ee2` / 检查器 `1f5ff10`；V5 观察契约 2 周期起算） | 2026-10-28 |
 | [P110](proposals/P110-USER-SUGGESTION-EVALUATION.md) | develop 用户建议评估与实施控制纪律（跨工作流决策质量诊断后首点落地）：三态评估结论（adopt/reject/defer + 证据/影响/验证方式）+ P97 D-DECIDE/D-EFFECT 边界细化（用户技术效果主张走 D-EFFECT，方向偏好走 D-DECIDE）+ 与 Validation gate 衔接；跨工作流诊断 18/18 缺口实测，develop 首点落地，prepare/spec/bugfix 留扩展候选 — **Proposed** | 2026-10-28 |
+| [P111](proposals/P111-MENU-LONG-LIST-VIEWPORT.md) | 菜单长列表视口跟随（CLI 长列表可达性）：窗口随选中项滑动 + 全量编号；pty 实证交互态不可达（↓12→index2、数字14→3）· 7 个主流实现取证（窗口默认 7–10、无页码跳转）· P1 视口 / P2 动态高度 | 2026-10-30 |
 | [P112](proposals/P112-CHECK-PORTABILITY-SCOPES.md) | check.py 可移植性分层（Repository / Environment）：干净副本 8 error vs 本机 0 error · 33 条全覆盖分类 · 4 处混合检查拆分 · SKIP 语义 · 干净副本 Repository 层 0 error 不变量 | 2026-10-30 |
 | [P41](proposals/P41-TR5-SECTION1-SEMANTICS.md) | tr5 脚本健壮性批次：§1 语义特判 + §18 工时 4-8h 自动校验 + tr4_url 技改降级 info（服务名正则项已失效）— **Implemented** 2026-09-21（extensions 6d8a176） | 2026-08-26 |
 | [P42](proposals/P42-TR5-TEMPLATE-SKELETON.md) | tr5 templates 缺 markdown 骨架（新增 19 节骨架模板 + SKILL 拷贝指引）— **Implemented（2026-10-14；真实样例构建/解析/校验通过）** | 2026-08-26 |
@@ -232,6 +233,7 @@
 | 类型 | 主题 | 日期 | 文件 | 遗留待办 |
 |------|------|------|------|----------|
 | Assessment | check.py 可移植性诊断（运行时检查污染 ai-system）：干净仓库副本 **8 error vs 本机 0 error**；33 条目中 5 类依赖仓外状态（3 类 FAIL / 2 类 WARN）；两处实体病灶（`config/maintenance.yaml` 引用机器本地 metrics、`test_secret_scan` 依赖未跟踪文件）；建议按可复现性分 Lane A/B，判据=干净副本 0 error | 2026-10-30 | `assessments/CHECK-PORTABILITY-ASSESSMENT-2026-10-30.md` | 分层待立案；断言/归因另立一批 |
+| Assessment | 菜单长列表交互立案（分页可行性）：现状实测（技能 42/上限20、`Projects` 回退 81/上限10、20 项帧高 24 行=终端 24 行）· 7 个主流实现取证（窗口默认 7–10、无页码跳转）· 裁定视口跟随 P1 / 动态高度 P2 / 否决抬高上限与 fzf 式重写 / 页键不排期 | 2026-10-30 | `assessments/MENU-LONG-LIST-ASSESSMENT-2026-10-30.md` | P1+P2 待实施授权；P3 不排期 |
 | Review | 外部盲检（qwen3.8-max + kimi-k2.7-code 双评委 · 7 包 12 pass · 278 发现 → 30 核验 KEEP / 2 REJECT / 2 REVISE） | 2026-10-25 | `assessments/EXTERNAL-BLIND-REVIEW-2026-10-25.md` | §六 路由：6 项立即小修候选 + 6 项提案候选（fail-open 收敛 / 双源对账 / skills 无测试）；§五 长尾未裁决清单 |
 | Assessment | Registry Governance V1 立案前调研（方案 B / V1 分层交付 / Q1–Q8 推荐裁定；14 节报告） | 2026-10-14 | `assessments/REGISTRY-GOVERNANCE-V1-REPORT.md` | 已立案 → P89（Proposed，2026-10-14）；待评审（Q2–Q6 细节 · Q9 退出码测量纪律） |
 | Review | P79 D2 集成契约审查（runtime-develop Gate 执行链只读审查 + D2-2 冻结设计；Stage 6 单点结论） | 2026-09-30 | `proposals/P79-D2-INTEGRATION-REVIEW.md` | —（D2 收口 Complete；N4/N3a/N3b 已随缺陷族闭合、A2 冻结、D1/N2 转 V2） |

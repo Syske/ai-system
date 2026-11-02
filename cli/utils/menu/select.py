@@ -37,6 +37,28 @@ def _visible_indices(options, selectable, filter_buf, max_visible=None):
     ]
 
 
+def _truncation_hint(shown, total):
+    """Text shown when max_visible hides part of the list ('' when none).
+
+    The interactive frame only renders `visible` indices, so without this line
+    hidden options are invisible AND unannounced (2026-10-30: the project menu
+    capped at 10 dropped 5 of 15 workspaces off-screen with no indication).
+
+    Callers must skip it while a filter is active: `shown` is then the match
+    count, not a truncation, and "type a keyword to filter" would be nonsense
+    (mirrors multi.py's `and not filter_buf` guard).
+    """
+
+    if shown >= total:
+
+        return ""
+
+    return _t(
+        'menu.hint_truncated',
+        '… 共 {n} 个，当前仅显示 {m} 个；输入关键字可过滤全部'
+    ).format(n=total, m=shown)
+
+
 def _handle_filter_key(key, filter_buf):
     """Base capability — filter editing keys.
 
@@ -227,6 +249,12 @@ def _interactive(title, options, default, allow_skip, header, note=None, max_vis
             else:
 
                 body.append(_paint(opt, False))
+
+        hint = _truncation_hint(len(visible), len(selectable)) if not filter_buf else ""
+
+        if hint:
+
+            body.append(hint)
 
         body.append("")
 

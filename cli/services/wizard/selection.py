@@ -130,12 +130,15 @@ class WizardSelection:
             f"{options[default]}"
         )
 
+        # 20 而不是 10：工作区目录已达 13 个（+2 个固定入口 = 15 项），10 会把
+        # 排序靠后的真实项目（pywechat-live-2608 / syskedown）挤出首屏；交互菜单
+        # 只渲染 visible 子集，用户无从得知后面还有项目（2026-10-30 实测）。
         idx = choose(
             "Project — select the working project",
             options,
             default,
             header=header,
-            max_visible=10
+            max_visible=20
         )
 
         if idx is BACK:

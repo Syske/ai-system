@@ -244,7 +244,10 @@ class TestRealCorpus(unittest.TestCase):
             self.skipTest("reference workspace corpus absent (not a real-corpus env)")
         self.assertEqual(len(results), 9, "in-scope 数变化需人工复核作用域规则")
         self.assertEqual({item["reason"] for item in skipped}, {"no-cards", "archived"})
-        self.assertEqual(by_id["syskedown"].context, "missing")
+        # 2026-10-30：syskedown 的上下文产物由回填补齐（此前只有 ADR-0008 的
+        # project.yaml 映射文件），断言随之从 missing 改为 valid——基线变更来自
+        # 被修掉的缺陷本身，不是放宽判定。
+        self.assertEqual(by_id["syskedown"].context, "valid")
         self.assertEqual(by_id["pywechat-live-2608"].context, "missing")
         self.assertEqual(by_id["pywechat-live-2608"].branches, "legacy")
         self.assertEqual(len(by_id["pywechat-live-2608"].branch_legacy), 3)
