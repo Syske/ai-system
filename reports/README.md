@@ -161,15 +161,9 @@
 | [P65](proposals/P65-C2-PROFILE-SEMANTICS.md) | C2 格式 profile 语义边界与校准（`lineSplit=120` 被自身 `alignment=0` 越过；`join_wrapped_lines=false` 仅覆盖二元/条件表达式）— **Implemented** 2026-09-21（A 语义边界固化 + D 豁免治理〔理由 + 180 天复核告警〕；**B 否决**（差异 +55%~+109%）、**C1 否决**（导出与仓内 profile byte-identical）；根因＝**引擎表达力缺口**；C2 记为按需备选） | 2026-09-21 |
 | [P66](proposals/P66-CR-CHANGE-IMPACT-DERIVE.md) | code-review / change-impact 重复追问项目与分支（容器已记录服务与各自分支；P57 单候选契约只认字面量 `Branch` 而实际字段为 `Branch Mapping`/`Base Branch`→ 从未生效）— **Implemented** 2026-09-21（A 容器派生〔Projects/覆盖项/默认值〕+ C 全服务预填；**P57 契约改为类别匹配**；新增 opt-in 目标集防覆盖 `scan`；+11 测试）| 2026-09-21 |
 | [R4-HANDOVER-2026-09-23](assessments/R4-HANDOVER-2026-09-23.md) | **R4 残债交接文档**（盲检收尾：已完成清单 / **剩余 8 项逐条修复指引 + 验证方式** / 已判定不做项 / R3 措辞 52 条 / 未关闭提案 / 门禁命令与基线 / 本会话踩坑清单 / 记录位置）—— 供新会话无损接续 | 2026-09-23 |
-
-| [P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE](proposals/P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE.md) | 补齐迁移后分类索引 | — |
-| [P79-D2-INTEGRATION-REVIEW](proposals/P79-D2-INTEGRATION-REVIEW.md) | 补齐迁移后分类索引 | — |
-| [P79-V1-AUDIT](proposals/P79-V1-AUDIT.md) | 补齐迁移后分类索引 | — |
-| [SPOTLESS-FORMAT-GATE-PROPOSAL](proposals/SPOTLESS-FORMAT-GATE-PROPOSAL.md) | 补齐迁移后分类索引 | — |
-| [P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE](proposals/P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE.md) | 补齐迁移后分类索引 | — |
-| [P79-D2-INTEGRATION-REVIEW](proposals/P79-D2-INTEGRATION-REVIEW.md) | 补齐迁移后分类索引 | — |
-| [P79-V1-AUDIT](proposals/P79-V1-AUDIT.md) | 补齐迁移后分类索引 | — |
-| [SPOTLESS-FORMAT-GATE-PROPOSAL](proposals/SPOTLESS-FORMAT-GATE-PROPOSAL.md) | 补齐迁移后分类索引 | — |
+| [P23](proposals/P23-CROSS-PLATFORM-MAINTENANCE-GOVERNANCE.md) | 跨平台（Linux/WSL + Windows）混合维护治理约定 — **Implemented** | 2026-08-14 |
+| [P79-D2](proposals/P79-D2-INTEGRATION-REVIEW.md) | D2 Integration Contract Review（只读审查） | 2026-09-30 |
+| [P79-V1](proposals/P79-V1-AUDIT.md) | V1 Gate Runtime —— 契约一致性审计报告 | 2026-09-30 |
 
 ---
 
