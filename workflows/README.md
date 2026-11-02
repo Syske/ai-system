@@ -135,14 +135,15 @@ Every workflow file must contain these sections, in this order:
 
 1. Purpose — one responsibility, one sentence
 2. Runtime — runtime template path
-3. Preconditions — what must exist before start
-4. Inputs — Required / Optional
-5. Context — minimal load set; loading order **Task Card → Specification → Contracts → Applied
+3. Phases — phase contract (`workflow.phases`); body must match the Runtime Phase structure
+4. Preconditions — what must exist before start
+5. Inputs — Required / Optional
+6. Context — minimal load set; loading order **Task Card → Specification → Contracts → Applied
    Standards → Repository** (single source: `governance/CONTEXT_LOADING.md`; a workflow may load a
    specialised tail — e.g. `verify` loads Scenarios — without reordering the first three)
-6. Outputs — generated artifacts
-7. Exit Criteria — Success / Stop conditions
-8. Next — downstream workflow or None
+7. Outputs — generated artifacts
+8. Exit Criteria — Success / Stop conditions
+9. Next — downstream workflow or None
 
 Optional sections (inserted after Purpose when needed, do not reorder required sections):
 
