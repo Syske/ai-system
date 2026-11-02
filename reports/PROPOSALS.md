@@ -22,11 +22,12 @@
 | Implemented | AIC 决策简报与交付链决策纪律(A+ 路径 A1-A3) | 2026 | `proposals/P105-AIC-DECISION-BRIEFING.md` |
 | Approved | 待决聚合只读视图(proposal-audit 聚合输出 + 仓外快照) | 2026 | `proposals/P106-PENDING-DECISION-AGGREGATE-VIEW.md` |
 | Proposed | retro 会话复盘→环境资产回路吸收（skill-source 派生扩展） | 2026 | `proposals/P107-RETRO-ABSORPTION.md` |
-| Implemented | check.py 可移植性分层（Repository 仓库检查 / Environment 运行环境检查；干净副本 Repository 层 0 error 不变量） | 2026 | `proposals/P112-CHECK-PORTABILITY-SCOPES.md` |
 | Proposed | writing-for-agents 写作杠杆吸收（skill-author 增补式派生） | 2026 | `proposals/P108-WRITING-LEVERS-ABSORPTION.md` |
 | Implemented | 任务项契约（Task Item Contract v0.13）入库落地 | 2026 | `proposals/P109-TASK-ITEM-CONTRACT.md` |
 | Implemented | Skill Optimizer 网络思想吸收（SkillOpt / DSPy / TextGrad / Claude skill-creator） | 2026 | `proposals/P11-SKILL-OPTIMIZER-ABSORPTION.md` |
 | Approved | develop 用户建议评估与实施控制纪律（跨工作流决策质量诊断后首点落地） | 2026 | `proposals/P110-USER-SUGGESTION-EVALUATION.md` |
+| Proposed | 菜单长列表视口跟随（CLI 长列表可达性） | 2026 | `proposals/P111-MENU-LONG-LIST-VIEWPORT.md` |
+| Implemented | check.py 可移植性分层（Lane A 仓库检查 / Lane B 运行时检查） | 2026 | `proposals/P112-CHECK-PORTABILITY-SCOPES.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |
