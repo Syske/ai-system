@@ -142,6 +142,42 @@ class TestSkillEnumerationSingleSource(unittest.TestCase):
         self.assertEqual(set(metric_names), self.names)
         self.assertEqual(metric_count, len(self.names))
 
+    def test_cli枚举与单一来源一致(self):
+        """H1（2026-11-02 周检）：`cli.services.skill_scan` 必须用同一枚举。
+
+        四个工具走 `tools/skill_index.py`，但 CLI 侧 `_skills_in` 曾只扫第一层，
+        容器 `skills/architecture/` 整枝被跳过 → 7 个技能菜单不可达（34/40）。
+        这里按**路径集合**比较（不只比数量），并以容器下嵌套技能的存在性
+        作为回归锚点：两套枚举再次漂移时该断言失败。
+        """
+        from cli.services.skill_scan import scan as scan_skills
+
+        scanned = {
+            Path(s["path"]).resolve()
+            for s in scan_skills(str(REPO_ROOT), include_local=False)
+            if s["source"] == "core"
+        }
+        expected = {
+            Path(SKILL_INDEX.find_entrypoint(p)).resolve()
+            for p in self.skills
+        }
+
+        self.assertEqual(scanned, expected)
+        self.assertEqual(len(scanned), len(self.skills))
+
+    def test_cli枚举_容器下嵌套技能全部可枚举(self):
+        """容器目录（无 SKILL.md）下的技能必须逐个出现在 CLI 枚举结果里。"""
+        from cli.services.skill_scan import scan as scan_skills
+
+        names = {
+            s["name"] for s in scan_skills(str(REPO_ROOT), include_local=False)
+            if s["source"] == "core"
+        }
+        nested = {p.name for p in self.skills if p.parent.name in self.container_names}
+
+        self.assertTrue(nested)
+        self.assertEqual(nested - names, set())
+
 
 if __name__ == "__main__":
     unittest.main()

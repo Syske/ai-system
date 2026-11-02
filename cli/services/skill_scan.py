@@ -120,15 +120,75 @@ def _read_frontmatter(skill_path):
     }
 
 
-def _skills_in(root):
-    """Yield skill metadata dicts for skills directly under root."""
+_SKILL_INDEX_CACHE = {}
+
+
+def _skill_index(ai_root):
+    """Load `<ai-system>/tools/skill_index.py` — the single enumeration source.
+
+    The CLI is installed as the `aic` package (`pyproject.toml` includes only
+    `cli*`), so `tools/` is not importable as a module when `aic` runs outside
+    the repository. The file is therefore loaded by path from the ai-system
+    root, memoized per root.
+    """
+
+    key = str(_realpath(ai_root))
+
+    cached = _SKILL_INDEX_CACHE.get(key)
+
+    if cached is not None:
+        return cached
+
+    import importlib.util
+
+    path = Path(key) / "tools" / "skill_index.py"
+
+    spec = importlib.util.spec_from_file_location(
+        "aic_skill_index", path
+    )
+
+    module = importlib.util.module_from_spec(spec)
+
+    spec.loader.exec_module(module)
+
+    _SKILL_INDEX_CACHE[key] = module
+
+    return module
+
+
+def _skill_entrypoints(root, ai_root=None):
+    """Yield SKILL.md paths under `root`.
+
+    The ai-system skill tree (`<ai_root>/skills`) is enumerated by
+    `tools/skill_index.py` — the repository's single definition of a skill,
+    which expands **container** directories (a directory without an entrypoint
+    that only holds sub-skills, e.g. `skills/architecture/`) into their nested
+    skills. Without it the launcher silently dropped all 7 `architecture/`
+    skills (34/40 discoverable, 2026-11-02 maintenance finding H1).
+
+    Every other root (extensions / global / local) keeps the historical
+    depth-1 scan: those trees are not part of this enumeration contract and
+    their loading behaviour must not change.
+    """
 
     root = _realpath(root)
 
-    if not root.is_dir():
-        return
+    if ai_root is not None:
 
-    seen_names = set()
+        index = _skill_index(ai_root)
+
+        ai = _realpath(ai_root)
+
+        if (index.resolve_root(ai) / index.SKILLS_SUBDIR) == root:
+
+            for leaf in index.skill_dirs(ai)[0]:
+
+                entry = index.find_entrypoint(leaf)
+
+                if entry is not None:
+                    yield entry
+
+            return
 
     for child in sorted(root.iterdir()):
 
@@ -137,8 +197,21 @@ def _skills_in(root):
 
         skill_md = child / "SKILL.md"
 
-        if not skill_md.exists():
-            continue
+        if skill_md.exists():
+            yield skill_md
+
+
+def _skills_in(root, ai_root=None):
+    """Yield skill metadata dicts for skills under root."""
+
+    root = _realpath(root)
+
+    if not root.is_dir():
+        return
+
+    seen_names = set()
+
+    for skill_md in _skill_entrypoints(root, ai_root):
 
         meta = _read_frontmatter(skill_md)
 
@@ -263,7 +336,7 @@ def scan(root, environment=None, include_local=True):
         environment
     ).items():
 
-        for name, meta, path in _skills_in(source_root):
+        for name, meta, path in _skills_in(source_root, root):
             add(meta, path, source)
 
     # 内置源（平台标准路径）：global = ~/.agents/skills
