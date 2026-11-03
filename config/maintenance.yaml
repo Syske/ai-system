@@ -23,6 +23,36 @@ mode: on-demand
 next_maintenance: '2026-11-09'   # weekly +7d 不变（11-02 weekly 已跑，本轮为 on-demand 扩展专项）
 last_findings:
 - >-
+  四项 WARN 收敛专项（2026-11-03，on-demand，零生产代码修改/零提交/零删除）：W1 2026-11-02 A1/A2 未提交风险
+  **已消除**——三批次分离（A1/A2 18 文件@11-02 / ISSUES.md@10-30 / 本轮 4 项@11-03），两层备份
+  outputs/maintain/261103-a1a2-uncommitted-backup/（整仓快照 24M + tracked.patch + 2 tar + 证据副本 + 清单 +
+  ATTRIBUTION 还原手册），11 项验证全过（diff -r 零差异 / fsck exit0 / patch 对干净 HEAD apply --check OK /
+  重建体 23/23 sha256 字节一致 / 双份 sha256sum -c 全 OK / 源仓 UNCHANGED）。W2 根因 repo-metrics.py:251 裸截断写
+  + 日期名由调用方给定 → 已复现（同日两轮剩 1 文件、round1 哈希丢失）；最小修复 34 行单文件、零消费者改动，
+  隔离目录验证 3 轮全保留 + canonical=最新 + 同内容不产噪声 + 真实 maintain-report.metrics_diff_section 选中同日历史
+  作上期；**未落地**（tools/ 属 P72 保护）。W3 根因 issue 侧无 status 词表校验（issue-policy:71 有词表、
+  proposal-audit.scan_issues 纯解析）→ 3 条 fixed（…）被判未关闭，开放数虚高 3（15→真实 12）；方案 A 数据合规化 /
+  B 加 WARN 校验 / C 静默归一化不采纳，推荐 B→A；**未实施**。W4 reports/README.md 7 行孤儿记录落在「维护纪律」之后
+  （表外，目标文件全存在=结构缺陷非死链），reports/ 属 ai-system-body 保护类 → 迁移 dry-run 清单已列待确认。
+  门禁持平：quick-check OK(0) / check.py 0e/2w / path 0 broken / language-gate PASS 0.72。
+  **待决策 4 项**：D-W1 提交 A1/A2（推荐是）/ D-W2 应用 metrics patch（推荐是）/ D-W3 B→A（推荐）/ D-W4 迁移 7 行（推荐是）。
+  origin/main 仍领先 16 提交未推送（独立授权项）。next_maintenance 保持 2026-11-09
+- >-
+  on-demand 深研究专项（2026-11-03，Scope=`deepseek-ai/dsh-superagent-prototype` @`6337fc8` 源码级架构研究，全程只读）：
+  资格考 5/5；工具门禁全绿（quick-check OK(0) / repo-lint 0-0-185 new 0 / path 1,110 refs 0 broken /
+  workflow-command-audit 0-0-0 / check.py repo 33 项 0e/2w + environment 4 项 0/0 / proposal-audit 0 err 索引刷新零 diff /
+  prompt 16-16 188,242 字符 / context 18.1% GREEN）；一致性抽查 8/8 过。
+  研究结论：5 条证实（非事件驱动=事务型领域核心+持久化副作用队列；Router/Worker 分离真实但边界是提示词；
+  Task/Session 靠工单自持状态+Assignment 世代+会话按 ticketId 常驻解耦；外部副作用无程序化去重；安全是默认值非边界）
+  + 4 条推翻（事件驱动 / 有 Watchdog / Ticket≅task-run / Outbox≅通知）。借鉴分类：可直接 3（内容派生幂等身份、
+  单一派生阶段函数、结构化 Report 最小面）/ 需适配 2 / 暂不 3 / 不建议 4。
+  WARN 4：①2026-11-02 A1/A2 实现与 6 份报告从未进入任何提交（仅存本机工作树）；②同日两次 run 共用
+  metrics/maintain-{date}.json 致本轮覆盖早间快照；③ISSUES.md 3 条 status 混入自由文本破坏状态聚合（待确认）；
+  ④reports/README.md 末尾 7 行维护记录落在「维护纪律」之后（表格外孤儿行，P72 保护路径待确认迁回）。
+  待用户决策 3：D-A 内容派生幂等身份是否列入 P109 增补（推荐是）/ D-B phase activation 求值是否先做只读统计
+  （推荐先统计不立项）/ D-C 是否提交 A1/A2 批次（推荐提交）。交叉验证声明：此前 DeepSeek 调研原文在工作区 0 命中，
+  §11 为对 AIC 已归档判断的重建比对。未创建提案、未启动实施。next_maintenance 保持 2026-11-09（on-demand 不重置周检节奏）
+- >-
   on-demand 扩展专项（2026-11-03，Scope=`extensions/hotfix-test-doc`，按上游 `coolcollege-skills` @`79a4eca`
   「优化模板内容：新增配置文件格式契约」对齐）：delta **NO_CHANGES**（ai-system 自 11-02 无提交）→ 不跑全量审计。
   已修（文档，脚本零改动）：①表格规范 8 → **10 表**（v21 新增七-b 灰度/线上配置表），补两张表规格、
