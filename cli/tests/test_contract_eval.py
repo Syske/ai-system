@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract Evaluator V1 tests (P79 §9.1, `reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`).
+"""Contract Evaluator tests (P79 §9.1 V1 + MVP-0/A2 criterion extension).
 
 Three of these tests exist to fail if a load-bearing property regresses, and
 each is written so that it would pass anyway under a weaker implementation:
@@ -11,8 +11,13 @@ each is written so that it would pass anyway under a weaker implementation:
 - `test_criterion_comes_from_the_workflow_not_the_caller` — a caller-supplied
   criterion would void the Phase Contract.
 
+MVP-0/A2 changed the Phase-4 **verdict semantics** (report-only → three-legged
+completion evidence). Tests that asserted "a report alone is completed" were
+the encoding of the defect ISSUE-20261030-01 reports, so they now assert the
+conjunction; every V1 *property* test is retained unchanged in intent.
+
 Layout is built in a temp workspace, so no test depends on the real repository
-except the two that read the real `workflows/develop.md`.
+except the ones that read the real `workflows/develop.md`.
 
 Run:
     python3 -m unittest cli.tests.test_contract_eval
@@ -25,6 +30,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,6 +44,24 @@ PROJ = "p1"
 CHG = "c1"
 TASK = "T-001"
 
+# 一张 Code Work 轴已全部勾选的 Task Card（MVP-0 要求的形态）。
+CARD_COMPLETE = (
+    "# Card\n\n"
+    "**完成定义**（**Code Work 轴**）：\n\n"
+    "- [x] item one\n"
+    "- [x] item two\n\n"
+    "**外部动作**（**External Work 轴**）：\n\n"
+    "- [ ] deploy\n\n"
+    "## Notes\n"
+)
+
+# 同一张卡，保留一项 Code Work 未勾选。
+CARD_INCOMPLETE = CARD_COMPLETE.replace("- [x] item two", "- [ ] item two")
+
+
+def _gate_passed(**_kw):
+    return {"classification": "passed", "parsed": {"decision": "pass"}, "diagnostics": {}}
+
 
 class Fixture:
     """A workspace with a change tree; `with_task` controls what exists."""
@@ -47,20 +71,33 @@ class Fixture:
         self.base = self.ws / ce.REL_PREFIX / PROJ / "openspec" / "changes" / CHG
         (self.base / "tasks" / "cards").mkdir(parents=True, exist_ok=True)
         (self.base / "completion-reports").mkdir(parents=True, exist_ok=True)
+        (self.base / "tasks" / "plans").mkdir(parents=True, exist_ok=True)
+        self.src = self.ws / "src"
+        self.src.mkdir(parents=True, exist_ok=True)
 
-    def with_task(self, task=TASK, card=True, report=True, report_name=None):
+    def with_task(self, task=TASK, card=True, report=True, report_name=None,
+                  plan=True, card_text=None):
         if card:
-            (self.base / "tasks" / "cards" / f"{task}.md").write_text("card", encoding="utf-8")
+            (self.base / "tasks" / "cards" / f"{task}.md").write_text(
+                card_text if card_text is not None else CARD_COMPLETE,
+                encoding="utf-8")
         if report:
             name = report_name or f"{task}-completion-report.md"
             (self.base / "completion-reports" / name).write_text("r", encoding="utf-8")
+        if plan:
+            (self.base / "tasks" / "plans" / f"{task}-plan.md").write_text(
+                "p", encoding="utf-8")
         return self
 
-    def run(self, project=PROJ, change=CHG, task=TASK):
+    def run(self, project=PROJ, change=CHG, task=TASK, srcs=None,
+            gate=None, shape="completion-evidence", kind=None):
         ws, failure = ce.resolve_inputs(self.ws, project, change, task)
         if failure is not None:
             return failure
-        return ce.evaluate(ws, project, change, task)
+        gate = gate or _gate_passed
+        with mock.patch("cli.services.machine_calls.invoke_gate_runner", gate):
+            return ce.evaluate(shape, kind, ws, project, change, task,
+                               [str(self.src)] if srcs is None else srcs)
 
 
 class VerdictTests(unittest.TestCase):
@@ -75,7 +112,7 @@ class VerdictTests(unittest.TestCase):
     def test_report_present_is_completed(self):
         res = self.fx.with_task().run()
         self.assertEqual(res["verdict"], "completed")
-        self.assertEqual(res["evidence"][-1]["type"], "report-found")
+        self.assertEqual(res["evidence"][-1]["type"], "completion-evidence-found")
 
     def test_report_absent_is_not_satisfied(self):
         res = self.fx.with_task(report=False).run()
@@ -101,9 +138,9 @@ class VerdictTests(unittest.TestCase):
         """
 
         self.fx.with_task("T-001").with_task("T-002").with_task("T-003")
-        # T-011 gets a Card but no report: the scenario under test is
-        # "sibling reports must not stand in for this task's own".
-        (self.fx.base / "tasks" / "cards" / "T-011.md").write_text("c", encoding="utf-8")
+        # T-011 有卡但无报告：本用例要测的是
+        # 「兄弟报告不得代替本任务自己的报告」。
+        (self.fx.base / "tasks" / "cards" / "T-011.md").write_text(CARD_COMPLETE, encoding="utf-8")
         res = self.fx.run(task="T-011")
         self.assertEqual(res["verdict"], "not-satisfied")
         self.assertNotEqual(res["verdict"], "completed")
@@ -194,13 +231,24 @@ class InputContractTests(unittest.TestCase):
 class CriterionContractTests(unittest.TestCase):
     """The criterion is read from the Workflow Contract, never injected."""
 
-    def test_real_workflow_criterion_resolves(self):
-        text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "4")
-        self.assertIsNone(failure)
-        self.assertEqual(text, ce.KNOWN_CRITERION)
+    def test_every_develop_phase_criterion_resolves(self):
+        for phase in ("2", "3", "4"):
+            with self.subTest(phase=phase):
+                spec, text, failure = ce.resolve_criterion(REPO_ROOT, "develop", phase)
+                self.assertIsNone(failure, f"phase {phase} 判据未注册：{failure}")
+                self.assertIn(text, ce._CRITERIA)
+                self.assertIsNotNone(spec)
 
-    def test_real_workflow_criterion_matches_the_constant(self):
-        """If the frontmatter text drifts, the constant must be revisited.
+    def test_phase_1_has_no_criterion_by_design(self):
+        """Phase 1 produces no artifact; the gap is recorded, not invented."""
+
+        _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "1")
+        self.assertIsNotNone(failure)
+        self.assertEqual(failure["verdict"], "undetermined")
+        self.assertEqual(failure["evidence"][-1]["type"], "criterion-missing")
+
+    def test_real_workflow_criterion_matches_the_registry(self):
+        """If the frontmatter text drifts, the registry must be revisited.
 
         Equality is the point: an edited criterion must not be silently
         evaluated as something else.
@@ -212,21 +260,36 @@ class CriterionContractTests(unittest.TestCase):
         fm, _ = _frontmatter(
             (REPO_ROOT / "workflows" / "develop.md").read_text(encoding="utf-8")
         )
-        entry = [e for e in _parse_phases(fm) if e.get("id") == "4"]
-        self.assertEqual(len(entry), 1)
-        self.assertEqual(entry[0]["pass_criterion"], ce.KNOWN_CRITERION)
+        for entry in _parse_phases(fm):
+            text = (entry.get("pass_criterion") or "").strip()
+            if not text:
+                continue
+            with self.subTest(phase=entry["id"]):
+                self.assertIn(text, ce._CRITERIA,
+                              f"phase {entry['id']} 前联文本未注册，判定将是 criterion-invalid")
 
     def test_edited_criterion_is_invalid_never_a_fallback(self):
-        _text, failure = ce.resolve_criterion(REPO_ROOT / "cli", "develop", "4")
+        _spec, _text, failure = ce.resolve_criterion(REPO_ROOT / "cli", "develop", "4")
         self.assertIsNotNone(failure)
         self.assertEqual(failure["evidence"][-1]["type"], "criterion-missing")
 
+    def test_unregistered_text_is_criterion_invalid(self):
+        """A registered-file criterion with unknown text is `criterion-invalid`."""
+
+        saved = dict(ce._CRITERIA)
+        ce._CRITERIA.clear()
+        try:
+            _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "4")
+            self.assertEqual(failure["evidence"][-1]["type"], "criterion-invalid")
+        finally:
+            ce._CRITERIA.update(saved)
+
     def test_unknown_phase_is_criterion_missing(self):
-        _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "99")
+        _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "99")
         self.assertEqual(failure["evidence"][-1]["type"], "criterion-missing")
 
     def test_unknown_workflow_is_criterion_missing(self):
-        _text, failure = ce.resolve_criterion(REPO_ROOT, "nosuch", "4")
+        _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "nosuch", "4")
         self.assertEqual(failure["evidence"][-1]["type"], "criterion-missing")
 
     def test_evaluate_signature_takes_no_criterion(self):
@@ -295,7 +358,7 @@ class PersistenceContractTests(unittest.TestCase):
     def test_evidence_is_ordered_and_last_is_decisive(self):
         self.assertIn("record-unwritable", ce.EVIDENCE_TYPES)
         self.assertIn("LAST entry is decisive", ce.__doc__ or "")
-        # and the behaviour, not just the prose
+        # 同时验证行为，而不只验证散文
         res = {"verdict": "not-satisfied",
                "evidence": [{"type": "report-missing"}]}
         failed = {"verdict": "undetermined",
@@ -373,9 +436,15 @@ class EvidenceContractTests(unittest.TestCase):
         """Guards a type existing that no code path can produce."""
 
         matrix = {
+            # V1
             "criterion-missing", "criterion-invalid", "input-missing",
             "task-card-missing", "report-missing", "report-found",
             "record-unwritable", "evaluator-error",
+            # MVP-0/A2 —— 判据扩展
+            "plan-missing", "plan-found",
+            "card-incomplete", "card-undetermined",
+            "gate-blocked", "gate-not-executed", "gate-passed",
+            "source-scope-unresolved", "completion-evidence-found",
         }
         self.assertEqual(set(ce.EVIDENCE_TYPES), matrix)
 
@@ -403,10 +472,13 @@ class ExitContractTests(unittest.TestCase):
                     import io as _io
                     from contextlib import redirect_stdout as _rs
                     buf = _io.StringIO()
-                    with _rs(buf):
+                    with _rs(buf), mock.patch(
+                            "cli.services.machine_calls.invoke_gate_runner",
+                            _gate_passed):
                         code = ce.main([
                             "--workspace", tmp, "--project", PROJ,
                             "--change", CHG, "--task", task,
+                            "--src", str(fx.src),
                         ])
                     self.assertEqual(code, expected)
                     self.assertIn(code, (0, 1))
@@ -517,14 +589,14 @@ class ShortCircuitTests(unittest.TestCase):
             ce.evaluate = original
 
     def test_criterion_invalid_branch_is_observable(self):
-        saved = ce.KNOWN_CRITERION
-        ce.KNOWN_CRITERION = "a different criterion"
+        saved = dict(ce._CRITERIA)
+        ce._CRITERIA.clear()
         try:
-            _t, failure = ce.resolve_criterion(REPO_ROOT, "develop", "4")
+            _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "4")
             self.assertEqual(failure["evidence"][-1]["type"], "criterion-invalid")
         finally:
-            ce.KNOWN_CRITERION = saved
-        self.assertIsNone(ce.resolve_criterion(REPO_ROOT, "develop", "4")[1])
+            ce._CRITERIA.update(saved)
+        self.assertIsNone(ce.resolve_criterion(REPO_ROOT, "develop", "4")[2])
 
     def test_record_unwritable_never_yields_completed(self):
         """The false pass this suite was written to catch."""

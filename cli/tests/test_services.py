@@ -24,7 +24,49 @@ from cli.services.prompt_builder import PromptBuilder  # noqa: E402
 ROOT = REPO_ROOT
 
 # 骨架化提示词体积上限（理由与历次调整见 test_workflow_prompt_skeletonized）。
-PROMPT_BUDGET = 9300
+# 9300 → 9600（MVP-0/A2，2026-11-02）：develop 的 Phase Contract 新增三个判据
+# （P2 plan / P3 gate-set / P4 三腿合取），实测 develop 8904 → 9536（+632）。
+# 同时把 develop 纳入钉住集合 —— 此前只有 release/prepare 被约束，develop 超限
+# 无声（与 2026-10-26 prepare 超限 65 字符无覆盖同一根因）。
+#
+# 测量口径（MVP-0/R1，2026-11-02）：**必须用真实 context 测**。
+# 旧口径只测 `context={}`，而真实运行的提示词会插入 Project ID / Task ID /
+# Related Issue 等输入值；develop 实测空 context 9536 → 两项输入 9618（**超 18**）。
+# 空 context 只是**下限**，不能当上限回归的判据（与上一条 prepare 历史同根：
+# 「上限存在，但测的不是真实输入后的长度」）。预算上限本身**未变**（9600）。
+PROMPT_BUDGET = 9600
+
+# 真实输入取值：取实测最长真实 project id（55 字符），保证口径不偏乐观。
+REAL_PROJECT_ID = "202610-public-security-storage-no-ai-parse-optimization"
+REAL_TASK_ID = "T-030"
+REAL_ISSUE_ID = "ISSUE-20261030-01"
+
+# 逐场景递增的真实输入插值（R1 要求覆盖的四个场景）。
+DEVELOP_BUDGET_SCENARIOS = (
+    ("空 context", {}),
+    ("Project ID", {"Project ID": REAL_PROJECT_ID}),
+    ("Project ID + Task ID", {"Project ID": REAL_PROJECT_ID,
+                              "Task ID": REAL_TASK_ID}),
+    ("三项输入", {"Project ID": REAL_PROJECT_ID, "Task ID": REAL_TASK_ID,
+                 "Related Issue": REAL_ISSUE_ID}),
+)
+
+# 其他主链 workflow 的**全部已声明输入**（字段名各不相同，故逐 workflow 给），
+# 目的同 develop：测插值后的真实长度，而不是空 context 这个下限。
+OTHER_WORKFLOW_REAL_INPUTS = {
+    "release": {"Workspace ID": REAL_PROJECT_ID, "Release Version": "v1.2.0",
+                "Environment": "prod"},
+    "prepare": {"Change Request": "统一迁移源清理改由 resource-manager 删除，"
+                                   "复用 resourceManage 队列并补齐重试与告警",
+                "Change ID": REAL_PROJECT_ID,
+                "Requirement Documents": "workspaces/<p>/temp/req.md",
+                "Related Issues": REAL_ISSUE_ID},
+    "code-review": {"Projects": "knowledge-api,resource-manager", "MR": "22",
+                    "Target Theme": "storage 迁移清理",
+                    "Branch Mapping": "knowledge-api:cc20260902",
+                    "Base Branch": "ipd", "Review Focus": "all",
+                    "Confluence Spec Page Id": "123456"},
+}
 
 
 class TestMenuConfig(unittest.TestCase):
@@ -105,9 +147,39 @@ class TestPromptBuilder(unittest.TestCase):
         # `Criterion` 列（每个 Phase 行 +4 字符，另加表头/caption）。实测同根
         # 增量 release +168、prepare +192，改后 9049 / 9136 超旧上限；判据仍是
         # “骨架化后远小于全量 runtime”（release 全文 ~16K，骨架 ~9K）。
-        self.assertLess(len(prompt), PROMPT_BUDGET)
-        prepare_prompt = self.pb.build(workflow="prepare", context={})
-        self.assertLess(len(prepare_prompt), PROMPT_BUDGET)
+        # 体积回戒下沉：不再在此处用空 context 断言预算 —— 实测口径改为**真实 context**，
+        # 具体断言见下方两个预算用例（develop 四场景 / 其他主链 workflow 全输入，R1）。
+        # 本用例只负责「骨架化确实生效」这两件事：Phase 标题保留 + 指向全量模板。
+
+    def _assert_within_budget(self, workflow, label, context):
+        """真实 context 下的预算回戒：超限时报出具体长度与超出量。"""
+        size = len(self.pb.build(workflow=workflow, context=context))
+        self.assertLess(
+            size, PROMPT_BUDGET,
+            f"{workflow} 提示词超限（场景：{label}）：{size} >= {PROMPT_BUDGET}"
+            f"（超出 {size - PROMPT_BUDGET} 字符）—— 预算上限不得上调，"
+            f"应在提示词内部做等义压缩")
+        return size
+
+    def test_develop_prompt_budget_real_contexts(self):
+        """develop 预算：**逐个真实输入场景**钉住（R1 测量口径修正）。
+
+        旧口径只测 `context={}`，而 develop 的向导会把 Project ID / Task ID /
+        Related Issue 自动填入；插值后实测 9536 → 9603 / 9618 / 9651，三个场景
+        均超 9600。只测空 context 等于只测下限，因此「上限回归」长期是绿的假象。
+
+        本用例覆盖空 context → 三项输入四个递增场景；任一场景超限即失败，
+        失败信息带具体长度与超出量。
+        """
+        for label, context in DEVELOP_BUDGET_SCENARIOS:
+            with self.subTest(scenario=label):
+                self._assert_within_budget("develop", label, context)
+
+    def test_other_workflows_prompt_budget_real_contexts(self):
+        """其他主链 workflow 同样按真实输入测（字段名各异，逐一给全值）。"""
+        for workflow, context in OTHER_WORKFLOW_REAL_INPUTS.items():
+            with self.subTest(workflow=workflow):
+                self._assert_within_budget(workflow, "全部已声明输入", context)
 
     def test_workflow_prompt_prefix_stable(self):
         # 同一工作流不同输入 → 前缀稳定（缓存优化：静态前置/动态后置）

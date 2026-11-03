@@ -185,7 +185,8 @@ def _read_lines(path):
         return []
 
 
-def invoke_contract_eval(project, change, task, workflow, phase, workspace=None):
+def invoke_contract_eval(project, change, task, workflow, phase, workspace=None,
+                         srcs=None):
     """子进程调用 contract-eval 并做 fail-closed 审计关联（Spec §3/§3.1）。
 
     stdout 是「人读行、非机器协议」（contract-eval.py:280-283）——仅留档不解析；
@@ -209,6 +210,11 @@ def invoke_contract_eval(project, change, task, workflow, phase, workspace=None)
             "--phase", str(phase)]
     if workspace is not None:
         argv += ["--workspace", str(workspace)]
+    # MVP-0/A2：携带 gate 的判据（gate-set-clean / completion-evidence）需要
+    # `inputs.src`。它是 Context 层解析出来的**输入**，不是判据本身；缺省不推导
+    # （判定器会 fail-closed 为 source-scope-unresolved，绝不回退到仓根）。
+    for src in (srcs or []):
+        argv += ["--src", str(src)]
 
     audit_path = _audit_path(workspace)
     with _EVAL_LOCK:

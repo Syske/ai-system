@@ -1,11 +1,10 @@
-"""AIC Contract Evaluator V1 — develop Phase 4 (P79).
+"""AIC Contract Evaluator — develop Phase completion judgment (P79 + MVP-0 / A2).
 
 Evaluates one Phase's `pass_criterion` and emits a three-state verdict with a
-durable audit record. Scope is deliberately one Phase: the experiment is
-whether AIC can read a deterministic criterion from the Workflow Contract and
-execute it independently — not whether it understands the develop workflow.
+durable audit record.
 
     python3 tools/contract-eval.py --project P --change C --task T
+    python3 tools/contract-eval.py --project P --change C --task T --phase 3 --src <worktree>/src
     python3 tools/contract-eval.py --help
 
 Verdicts: completed (exit 0) / not-satisfied / undetermined (exit 1).
@@ -17,15 +16,49 @@ broke:
   recorded was never issued. Writing a record and reporting the verdict are one
   operation, not two; if the write fails the result is `undetermined` with
   `record-unwritable` appended to the original evidence.
-- **Evidence is ordered and the LAST entry is decisive.** Normally there is
-  exactly one. The two-entry form exists only for a failed record write, where
-  dropping the original finding would lose why the criterion came out as it
-  did. Consumers classify on `evidence[-1].type`.
+- **Evidence is ordered and the LAST entry is decisive.** Every judgment here
+  emits exactly ONE entry (a conjunction reports only its failing leg), so
+  `evidence[-1].type` is both the decisive and the only fact a consumer needs.
+  The two-entry form exists only for a failed record write, where dropping the
+  original finding would lose why the criterion came out as it did.
 - **The criterion is read from the Workflow Contract, never supplied by the
-  caller.** This evaluator implements exactly one criterion and compares the
-  frontmatter text verbatim. A caller that passed the criterion in could hand
-  over an easier one, which would void the Phase Contract entirely. A text
-  mismatch is `criterion-invalid`, never a fallback to some other check.
+  caller.** The caller supplies *inputs* (project / change / task / src), never
+  the criterion. A caller that passed the criterion in could hand over an
+  easier one, which would void the Phase Contract entirely. A text mismatch is
+  `criterion-invalid`, never a fallback to some other check.
+
+## Criterion shapes (MVP-0 / A2 — V1 knew exactly one)
+
+P79 V1 implemented **one** criterion (Completion Report exists) and disclosed
+that criteria for other Phases were out of scope. MVP-0 extends the *recognised
+criterion set* to the three shapes the develop Phase Contract actually needs:
+
+| Shape | What it answers | Evidence of failure |
+|---|---|---|
+| `artifact-exists` | a declared artifact is on disk at its declared path | `<kind>-missing` |
+| `card-complete` | the Task Card has no unchecked Code Work item | `card-incomplete` / `card-undetermined` |
+| `gate-set-clean` | the Registry gate set passes for the task's source roots | `gate-blocked` / `gate-not-executed` |
+| `completion-evidence` | **conjunction** of the three above — the task-completion question | the failing leg's evidence |
+
+What did NOT change (P79 frozen surface, zero modification): the Result /
+Execution / Runner / Template-Interpreter contracts, the three-state verdict,
+the audit JSONL record, and the criterion SSOT (frontmatter, never the caller).
+The recognised set stays a **closed set of verbatim texts** — the V1 pattern
+(`KNOWN_CRITERION` + verbatim comparison + "mismatch is criterion-invalid, never
+a fallback") is preserved; only its cardinality grew from 1 to 4 entries.
+
+`completion-evidence` deliberately re-runs the gate set rather than reading a
+previous `gate-set-clean` verdict: AIC cannot yet read prior verdicts (that is
+MVP-0 step C), and a completion claim must not rest on an unreadable prior run.
+
+## Src input (fail-closed, never widened)
+
+`gate-set-clean` and `completion-evidence` need `inputs.src`. It is resolved by
+the Context layer and passed in via `--src` (repeatable) — exactly as
+`runtime-develop.md` Stage 6 requires. When it is absent or unresolvable the
+verdict is `undetermined` with `source-scope-unresolved`; the evaluator never
+falls back to the worktree root (a wider scope still passes the gates — the
+failure mode is a silent false pass).
 
 The Phase frontmatter is parsed by `checks/phase_contract.py` rather than a
 second reader, so "what Phase 4 is" has exactly one definition.
@@ -51,16 +84,48 @@ DEFAULT_WORKFLOW = "develop"
 DEFAULT_PHASE = "4"
 RECORD_NAME = "contract-eval.jsonl"
 
-# The one criterion this evaluator implements. Verbatim comparison against the
-# workflow frontmatter; see the module docstring for why it is not parsed.
-KNOWN_CRITERION = (
+# ── 已识别的判据（闭合集合，逐字匹配；见模块 docstring） ────────
+# 下列文本必须与 workflows/<workflow>.md 的 `pass_criterion` 逐字节相同。
+# 任何不匹配都是 `criterion-invalid`，绝不回退到其他检查。
+REPORT_CRITERION = (
     "Completion Report for <task> exists "
     "(workspaces/<project>/openspec/changes/<change>/completion-reports/"
     "<task>-completion-report.md)"
 )
+PLAN_CRITERION = (
+    "Plan for <task> exists "
+    "(workspaces/<project>/openspec/changes/<change>/tasks/plans/"
+    "<task>-plan.md)"
+)
+GATE_CRITERION = (
+    "develop gate set passes for the task's source roots "
+    "(config/main-chain-capabilities.yaml -> gates.develop)"
+)
+# Phase 4 = 「任务是否完成」这个问题本身。它刻意是合取：只有一份 Completion
+# Report 正是 ISSUE-20261030-01 证明的可伪造形态 —— 什么都没发生也能宣称完成。
+COMPLETION_CRITERION = (
+    "Completion evidence for <task> is complete: "
+    "Completion Report exists "
+    "(workspaces/<project>/openspec/changes/<change>/completion-reports/"
+    "<task>-completion-report.md) "
+    "AND Task Card has no unchecked Code Work item "
+    "(workspaces/<project>/openspec/changes/<change>/tasks/cards/<task>.md) "
+    "AND develop gate set passes for the task's source roots "
+    "(config/main-chain-capabilities.yaml -> gates.develop)"
+)
 
-# Closed set. Consumers may aggregate on these; nothing outside this tuple is
-# ever emitted as an evidence type.
+# 判据文本 -> (形态, 产物种类)。种类是**注册判据自身的一部分**，不从 Phase 号
+# 推导 —— 「Phase 4 是什么」只有一处定义，且定义在前联里。
+_CRITERIA = {
+    REPORT_CRITERION: ("artifact-exists", "report"),
+    PLAN_CRITERION: ("artifact-exists", "plan"),
+    GATE_CRITERION: ("gate-set-clean", None),
+    COMPLETION_CRITERION: ("completion-evidence", None),
+}
+
+GATE_SET = "develop"
+
+# 闭合集合。消费方可按这些类型聚合；本元组之外的类型永不作为 evidence 产出。
 EVIDENCE_TYPES = (
     "criterion-missing",
     "criterion-invalid",
@@ -68,15 +133,23 @@ EVIDENCE_TYPES = (
     "task-card-missing",
     "report-missing",
     "report-found",
+    "plan-missing",
+    "plan-found",
+    "card-incomplete",
+    "card-undetermined",
+    "gate-blocked",
+    "gate-not-executed",
+    "gate-passed",
+    "source-scope-unresolved",
+    "completion-evidence-found",
     "record-unwritable",
     "evaluator-error",
 )
 
 UNSAFE = ("/", "\\", "..")
 
-# Paths are recorded relative to the workspace root: an absolute path would
-# embed a machine-local prefix, and this repo forbids treating those as the
-# sole evidence for a claim.
+# 路径一律相对 workspace 根记录：绝对路径会写入机器本地前缀，而本仓禁止把
+# 机器本地路径当作唯一断言依据。
 REL_PREFIX = "workspaces"
 
 
@@ -128,12 +201,12 @@ def resolve_inputs(workspace, project, change, task):
 def resolve_criterion(root, workflow, phase):
     """Read the Phase's pass_criterion from the Workflow Contract (SSOT).
 
-    Returns (criterion_text, None) or (None, result-with-criterion-evidence).
+    Returns ((shape, kind), criterion_text, None) or (None, None, result).
     """
 
     wf = root / "workflows" / f"{workflow}.md"
     if not wf.is_file():
-        return None, _result(
+        return None, None, _result(
             "undetermined", [_ev("criterion-missing", workflow=workflow)]
         )
 
@@ -144,18 +217,19 @@ def resolve_criterion(root, workflow, phase):
             continue
         text = (entry.get("pass_criterion") or "").strip()
         if not text:
-            return None, _result(
+            return None, None, _result(
                 "undetermined",
                 [_ev("criterion-missing", workflow=workflow, phase=phase)],
             )
-        if text != KNOWN_CRITERION:
-            return None, _result(
+        spec = _CRITERIA.get(text)
+        if spec is None:
+            return None, None, _result(
                 "undetermined",
                 [_ev("criterion-invalid", workflow=workflow, phase=phase)],
             )
-        return text, None
+        return spec, text, None
 
-    return None, _result(
+    return None, None, _result(
         "undetermined",
         [_ev("criterion-missing", workflow=workflow, phase=phase)],
     )
@@ -166,6 +240,7 @@ def expected_paths(ws, project, change, task):
     return (
         base / "tasks" / "cards" / f"{task}.md",
         base / "completion-reports" / f"{task}-completion-report.md",
+        base / "tasks" / "plans" / f"{task}-plan.md",
     )
 
 
@@ -176,8 +251,166 @@ def _rel(ws, path):
         return path.as_posix()
 
 
-def evaluate(ws, project, change, task):
-    """The whole judgment: Task Card present AND its report present.
+# ── 各腿（leg） ────────────────────────────────────────────────
+# 每条腿满足时返回 None；不满足时返回结果，携带决定性的失败 evidence。
+# 腿**永不**返回 `completed`。
+
+
+def _leg_artifact(ws, project, change, task, kind):
+    card, report, plan = expected_paths(ws, project, change, task)
+    path = {"report": report, "plan": plan}[kind]
+    if not path.is_file():
+        return _result("not-satisfied", [_ev(f"{kind}-missing", path=_rel(ws, path))])
+    return None
+
+
+# 轴字段行 / 条目行的结构标记（与 checks/task_card.py 同一「轴标签」口径，
+# 但**分段边界不同**：见 `_card_axis_counts` 的说明）。
+_AXIS_FIELD = re.compile(
+    r"^\*\*[^*\n]+\*\*（\*\*(?P<axis>Code Work|External Work) 轴\*\*）[：:]", re.M)
+_FIELD_LINE = re.compile(r"^\*\*[^*\n]+\*\*[：:]", re.M)
+_ITEM_OPEN = re.compile(r"^\s*-\s*\[ \]")
+_ITEM_DONE = re.compile(r"^\s*-\s*\[[xX]\]")
+
+
+def _card_axis_counts(text):
+    """Code Work 轴的 (pending, done) 计数；轴不存在返回 None。
+
+    **为什么不用 `checks/task_card._axis_section`（已冻结）**：它把 Markdown 标题
+    也算作终止边界，而真实卡片的 Code Work 轴**内部**就用子标题分组（实测 T-030
+    有 `### knowledge-api` / `### resource-manager`）。对它而言那是保守（少报待办，
+    对「是否具备 develop 资格」无害）；对完成判定却是**假通过**：子标题之后的未勾选
+    条目会变得不可见。两个问题不同，边界不同，此处显式声明分歧而不去改冻结模块。
+
+    边界 = 轴字段行之后，到下一个**轴字段行** / 下一个 `**字段**:` 行 / 文末；
+    子标题**不**终止（它属于轴内分组）。
+    """
+    m = None
+    for cand in _AXIS_FIELD.finditer(text):
+        if cand.group("axis") == "Code Work":
+            m = cand
+            break
+    if m is None:
+        return None
+
+    body = text[m.end():]
+    nl = body.find("\n")
+    body = body[nl:] if nl >= 0 else ""
+
+    end = len(body)
+    for stop in list(_AXIS_FIELD.finditer(text)) + list(_FIELD_LINE.finditer(text)):
+        j = body.find(stop.group(0))
+        if 0 <= j < end:
+            end = j
+    body = body[:end]
+
+    pending = len([ln for ln in body.splitlines() if _ITEM_OPEN.match(ln)])
+    done = len([ln for ln in body.splitlines() if _ITEM_DONE.match(ln)])
+    return pending, done
+
+
+def _leg_card(ws, project, change, task):
+    """Task Card 完成判定（复用 `checks/task_card.py` 的轴标签口径）。
+
+    历史卡处置（MVP-0/A2，2026-11-02 实测裁定）：真实仓 180 张活卡中仅 **3** 张带
+    `Code Work 轴` 标记，103 张「全已勾选但无标记」。若一律 `undetermined`，完成
+    判定在这 103 张上将永远无法放行 —— 那不是严谨，是假阴性机器。
+
+    故无标记卡走**更弱的确定性事实**：全卡无任何未勾选项（`[ ]` 计数 = 0）。
+    这是真事实（无标记时无法区分两轴，只能要求全部勾选），而**不是**推断；
+    强度差异写进 evidence 的 `card_scope`，审计可分辨：
+
+    | 卡片形态 | 判定 | card_scope |
+    |---|---|---|
+    | 有轴标记、Code Work 有已勾条目且无待办 | completed | `code-work-axis` |
+    | 有轴标记、有 Code Work 待办 | not-satisfied | `code-work-axis` |
+    | 有轴标记、轴内一条条目都没有 | undetermined | — |
+    | 无轴标记、全卡无待办 | completed（弱证据） | `all-checkboxes` |
+    | 无轴标记、存在待办 | undetermined | — |
+
+    「轴内空」不等于「轴内已完成」：空段落不是完成的证据。
+    """
+    from checks.task_card import _pending
+
+    card, _report, _plan = expected_paths(ws, project, change, task)
+    card_rel = _rel(ws, card)
+    if not card.is_file():
+        # 调用方输入问题，不是漏交付物。
+        return _result("undetermined", [_ev("task-card-missing", path=card_rel)]), None
+
+    text = card.read_text(encoding="utf-8", errors="replace")
+    counts = _card_axis_counts(text)
+
+    if counts is not None:
+        pending, done = counts
+        if pending > 0:
+            return _result("not-satisfied", [_ev(
+                "card-incomplete", path=card_rel, card_scope="code-work-axis",
+                pending=pending, done=done)]), None
+        if done == 0:
+            return _result("undetermined", [_ev(
+                "card-undetermined", path=card_rel,
+                reason="Code Work 轴存在但无任何条目：空段落不是完成的证据")]), None
+        return None, "code-work-axis"
+
+    # 历史卡无轴标记：只能要求全卡无未勾选项（弱证据，但仍是确定事实）。
+    all_pending = _pending(text)
+    if not all_pending:
+        return None, "all-checkboxes"
+    return _result("undetermined", [_ev(
+        "card-undetermined", path=card_rel,
+        pending_any_axis=len(all_pending),
+        reason="无轴标记且存在未勾选项：无法区分 Code Work / External Work")]), None
+
+
+def _leg_gates(srcs, ai_root=None):
+    """Run the Registry gate set once per source root; every root must pass.
+
+    Mirrors `runtime-develop.md` Stage 6: one invocation per resolved source
+    root, all must succeed. Aggregation is fail-closed — only an explicit
+    `passed` counts; `blocked` is a failed criterion, every execution failure
+    is `undetermined` (the machinery did not complete, so nothing is claimed).
+    """
+    if not srcs:
+        return _result("undetermined", [_ev(
+            "source-scope-unresolved",
+            reason="no --src given; the evaluator never widens to the worktree root")])
+
+    bad = []
+    for src in srcs:
+        p = Path(src)
+        if not p.is_dir():
+            bad.append({"src": str(src), "reason": "not-a-directory"})
+    if bad:
+        return _result("undetermined", [_ev("source-scope-unresolved", roots=bad)])
+
+    root = Path(ai_root) if ai_root else REPO_ROOT
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from cli.services import machine_calls
+
+    asked = []
+    for src in srcs:
+        asked.append(str(src))
+        res = machine_calls.invoke_gate_runner(
+            gate_set=GATE_SET, inputs={"src": str(src)}, ai_root=root)
+        classification = res.get("classification")
+        if classification == "passed":
+            continue
+        if classification == "blocked":
+            return _result("not-satisfied", [_ev(
+                "gate-blocked", gate_set=GATE_SET, src=str(src),
+                decision=(res.get("parsed") or {}).get("decision"))])
+        return _result("undetermined", [_ev(
+            "gate-not-executed", gate_set=GATE_SET, src=str(src),
+            classification=classification,
+            diagnostics=(res.get("diagnostics") or {}).get("reason"))])
+
+    return None
+
+
+def evaluate(shape, kind, ws, project, change, task, srcs=None):
+    """The whole judgment for one criterion.
 
     Card absence is `task-card-missing` / undetermined, not
     `report-missing` / not-satisfied. The difference is what the verdict
@@ -186,16 +419,36 @@ def evaluate(ws, project, change, task):
     it as an execution failure would file a typo as a missed deliverable.
     """
 
-    card, report = expected_paths(ws, project, change, task)
-    card_rel, report_rel = _rel(ws, card), _rel(ws, report)
-
+    card, report, plan = expected_paths(ws, project, change, task)
     if not card.is_file():
-        return _result("undetermined", [_ev("task-card-missing", path=card_rel)])
+        return _result("undetermined",
+                       [_ev("task-card-missing", path=_rel(ws, card))])
 
-    if not report.is_file():
-        return _result("not-satisfied", [_ev("report-missing", path=report_rel)])
+    if shape == "artifact-exists":
+        failure = _leg_artifact(ws, project, change, task, kind)
+        if failure is not None:
+            return failure
+        path = plan if kind == "plan" else report
+        return _result("completed", [_ev(f"{kind}-found", path=_rel(ws, path))])
 
-    return _result("completed", [_ev("report-found", path=report_rel)])
+    if shape == "gate-set-clean":
+        failure = _leg_gates(srcs)
+        if failure is not None:
+            return failure
+        return _result("completed", [_ev("gate-passed", gate_set=GATE_SET)])
+
+    # completion-evidence：合取判定，便宜的腿先跑，首个失败即终止。
+    card_failure, card_scope = _leg_card(ws, project, change, task)
+    if card_failure is not None:
+        return card_failure
+    report_failure = _leg_artifact(ws, project, change, task, "report")
+    if report_failure is not None:
+        return report_failure
+    gates_failure = _leg_gates(srcs)
+    if gates_failure is not None:
+        return gates_failure
+    return _result("completed", [_ev(
+        "completion-evidence-found", report=_rel(ws, report), card_scope=card_scope)])
 
 
 def execution_id(project, change, task, phase):
@@ -252,10 +505,9 @@ def finalize(result, ws, **meta):
     payload["ts"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     if not append_record(ws, payload):
-        # Carry the audit metadata across, but NOT the verdict: `payload` was
-        # seeded from `result`, so copying it wholesale would restore
-        # "completed" and the write failure would return exit 0 — a false pass
-        # through the exact door this function exists to close.
+        # 审计元数据照常带上，但**不带 verdict**：`payload` 由 `result` 派生，
+        # 整体拷贝会把 "completed" 恢复回去，写失败就会返回 exit 0 —— 从本函数
+        # 正是为了堵死的那扇门里跑出一次假通过。
         carried = {k: v for k, v in payload.items()
                    if k not in ("verdict", "evidence")}
         failed = _result(
@@ -281,7 +533,9 @@ def report(result, workflow, phase):
     key/value grammar, and a test asserts the output stays unparseable."""
 
     last = result["evidence"][-1]
-    detail = last.get("path") or last.get("field") or ""
+    detail = last.get("path") or last.get("field") or last.get("src") or ""
+    if not detail and last.get("roots"):
+        detail = str(last["roots"])[:120]
     suffix = f" {detail}" if detail else ""
     print(
         f"{PREFIX[result['verdict']]} {workflow} Phase {phase}: "
@@ -289,11 +543,14 @@ def report(result, workflow, phase):
     )
 
 
-def run(ws, project, change, task, workflow, phase):
-    _criterion, failure = resolve_criterion(REPO_ROOT, workflow, phase)
+def run(ws, project, change, task, workflow, phase, srcs=None):
+    spec, _text, failure = resolve_criterion(REPO_ROOT, workflow, phase)
     if failure is not None:
         return finalize(failure, ws)
-    result = evaluate(ws, project, change, task)
+
+    shape, kind = spec
+    result = evaluate(shape, kind, ws, project, change, task, srcs)
+
     return finalize(
         result, ws,
         project=project, change=change, task=task, phase=phase,
@@ -309,6 +566,9 @@ def main(argv=None):
     ap.add_argument("--workflow", default=DEFAULT_WORKFLOW)
     ap.add_argument("--phase", default=DEFAULT_PHASE)
     ap.add_argument("--workspace", help="defaults to the machine's workspace root")
+    ap.add_argument("--src", action="append", default=None,
+                    help="source root, repeatable; required by gate-bearing "
+                         "criteria and never derived from the worktree root")
     args = ap.parse_args(argv)
 
     ws_root = None
@@ -323,7 +583,8 @@ def main(argv=None):
         ws = ws_root
     else:
         try:
-            result = run(ws, args.project, args.change, args.task, args.workflow, args.phase)
+            result = run(ws, args.project, args.change, args.task,
+                         args.workflow, args.phase, args.src)
         except Exception as exc:  # noqa: BLE001 - fail-closed, see below
             result = _result("undetermined", [_ev("evaluator-error", problem=type(exc).__name__)])
             result = finalize(result, ws_root)

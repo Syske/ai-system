@@ -190,7 +190,7 @@ Output:
 - Method-Granularity Design Summary (P50): for design-critical methods (interface/contract surface) — signature, return granularity & failure-branch representation, resource/error semantics (refactor / resource-class cards extend to internal critical semantics: finally/reset, key state transitions)
 - Reuse Decision (P50): every planned method marked reuse / extend / new — after a mandatory existing-implementation scan (REPOSITORY_FIRST / ai-coding-rules Rule 7 Prefer Reuse); discovered similar implementations surface an explicit reuse decision for confirmation (no silent copy or re-implementation)
 
-Wait for confirmation. Present the confirmation request in the system language (config/menu.yaml → locale). The plan confirmation includes the method-granularity design summary: AI self-checks the plan against the P49 checklists (return-granularity / non-necessary entities) first, then presents. <!-- @keep -->
+Wait for confirmation. Request it in the system language (config/menu.yaml → locale), including the method-granularity design summary; self-check that summary against the P49 checklists (return granularity / non-necessary entities) before presenting. <!-- @keep -->
 
 Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`. <!-- @keep -->
 
@@ -199,6 +199,20 @@ Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignme
 After approval, persist the plan to:
 
 workspaces/{project_id}/openspec/changes/{change_id}/tasks/plans/{task_id}-plan.md
+
+Phase 2 completion is judged, not self-declared: once the plan is persisted, run the Phase 2
+criterion evaluator once and require `completed` (exit `0`) before entering Phase 3. It asserts
+only that the plan file exists at the declared path — nothing about plan quality (quality is
+what the user approved):
+
+```
+python3 ai-system/tools/contract-eval.py --project <project-id> \
+    --change <change-id> --task <task-id> --workflow develop --phase 2
+```
+
+Any other outcome is **not** a pass: `[NOT-SATISFIED]` means the plan is not at the declared
+path (persist it again), `[UNDETERMINED]` means it could not be judged (report the evidence
+type and stop). Phase 2 has no `--src`: its criterion does not involve gates.
 
 Review and Verify compare the approved plan against the actual implementation.
 
@@ -229,11 +243,13 @@ Formatting gate (Stage 6 Validation):
   `Language: Java → Formatting (manual self-check)`: 4-space indentation, multi-line
   Javadoc, no unused imports, consistent with existing code style; the review stage
   verifies this.
-- Run the development gates **exactly once**, through the Gate Runner. The Runner is the
-  **only** gate entry point for this stage: gate selection, command construction, per-gate
-  execution and blocking policy all live in `config/main-chain-capabilities.yaml` +
-  `tools/gate-runner.py`. Do **not** invoke individual gate tools, and do **not** interpret
-  any gate's exit code, finding count or text output — that is the Runtime's responsibility.
+- Run the development gates **exactly once**, through the **validated entry**
+  (`tools/gate-invoke.py`). That entry is the **only** gate entry point for this stage: it
+  validates `gate_set` against the Registry and then runs the Runner; the Runner itself is
+  never invoked directly. Gate selection, command construction, per-gate execution and
+  blocking policy all live in `config/main-chain-capabilities.yaml` + `tools/gate-runner.py`.
+  Do **not** invoke individual gate tools, and do **not** interpret any gate's exit code,
+  finding count or text output — that is the Runtime's responsibility.
 
   1. Build the request. The gate set, commands, enabled flags and blocking policy are
      **not** restated here — the Registry is the single source of truth.
@@ -274,13 +290,20 @@ Formatting gate (Stage 6 Validation):
      For a multi-module worktree, invoke the Runner once per resolved source root and
      require every invocation to succeed — do **not** merge them into one broader path.
 
-     Write it to a temporary file and invoke the Runner **once**:
+     Write it to a temporary file and invoke the **validated entry** **once**:
 
      ```
-     python3 ai-system/tools/gate-runner.py <request.json>
+     python3 ai-system/tools/gate-invoke.py <request.json>
      ```
 
-     The Runner writes **one line of JSON** to stdout (the Runner Result) and exits `0` / `1` / `2`.
+     `gate-invoke.py` validates `gate_set` against the Registry **before** spawning the
+     Runner, then forwards the Runner Result byte-for-byte. Its exit codes are the
+     Runner's own (`0` / `1` / `2`), so the consumption table below is unchanged. Do
+     **not** call `tools/gate-runner.py` directly: an unregistered `gate_set` reaches
+     the Runner's empty-set branch and yields `{"decision":"pass","gates":[]}` with
+     exit 0 — a silent false pass (ISSUE-20261022-03, MAINTENANCE-2026-10-29 §2.4-C).
+
+     The entry writes **one line of JSON** to stdout (the Runner Result) and exits `0` / `1` / `2`.
      `--help` goes to stderr; there is deliberately no `--json` switch.
 
   2. Consume the Completion by the Runner's **exit code** — nothing else:
@@ -295,6 +318,12 @@ Formatting gate (Stage 6 Validation):
      outcome and policy blocked the task; `2` means the gate machinery itself did not complete
      (missing capability contract, invalid template, process start failure, malformed Result,
      or a `stage` with no contract classification). Report which one occurred.
+
+     A **rejected** request never reaches the Runner at all: stdout carries
+     `{"tool":"gate-runner","classification":"rejected-pre-spawn","diagnostics":{...}}` —
+     **no** `decision`, **no** `gates` — and the exit code is `2`. That means *not executed*,
+     so it is neither a pass nor a Gate verdict: read `diagnostics.reason` (plus `legal` for an
+     unknown set), fix the request, and re-run. Never invent a `decision` to move on.
 
   3. Read the per-gate `execution_status` values from the Runner Result as **machine facts**.
      Do not derive a second verdict from them, and do not build a summary structure
@@ -457,8 +486,16 @@ Run it **once** per Phase 4 attempt, with all arguments explicit (never derived)
 
 ```
 python3 ai-system/tools/contract-eval.py --project <project-id> \
-    --change <change-id> --task <task-id> --workflow develop --phase 4
+    --change <change-id> --task <task-id> --workflow develop --phase 4 \
+    --src <source-root> [--src <source-root> ...]
 ```
+
+`--src` is **repeatable** and takes the same resolved source roots Stage 6 used (multi-module
+worktrees pass one per module). Phase 4's criterion is a **conjunction** that includes the
+*gate set passing on those source roots* — omitting `--src` therefore does not "skip a check",
+it makes the verdict `undetermined` (`source-scope-unresolved`). If the source roots cannot be
+resolved, that is a finding to report and stop on: **never** drop `--src` and then declare the
+Phase complete.
 
 Consume the **exit code** only — stdout is human-facing prose, not a machine protocol:
 
@@ -468,9 +505,16 @@ Consume the **exit code** only — stdout is human-facing prose, not a machine p
 | `1` | not `completed` | distinguish below; **never** treat as satisfied |
 | any other | the evaluator itself failed | stop and report; do not proceed |
 
+The three stdout prefixes are the same three-state verdict, rendered for humans: `[PASSED]`
+= `completed`, `[NOT-SATISFIED]` = criterion not met, `[UNDETERMINED]` = could not judge.
+Use them only as a cross-check of the record — the machine source stays the audit record, and
+the exit code alone never decides the verdict (`1` covers both non-satisfied and undetermined).
+
 On `exit 1` the verdict comes from the machine record, never from parsing stdout.
-The record is `<workspace>/metrics/by-machine/<machine-id>/contract-eval.jsonl`;
-resolve its path through the SSOT rather than re-deriving it:
+The record is `<workspace-root>/metrics/by-machine/<machine-id>/contract-eval.jsonl`
+(`<workspace-root>` = the directory that holds `workspaces/`, i.e. the value printed by the
+snippet below — not the project workspace); resolve its path through the SSOT rather than
+re-deriving it:
 
 ```
 python3 -c "import sys,platform,pathlib;sys.path.insert(0,'ai-system/tools');from runtime_state import workspace_root;print(workspace_root()/'metrics'/'by-machine'/(platform.node() or 'unknown-host')/'contract-eval.jsonl')"
@@ -479,14 +523,27 @@ python3 -c "import sys,platform,pathlib;sys.path.insert(0,'ai-system/tools');fro
 Read the last record and act on its `verdict`:
 
 - `not-satisfied` — the criterion is genuinely not met (e.g. `report-missing`): produce the Completion Report, then re-run this step.
-- `undetermined` — the evaluator could not judge (input / criterion / task-card problem, or the record could not be written): **not a pass**; report the evidence type and stop.
+- `undetermined` — the evaluator could not judge (unresolvable inputs or source roots, criterion / task-card problem, gate machinery that did not complete, or the record could not be written): **not a pass**; report the evidence type and stop.
 - no new record (an input or criterion rejection writes none), or the last record's `project`/`change`/`task`/`phase`/`workflow` do not match this run: treat as `undetermined` — the judgment cannot be attributed to this run — and stop.
 
-Known limitation of the frozen V1 criterion: it asserts the report **file exists**, so a report
-produced by an earlier run also reads as `completed`. Do not present `completed` as proof that
-this run produced the report. Record in the diagnostic log: the report path, its mtime, this
-run's start time, and whether `mtime >= run start`. Flag a report older than the run; do not
-reinterpret the verdict to compensate for it.
+What the criterion actually asserts (shapes stay single-sourced in
+`tools/contract-eval.py` ⇒ `_CRITERIA`; the logic is **not** restated here): Phase 4 is a
+conjunction of three legs — Completion Report exists, Task Card has no unchecked Code Work
+item, and the gate set passes on the given source roots. When it holds, the decisive evidence
+carries a `card_scope` field, and the two values are **not** equivalent:
+
+- `code-work-axis` — the card declares its Code Work axis and nothing in it is unchecked
+  (strong evidence; External Work items legitimately stay open).
+- `all-checkboxes` — the card has no axis marker, so the only provable fact is "no unchecked box
+  anywhere" (weaker evidence, typical of historical cards). Report it **as weak evidence**;
+  never describe it as equivalent to `code-work-axis`.
+
+Known limitation that survives (the report leg still asserts only that the report **file exists**,
+so a report produced by an earlier run also reads as `completed`): do not present `completed` as
+proof that *this* run produced the report. Record in the diagnostic log: the report path, its
+mtime, this run's start time, and whether `mtime >= run start`. Flag a report older than the
+run; do not reinterpret the verdict to compensate for it. Do not invent or infer evidence of any
+kind, and never offer another task's artifacts as this task's evidence.
 
 Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`. <!-- @keep -->
 

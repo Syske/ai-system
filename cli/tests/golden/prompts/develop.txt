@@ -43,12 +43,10 @@ The configured Phase contract MUST match the Runtime Phase structure.
 - Task Card exists and is not completed
 - Specification and Contracts exist for the task
 
-Precondition handling — do NOT improvise around a missing precondition:
-
-- Missing Dev Setup (workspace has no `contexts/`, or `.aic-state.yaml` shows no
-  dev-setup run): run the `dev-setup` workflow first (previous main-chain stage),
-  then continue `develop`. Never fabricate Project/Workspace Context and never
-  skip the stage, even when the request said "develop".
+Never improvise around a missing precondition. Missing Dev Setup (no `contexts/`,
+or no dev-setup run in `.aic-state.yaml`) → run `dev-setup` first (it is the
+previous main-chain stage), then continue. Never fabricate Project/Workspace
+Context; never skip the stage, even when the request said "develop".
 
 ## Inputs
 
@@ -64,10 +62,8 @@ Optional:
 
 ## Context
 
-Load in this order, only what the task requires:
-
-- Task Card → Specification → Contracts → Applied Standards
-- Modules and tests related to the task
+Load in this order, only what the task requires: Task Card → Specification →
+Contracts → Applied Standards, then related modules and tests.
 
 ## Outputs
 
@@ -78,7 +74,7 @@ Load in this order, only what the task requires:
 - Completion Report
 - **Location**: code → `projects/<service-id>/`; Completion Report + Test results →
   `workspaces/<project-id>/openspec/changes/<change-id>/completion-reports/`;
-  updated Workspace Context → `workspaces/<project-id>/contexts/`;
+  Workspace Context → `workspaces/<project-id>/contexts/`;
   Task Card → `workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md`
 
 ## Exit Criteria
@@ -95,7 +91,7 @@ Stop:
 - L3 change (specification, contract or scope) → stop and route to prepare (scoped) → spec
 - Optional recap: reusable lesson this run? → run `memory-capture` skill; none → skip
 
-Change levels are defined in governance/AI_OPERATING_RULES.md (Change Control).
+Change levels: governance/AI_OPERATING_RULES.md (Change Control).
 ## Next
 
 - review
@@ -117,7 +113,7 @@ Phase headings of the runtime (read the referenced file when executing a phase):
 ## Phase 2 — Planning
   Output:
     - Objective
-  Wait for confirmation. Present the confirmation request in the system language (config/menu.yaml → locale). The plan confirmation includes the method-granularity design summary: AI self-checks the plan against the P49 checklists (return-granularity / non-necessary entities) first, then presents.
+  Wait for confirmation. Request it in the system language (config/menu.yaml → locale), including the method-granularity design summary; self-check that summary against the P49 checklists (return granularity / non-necessary entities) before presenting.
   Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`.
   Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignment (goal / plan / done-so-far) before continuing; if output degrades or scope drifts, stop and checkpoint first.
 ## Phase 3 — Invoke Implement Skill
@@ -149,9 +145,9 @@ Execution map. `Activation` defaults to `always`; a `WHEN` condition gates condi
 | # | Phase | Activation | Declares | Criterion |
 |---|---|---|---|---|
 | 1 | Resolve Development Context | always | — | — |
-| 2 | Planning | always | — | — |
-| 3 | Invoke Implement Skill | always | — | — |
-| 4 | Completion | always | — | Completion Report for <task> exists (workspaces/<project>/openspec/changes/<change>/completion-reports/<task>-completion-report.md) |
+| 2 | Planning | always | — | Plan for <task> exists (workspaces/<project>/openspec/changes/<change>/tasks/plans/<task>-plan.md) |
+| 3 | Invoke Implement Skill | always | — | develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop) |
+| 4 | Completion | always | — | Completion evidence for <task> is complete: Completion Report exists (workspaces/<project>/openspec/changes/<change>/completion-reports/<task>-completion-report.md) AND Task Card has no unchecked Code Work item (workspaces/<project>/openspec/changes/<change>/tasks/cards/<task>.md) AND develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop) |
 
 
 

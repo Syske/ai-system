@@ -148,7 +148,7 @@ class TestRequestContract(unittest.TestCase):
 
 
 class TestSingleRunnerInvocation(unittest.TestCase):
-    """T2：Stage 6 只调用一次 Runner。"""
+    """T2：Stage 6 只调用一次 Runner（经校验入口，MVP-0 / A1）。"""
 
     def setUp(self):
         self.text = _text()
@@ -156,13 +156,26 @@ class TestSingleRunnerInvocation(unittest.TestCase):
     def test_runner_referenced(self):
         self.assertIn("gate-runner.py", self.text, "模板必须引用 Gate Runner")
 
+    def test_validated_entry_referenced(self):
+        # A1：文档化生产路径必须是校验入口（spawn 前校验 gate_set），
+        # 否则未注册 gate_set 会走 Runner 空集合分支产出空洞 pass。
+        self.assertIn("gate-invoke.py", self.text,
+                      "Stage 6 必须经 gate-invoke.py（校验入口）调用 Runner")
+
     def test_runner_invoked_exactly_once(self):
         # 只计**命令行调用**（散文提及不算），否则 "…through tools/gate-runner.py"
         # 这类说明句会被误计为一次调用
-        hits = re.findall(r"python3\s+ai-system/tools/gate-runner\.py", self.text)
+        hits = re.findall(r"python3\s+ai-system/tools/gate-invoke\.py", self.text)
         self.assertEqual(len(hits), 1,
                          f"Stage 6 只应命令行调用一次 Runner，实得 {len(hits)} 次 —— "
                          f"逐个调用 gate 或双跑都是违规")
+
+    def test_no_direct_runner_invocation(self):
+        # A1 反向断言：直调 gate-runner 是「空洞 pass」旁路，模板中不得再出现
+        # 可执行的直调命令行（散文里的 "Do not call tools/gate-runner.py" 不计）。
+        hits = re.findall(r"python3\s+ai-system/tools/gate-runner\.py", self.text)
+        self.assertEqual(hits, [],
+                         "模板仍含直调 Agent 的 Runner 命令行 —— 绕过 gate_set 校验")
 
 
 class TestNoDirectGateExecution(unittest.TestCase):
