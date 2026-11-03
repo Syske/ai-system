@@ -100,6 +100,18 @@ ISSUE_STATUS_LINE = re.compile(
 # 终态集合（issue-policy §3 状态机）：fixed / wontfix / duplicate 为已关闭。
 ISSUE_CLOSED_STATUSES = {"fixed", "wontfix", "duplicate"}
 
+# Status 合法词表（issue-policy §2 已冻结）。与提案侧的 VALID_STATUSES 不同：
+# 两者是不同记录类型的词表，不构成重复定义。非法值不得静默按未关闭统计，
+# 也不得自动纠正为 open（W3-B）。
+ISSUE_STATUS_VOCAB = {
+    "open",
+    "triaged",
+    "fixing",
+    "fixed",
+    "wontfix",
+    "duplicate",
+}
+
 
 def _has_external_ref(text):
     """True when a §3.1 heading exists and its body is non-empty."""
@@ -159,6 +171,21 @@ def scan_issues(path=None):
         })
 
     return issues
+
+
+def _invalid_issue_statuses(issues):
+    """返回 [(id, status)] —— Status 非空但不在冻结词表内者。
+
+    空/缺失（``None``）**不**进入本集合：既有行为把它呈现为 ``?`` 且不计
+    error（P88 裁定④），本校验不改变它，也绝不把缺失当作合法值。
+    规范化沿用 ``scan_issues`` 的 ``.strip().lower()``，不做额外 Markdown 解析。
+    """
+
+    return [
+        (i["id"], i["status"])
+        for i in issues
+        if i["status"] is not None and i["status"] not in ISSUE_STATUS_VOCAB
+    ]
 
 
 def audit():
@@ -294,10 +321,19 @@ def audit():
                     f"(proposal-policy §6)"
                 )
 
+    issues = scan_issues()
+
+    # W3-B：非法 Status 是数据格式违规，不是数量指标 —— 走 errors 通道，
+    # 由 check_proposal_audit 转成 Checker.error()。未关闭数量仍不影响退出码。
+    for issue_id, status in _invalid_issue_statuses(issues):
+        errors.append(
+            f"ISSUES.md: {issue_id} has invalid Status '{status}'"
+        )
+
     return {
         "proposals": proposals,
         "open_items": open_items,
-        "issues": scan_issues(),
+        "issues": issues,
         "errors": errors,
         "warnings": warnings,
     }
