@@ -94,6 +94,16 @@ Metric: Linter ERROR count
   Trend:    ↓ (improving)
 ```
 
+### What "previous snapshot" means
+
+`previous snapshot` is the **most recent past run** whose `timestamp` is earlier than the
+current snapshot's — it is **not** the previous calendar day by definition:
+
+- The canonical snapshot for a date (`maintain-<date>.json`) always holds that day's **latest** run.
+- Same-day earlier runs are preserved as `maintain-<date>-<HHMMSS>.json`, so a second run on the
+  same day computes deltas against the earlier run of that day.
+- A previous **calendar day** is used only when no earlier same-day run exists.
+
 ## Lint Baseline (P100)
 
 存量告警**冻结在 `config/lint-baseline.yaml`**，不再作为健康度判据：

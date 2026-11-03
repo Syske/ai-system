@@ -16,6 +16,7 @@ Usage:
 import argparse
 import json
 import re
+from datetime import datetime
 import sys
 from pathlib import Path
 from collections import defaultdict
@@ -233,6 +234,42 @@ def collect_metrics(root):
     }
 
 
+def resolve_snapshot_path(snapshot, payload):
+    """同日多轮不互相覆盖：目标已存在且内容不同时，先把它保留为带自身 timestamp 的历史名。
+
+    约定：`maintain-<date>.json` 恒为**该日最近一轮**（`tools/maintain-report.py` 按精确名
+    读取本期）；历史轮次保留为 `<stem>-<HHMMSS>.json`（同一消费方的
+    `glob("maintain-*.json")` 按 timestamp 而非字典序选上期，天然兼容）。
+    内容相同则返回 None，表示无需重写（多轮无变化时不产生噪声文件）。
+
+    :returns: 可写入的目标路径；None 表示内容未变。
+    """
+    if not snapshot.exists():
+        return snapshot
+    try:
+        previous = json.loads(snapshot.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        previous = None
+    # 只比指标，不比采集时刻：同一状态下重跑不产生噪声快照。
+    comparable = lambda data: {k: v for k, v in (data or {}).items() if k != "timestamp"}
+    if previous is not None and comparable(previous) == comparable(json.loads(payload)):
+        return None
+    suffix = ""
+    stamp = str((previous or {}).get("timestamp", ""))
+    if "T" in stamp:
+        suffix = stamp.split("T", 1)[1].replace(":", "").split(".")[0]
+    if not suffix:
+        suffix = datetime.fromtimestamp(snapshot.stat().st_mtime).strftime("%H%M%S")
+    archived = snapshot.with_name(f"{snapshot.stem}-{suffix}{snapshot.suffix}")
+    n = 2
+    while archived.exists():
+        archived = snapshot.with_name(f"{snapshot.stem}-{suffix}-{n}{snapshot.suffix}")
+        n += 1
+    snapshot.replace(archived)
+    print(f"Previous snapshot kept as {archived}")
+    return snapshot
+
+
 def main():
     parser = argparse.ArgumentParser(description="Repository Health Metrics")
     parser.add_argument("--repo-root", required=True, help="Repository root directory")
@@ -249,9 +286,14 @@ def main():
     metrics = collect_metrics(root)
 
     if args.snapshot:
-        with open(args.snapshot, "w", encoding="utf-8") as f:
-            json.dump(metrics, f, indent=2)
-        print(f"Snapshot saved to {args.snapshot}")
+        payload = json.dumps(metrics, indent=2)
+        target = resolve_snapshot_path(Path(args.snapshot), payload)
+        if target is None:
+            print(f"Snapshot unchanged: {args.snapshot}")
+        else:
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(payload)
+            print(f"Snapshot saved to {target}")
 
     if args.compare:
         with open(args.compare, "r", encoding="utf-8") as f:
