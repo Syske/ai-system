@@ -34,6 +34,10 @@ metrics/
 # OS
 .DS_Store
 
+# IDE / editor
+.idea/
+*.iml
+
 # eclipse JDT 干跑 gate（C2）编译产物
 tools/jdt-format-gate/build/
 
