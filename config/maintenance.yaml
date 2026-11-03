@@ -18,10 +18,82 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-11-02
-mode: weekly
-next_maintenance: '2026-11-09'   # weekly +7d
+last_run: 2026-11-03
+mode: on-demand
+next_maintenance: '2026-11-09'   # weekly +7d 不变（11-02 weekly 已跑，本轮为 on-demand 扩展专项）
 last_findings:
+- >-
+  on-demand 扩展专项（2026-11-03，Scope=`extensions/hotfix-test-doc`，按上游 `coolcollege-skills` @`79a4eca`
+  「优化模板内容：新增配置文件格式契约」对齐）：delta **NO_CHANGES**（ai-system 自 11-02 无提交）→ 不跑全量审计。
+  已修（文档，脚本零改动）：①表格规范 8 → **10 表**（v21 新增七-b 灰度/线上配置表），补两张表规格、
+  「七-b 节整体结构」段、错误清单（表格 9/10 无 `<thead>` / 七-b 表不得删改结构 / 示例行不得随页发布）；
+  ②`create`/`update`/`README`/`mcp-to-scripts` 补齐七-b 章节契约（「配置变更 → 七-b」映射、无变更也要保留结构并注明）；
+  ③加「v22 校准」段（线上模板 v22 实测表格 1/4/5/6/8/10 仅 `class="wrapped"` 无 colgroup 宽度，
+  改现页须照拄读回 markup，重建会触发 `data-layout` 门禁 FAIL）。验证：文档↔线上模板 18/18 断言 PASS；
+  填充+门禁回归 `SIGNATURE OK`；`sync_template --check` OK（v22 sha 498d1f8f）。
+- >-
+  未修缺陷（0，Q1 已关闭）：七-b 两张配置表**未令牌化** 已于 2026-11-03 批 2 修复——`sync_template.py` 增
+  `ROWS_CONFIG_GRAY`/`ROWS_CONFIG_PROD` 行区 + `fill_hotfix_storage.py` 字段 `config_gray`/`config_prod`（缺省 → 单行「无变更」，
+  按服务生成行、rowspan 同步、Blue/BGY 分组并保留 RocketMQ 说明行）+ `check_hotfix_storage.py` 拦截 `（举例）`/`#xxxxxx`；
+  验证 A/B/C 三用例 + XML 良构 + `py_compile` + `sync --check`（模板 sha 不变）。
+- >-
+  AI 泔水 = 发到 Wiki 的一页纸正文冗长（用户澄清），已闭环：新增 `references/one-pager-writing.md`
+  （8 条规则 + 每节目标长度 + 同一事实反例→正例）+ `check_hotfix_storage.py` 说人话门禁（段落 >150 字 FAIL；
+  句 >60 / 单元格 >100 / 套话 / 跨节重复 → WARN；模板文字与行原型排除）。基线（4 真实页）：最长正文段落
+  446/189/182/162 字 → 3 页命中、简洁页 0 误报；同一事实改写（267 字一段 → 5 要点）PASS。
+  文档侧遗留（次要、待 Q4）：同一规则在 4 个文件重复、10 表规格中表格 1/4/5/6/8 仍写 v20 px 宽度、
+  `fix_empty_td.py` 引用 0、legacy Markdown 建页脚本 ~600 行、OPTIMIZATION_LOG 529 行。
+- >-
+  一致性抽查：workflows 九段 15/16 通过（`review.md` 多 `When to Use`，自 initial commit 起，defer 季度）；
+  注册表最小化通过（`bugfix-modes.yaml` 为模式配置非注册表）；引用/软链/路径 0 broken；状态卫生通过；
+  run-log 覆盖通过。指标：Skills 40 / Workflows 16 / RFC 14 / Governance 68 / Templates 28 均持平；
+  repo-lint 185(new 0，基线 199) 【199→185 的 -14 来源未定位】；prompt 188,242 字符、prefix 16/16。
+  提案盘面：17 开放 / 4 open action item / 11 open + 1 fixing issue，本轮无新增无关闭。
+  P71 五计数 0/0/0/0/0（Inbox 空），分母快照追加（develop=19 review=12 bugfix=0 change-impact=4）。
+- >-
+  **MVP-0 A1+A2 批次收尾：最终验收登记（2026-11-02，用户裁定；本轮仅治理记录同步，无代码/提示词改动）**。
+  验收对象与状态：A1 判定链路接入 + 非法 gate_set 旁路封堵 = 已验收；A2 Criterion 补齐（3 形态 / Phase 4 三腿合取）
+  = 已验收；真实 develop 工作流验证 = 已验收（PASS WITH GAPS，核心判定链路通过、缺口保留）；Prompt Budget R1
+  （真实 context 预算守卫）与 R2（等义压缩）= 已验收。**最终预算与门禁**：上限 9600 未变、最坏场景 9507、
+  最小余量 93、全量 1551 OK、check.py PASS 0 error / 2 warning、Golden 6/6、Prefix 16/16。
+  **验收记录单一来源** = `reports/maintenance/MAINTENANCE-2026-11-02-mvp0-a1a2-delivery.md` §八（下游 4 份报告各加一行
+  “已验收”状态指向该节，未另立验收文件/Issue Registry/新 SSOT）。证据链：develop-live-verify / prompt-consistency /
+  r1-budget-guard / r2-compression（含 §11 定点核实）+ 对应 `logs/` 运行日志 + `metrics/by-machine/<machine>/contract-eval.jsonl`
+  （验证期新增 18 条）。
+  **遗留风险 5 项（仍开放）**：①Runtime Template 机械加载证据不足（P 层仅指针）②Agent 仍可绕过 gate-invoke.py
+  （模板禁令非 OS 级强制）③真实编码链路与 format-jdt-c2 --changed 未验证 ④病态长输入预算覆盖不足（prepare 余量 239 最脆）
+  ⑤develop 最坏场景余量仅 93（单点上限未分级，下次增补判据会再贴顶）。
+  **明确不关闭 / 不启动**：ISSUE-20261030-01 暂不关闭；MAINT-10-29 R1/S2 暂不关闭；MVP-0 B/C/D 未启动；
+  D-2 run_id 归属未裁定。本批次未新立 P 提案或 ISSUE，未新增状态机/状态存储/事件写入机制；未 commit、未 push。
+- >-
+  **on-demand 巡检（2026-11-02，AIC MVP Phase 0 能力审计，只读；HEAD 542a5ba）**：资格考 5/5；
+  quick-check OK(0)、repo-lint 0-0-199 持平、path 1,092 refs 0 broken、workflow-command-audit
+  0-0-0、check.py PASS 0 error / 2 warning（repo 33 + env 4）、repo-metrics 40/16/14/68/28 零增长、
+  prompt 16/16 prefix 稳定。一致性抽查 10 项：9 过 / 1 部分（提案遗留 22 项中本轮只裁定 runtime 相关 4 项，
+  其余 13 沿用 defer）；今日 weekly 登记的「8 节 vs 9 节」漂移已核实消除（aic-maintain.md:72 现为 nine sections）；
+  状态卫生 7/7；唯一脏文件 reports/ISSUES.md（+32 行）经核**有运行日志可归因**（issue-capture-20261030-095637 /
+  develop-20261030-212358）。
+  **阶段结论 PASS WITH GAPS（1 前置条件）**：AIC 今天不是 Runtime，是「Prompt 编译器 + 启动器 + 只读审计器」——
+  cli/main.py 无 add_subparsers、不调 gate、不读执行结果；状态层只有 UI 记忆（.aic-state.yaml），
+  workspace.yaml 的 task.status 零代码消费者，execution_id 为上下文哈希（非 run 身份），Session 概念在代码中不存在。
+  既有可用面被低估：115 个 phase 契约中 activation 文法可解析（仅 bugfix 5 处使用）、pass_criterion 仅 2 处
+  （develop 仅 Phase 4）；gate-runner V1 冻结可用、contract-eval 是唯一确定性判定器、machine_calls（P102-P1）
+  **0 生产调用方**。
+  **架构判断（含对任务框架的明确反对）**：① 缺的不是调度框架，是「完成」的可判定性 —— ISSUE-20261030-01
+  实证「宣称 8 卡完成 / 0 勾选 / 0 判定记录」全链路无人发现，202 卡仅 26% 走完 develop→review→verify；
+  ② 因此**反对先建 Task Runtime 状态**：会造出第二个不可验证状态系统，撞 runtime-base.md:140-141、
+  P104:44-52、P93:41、P106:52 四条裁定；③ Next Action Resolver 是最便宜的一环（纯函数），真正成本在给
+  115 个 phase 补 activation/criterion 数据；④ 不需新持久化机制（复用 P102 已批准的 runs/*.jsonl），
+  不 SQLite（P102:32）、不事件总线（ADR-0006:32）。
+  **推荐路径（A→B→C→D，不新立提案亦可起步）**：A 完成可判定（接线 machine_calls + criterion 泛化 1→3 +
+  develop 4 phase 补数据）→ B 执行记录（P102-P2/P3）→ C Next Action Resolver（动作集从 12 收敛到 6）→
+  D 只读 resume + Adapter v0 文档化。任务状态建议用**派生**（append-only 事件 + 投影）而非存储表。
+  本轮新增实测证据：opencode `--session/-s`、pi `--session-id/--resume/--print/--mode json` 均存在 → adapter
+  不被 agent 能力阻塞（另 5 个 agent 未安装，未实测）。
+  **待决 2 项**：D-1 是否将「完成可判定」立为 MVP-0 并授予实施（推荐是）；D-2 `run_id` 走 P102 范围扩展
+  还是新提案（推荐 P102 扩展）。**未新立任何 P 提案 / ISSUE**（发现均为已登记项复述或需先裁定的方向问题）。
+  报告：reports/maintenance/MAINTENANCE-2026-11-02-on-demand-aic-mvp-phase0.md（language-gate PASS）。
+  P71 五计数 0/0/0/0/0（Inbox 空），运行分母快照已追加（develop 17 / review 12 / bugfix 0 / change-impact 4，本轮 delta 0）。
 - >-
   **Q1 授权后实施（2026-11-02，R1 + R2，未 commit/未 push）**：R1 修技能枚举口径分裂 ——
   `cli/services/skill_scan.py` 新增 `_skill_index()`（按路径加载 `<ai-root>/tools/skill_index.py`
