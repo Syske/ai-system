@@ -146,7 +146,7 @@
 
 | Field | Value |
 |---|---|
-| Status | fixed（2026-10-22 用户授权当轮修复；修复提交 `b058b9d`） |
+| Status | fixed |
 | Disposition | fix-now |
 | Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/01-current-state-audit.md`「实际缺陷」定性；本会话 2026-10-22 复核成立） |
 | Evidence | `ai-system @ fc76f062`：`ai-system/cli/services/chain_launcher.py` 全文无 environment 传递（grep 零命中）；对照 `ai-system/cli/services/skill_launcher.py:213` 有 `wizard.environment_name` 处理 → 链路路径丢环境上下文 |
@@ -155,13 +155,15 @@
 | Acceptance | chain 启动路径将 wizard 环境选择传入底层启动调用；单测覆盖（有环境 → 传入；未选 → 维持现状回退）；全量 CLI 单测 OK |
 | Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
 
+> 关闭裁定：2026-10-22 用户授权当轮修复；修复提交 `b058b9d`。
+
 ---
 
 ## ISSUE-20261022-02 — providers/project_repos 损坏 yaml 静默吞异常返空（fail-silent）
 
 | Field | Value |
 |---|---|
-| Status | fixed（2026-10-22 用户授权当轮修复；修复提交 `8cb6b94`） |
+| Status | fixed |
 | Disposition | fix-now |
 | Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/05-validation-results.md` V4 + `03-architecture-gap-analysis.md` G5；本会话 2026-10-22 复核成立） |
 | Evidence | `ai-system @ fc76f062`：`ai-system/cli/services/providers.py:324` 与 `:380` 两处 `except Exception: return {}`（各占至 :326/:382 的异常分支）；报告 V4 沙盒实测：破坏 workspace.yaml → project_repos 返回 `{}` 无任何报错，还原后正常返回 3 服务 |
@@ -170,13 +172,15 @@
 | Acceptance | 损坏/不可读 yaml 时报错（或按调用方契约显式降级并列明原因），不再静默返空；负例单测覆盖；全量 CLI 单测 OK |
 | Gate Baseline | `check.py PASS（2 warning）@ ai-system fc76f062`（2026-10-22） |
 
+> 关闭裁定：2026-10-22 用户授权当轮修复；修复提交 `8cb6b94`。
+
 ---
 
 ## ISSUE-20261022-03 — gate-runner 对未注册 gate_set 空洞 pass（N1）
 
 | Field | Value |
 |---|---|
-| Status | fixed（2026-10-23 用户单独审定关闭；修复引用 `5e55bf1` + `fb91f7d` 测试） |
+| Status | fixed |
 | Disposition | fix-now |
 | Source | on-demand maintain（探索报告 `outputs/explore/261022-aic-interaction-evolution/05-validation-results.md` V3c/N1；本会话 2026-10-22 复核成立） |
 | Evidence | `ai-system @ fc76f062`：`ai-system/tools/gate-runner.py:193` `registry.get("gates", {}).get(gate_set, [])` → 未知名得空列表照常聚合；报告 V3c 活体实测：未知 gate_set → 空洞 pass + exit 0 |
