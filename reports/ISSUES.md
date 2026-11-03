@@ -222,3 +222,35 @@
 | Boundary | 先只读评估（差距清单：已具备/部分具备/尚不具备）→ 处置建议（无需修改/最小补充/另行评审）→ 用户裁定后才可实施；不新建 Session Registry 或平行交接体系；不重复复制 Proposal/Issue/Task Card 权威记录内容；不与 P68 合并（关联互引）；不触碰 P79/P102-P3/P103 终态 |
 | Acceptance | 只读评估完成 → 最小差距清单 + 处置建议（含与 P68 的归并/互补结论）→ 用户裁定后续（实施走 P68/独立提案；或 accept-risk/结案关闭本 issue 并附裁定引用） |
 | Gate Baseline | `check.py PASS（2 warning）@ ai-system ebc916b`（2026-10-25） |
+
+---
+
+## ISSUE-20261030-01 — develop 宣称任务完成但未执行 Phase 4 完成验证（无判定记录 / 无 Completion Report / 卡片未勾选）
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | develop（`logs/develop-20261029-221332.md`；change `syskedown-refactor`，项目 `syskedown`） |
+| Evidence | ① 生产 Evaluator 审计零新增：机器本地审计 JSONL（metrics/by-machine/&lt;machine-id&gt;/contract-eval.jsonl）仍 6 条、末条 `2026-09-30T07:53:55+00:00`，无该任务记录；② `workspaces/syskedown/openspec/changes/syskedown-refactor/` 下**无** completion-reports 子目录（实测该 change 仅含 contracts / prepare / specs / tasks）；③ `workspaces/syskedown/openspec/changes/syskedown-refactor/tasks/cards/T-001.md` 勾选 **0 个 [x] / 7 个 [ ]**；④ 该运行日志全文无 Phase、contract-eval、Completion Report、Runtime-file reads 字样，其"完成"依据是 electron-vite build / vitest 16/16 / eslint 0 error；⑤ 排除"接线未生效"：`ai-system @ fd94013` 中 `ai-system/templates/runtime/runtime-develop.md` 的 Phase 4 接线存在（sha256 `57f4183ea070c24387cebabed3a68c21ff292f170a42bd17a6574aee7c6156ab`），落盘 2026-10-29 21:14:35、提交 21:37:02，均早于该运行 22:13:32 |
+| Target | `other: AIC 完成判定（develop Phase 4 的执行保证）` —— 修复载体未定（runtime 纪律 / 门禁检查），按 issue-policy「不臆造归属」显式标注 |
+| Boundary | 仅登记，不实施修复；不改 P79 Evaluator 契约、不改 P102 P2–P5 状态、不改 P103 通知契约；不影响 S-a 的 R1–R5 定义与 3/3 门槛；该运行不计入 S-a 真实观测分母（`logs/sa-observation-protocol.md` §7.3） |
+| Acceptance | 存在可复核机制，使一次 develop 的完成声明在缺少 Phase 4 产物（Completion Report / 判定记录）时可被**机械发现**并阻断或显式标记；并以一次真实运行双向验证（缺产物 → 被检出；有产物 → 放行） |
+| Gate Baseline | `check.py PASS（2 warning）@ ai-system fd94013`（2026-10-30 登记前实测） |
+
+**待研究事项**：如何保证任务完成声明与规定工作流阶段的实际执行结果一致，同时保持现有工作流架构的轻量性与可扩展性。
+
+---
+
+## ISSUE-20261030-02 — syskedown CI 的 `npm run lint` 必然失败（ESLint 10 将"全匹配被忽略"升为 fatal，脚本却仍传 `tests/`）
+
+| Field | Value |
+|---|---|
+| Status | fixed |
+| Disposition | fix-now |
+| Source | develop（`logs/develop-20261030-212358.md`；project `syskedown` / change `syskedown-refactor`；用户报告 GitHub CI 报错后排查，属 T-008 交付物缺陷，出当前任务 T-009 范围） |
+| Evidence | ① CI 事实（未认证 GitHub API，run `41064667387`，job `124092829794`）：步骤级结论 `Run npm ci -> success`、**`Run npm run lint -> failure`**、`Run npm test -> skipped`、`Run npm run build -> skipped`；② 代码定位（repository `syskedown`，checkout `projects/syskedown`，commit `566df46`）：`projects/syskedown/package.json:13` `"lint": "eslint src/ tests/"` 与 `projects/syskedown/eslint.config.js:5` `ignores: ['out/**','node_modules/**','dist/**','tests/**']` 互斥——`projects/syskedown/tests/` 整个目录被全局忽略；③ 本地复现（fresh clone `--no-local` + `npm ci` + `CI=true`，node v24.19.0 / eslint 10.13.0，三次一致）：`npm run lint` → exit **2**，stderr `Oops! Something went wrong!` / `ESLint: 10.13.0` / `You are linting "tests/", but all of the files matching the glob pattern "tests/" are ignored.`（消息模板：`projects/syskedown/node_modules/eslint/messages/all-matched-files-ignored.js:7`）；④ 反证：`npx eslint src/` → exit 0（`src` 14 个文件全通过），说明失败纯由 `projects/syskedown/tests/` 参数触发；⑤ 若同时纳入 tests 覆盖（临时移除该 ignores 项实测）：仅余 1 个错误 `projects/syskedown/tests/file-service.test.js:112` `'Buffer' is not defined no-undef`（配置缺 node globals）；⑥ **修复**（用户 2026-10-30 选定最小改法并授权）：提交 `3687ff9`（repository `syskedown`）将 `projects/syskedown/package.json:13` 改为 `"lint": "eslint src/"`（tests 维持忽略口径）；本地验证 `npm run lint` exit 0 / `npm test` 16 passed / `npm run build` exit 0；CI run `41076838200`（job `124099713321`）步骤全绿：`npm ci`、`npm run lint`、`npm test`、`npm run build` 均 success |
+| Target | `project: syskedown`（`package.json` lint 脚本 + `eslint.config.js` ignores 的契约一致性问题） |
+| Boundary | 只允许改 lint 脚本参数或 eslint 配置的 tests 覆盖口径；不得放宽既有规则集（`js.configs.recommended` / `no-unused-vars`）语义、不得删改 tests 断言、不得改 CI 工作流结构（`checkout → node 22 → npm ci → lint → test → build` 顺序保持）、不扩展到其它 lint 整改 |
+| Acceptance | CI `Run npm run lint` 步骤在 ubuntu-latest + node 22 上成功（run 链接留档），且本地 `npm run lint` exit 0；若选择"lint 也覆盖 tests"，需同时补齐 node globals 并使 `npx eslint src/ tests/` exit 0 |
+| Gate Baseline | N/A（目标仓为 `projects/syskedown`，非 ai-system）；本地 lint 基线 = **exit 2** @ `566df46`；`check.py` 静态门禁在 ai-system 侧不受影响（本次登记前实测见 run 诊断记录） |
