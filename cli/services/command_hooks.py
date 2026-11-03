@@ -239,7 +239,7 @@ class ChangeImpactHooks(CommandHooks):
             return False, (
                 "\n⚠ change-impact 需要至少一个代码仓库（Projects）。\n"
                 "有项目容器时从 workspace.yaml 映射选择（候选已列出）；"
-                "无项目时请直接提供仓库路径/URL（逗号分隔）。\n"
+                "无工作区时请直接提供仓库路径/URL（逗号分隔）。\n"
                 "可返回上一字段选择，或按 Esc 退出。"
             )
 
