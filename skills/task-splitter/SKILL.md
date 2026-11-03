@@ -36,7 +36,7 @@ version: 1.1.0
 | T1 | 单服务任务拆分 | "拆分 [服务名] 的任务" | 读取指定服务的 Spec 和契约中相关条目，生成 Task Card（`tasks/cards/T-{id}.md`），任务项按 Task Item Contract v0.13 分配 `(C-nn) [类型]` 稳定标注（规则 SSOT：tasks-template.md 冻结块） |
 | T2 | 批量服务拆分 | "拆分所有受影响服务" | 对迭代涉及的所有服务依次执行 T1，并为每服务生成 `{service}-tasks.md` 索引 |
 | T3 | 全局任务编排 | "全局排序"、"整合任务" | 分析所有 Task Card 间的服务调用依赖（RPC/MQ），输出 `tasks/global-plan.md`（按"被调用方先实现"排序 + blocking 边） |
-| T4 | 契约片段注入 | （自动执行） | 拆分时为每个 Task Card 自动粘贴关联的契约条目 ID 和关键约束，确保实现不偏离 |
+| T4 | 契约片段注入 | （自动执行） | 拆分时为每个 Task Card 自动粘贴关联的契约条目 ID 和关键约束，确保实现不偏离；**不复写契约正文**——必要约束之外一律给引用路径/ID（`governance/standards/common/artifact-hygiene.md` Rule 3） |
 | T5 | 验收标准生成 | "验收标准"、"验收条件" | 基于 Spec 的验收场景和契约的错误处理规则，为每个 Task Card 生成 Given-When-Then 验收标准 |
 
 ## 工作流

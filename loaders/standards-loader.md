@@ -64,6 +64,8 @@ Purpose
 
 * governance/standards/common/output-discipline.md
 
+* governance/standards/common/artifact-hygiene.md
+
 ### For runtime-develop
 
 * governance/standards/common/clean-code.md

@@ -56,4 +56,7 @@ This skill owns the **orchestration, the confirmation gate and the ledger** — 
 - Reply summary in the chat; inside a chain, register the ledger path into
   `chain-manifest.yaml`
 
+The chat summary carries conclusions and open items only; per-comment detail stays in the
+ledger and is referenced, not re-typed (`governance/standards/common/artifact-hygiene.md`).
+
 Detailed procedure: `workflow.md` (Stages 1–5).

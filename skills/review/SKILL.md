@@ -108,6 +108,13 @@ compatibility) must carry an evidence level: `E1` 代码事实（文件:行）/ 
 - code-review.md
 - quality-review.md
 
+**Artifact Hygiene** (`governance/standards/common/artifact-hygiene.md`): the four phase reports
+above stay (they are the review contract), but each records only its own phase's checks — it does
+not restate another phase's findings. The finding table is maintained **once** in
+`review-report.md`; the Task Card keeps the routing decision and result summary only, and the chat
+reply does not re-render the report. Do not add further report files or appendices beyond the list
+above without a concrete need.
+
 ## Routing
 
 | Finding Type | Action |
