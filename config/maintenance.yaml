@@ -18,10 +18,51 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-11-03
+last_run: 2026-11-06
 mode: on-demand
-next_maintenance: '2026-11-09'   # weekly +7d 不变（11-02 weekly 已跑，本轮为 on-demand 扩展专项）
+next_maintenance: '2026-11-09'   # on-demand 不重置周检节奏（11-02 weekly 已跑）
 last_findings:
+- >-
+  DSH Web Plugin Extension 可行性审计专项（2026-11-06，on-demand，Scope=`deepseek-ai/deepseek-harness`
+  @`fcc0ad46`/`0.2.2-rc.1` 源码级只读审计；结论 **CONDITIONAL PASS**）。**首考被拦 → 用户授权修复工具 → 重考 5/5**：
+  Stage 0 首考判 4/5 hard_fail=[E1]，根因三层——①工具缺陷：题面正文声明 working directory 为 `<dir>/fixture`
+  而 `finish()` 读 `<dir>/answers.json`（路径分裂）→ 诚实按正文作答者被判失败，判分器转而采信目录内 11-03
+  **陈旧答案**（判分记录 E4 文本与 11-03 逐字相同）；②**fail-open**：预置一份对当前真值成立的 answers.json +
+  本轮什么都不写 → `5/5 passed=True` exit 0（闸门可被完整绕过；`maintain-report.py:209` 只验 passed 不验来源）；
+  ③我自身 E1 计数 17 vs 真值 16（未排除 README.md，读题不严）。测试与实现同错（`test_maintenance_exam.py:116-125`
+  把答案写到 finish 读的位置）故从未暴露。**已修 D-1+D-3（用户授权）**：新增 `answers_path_for()` 单一事实源 +
+  题面绝对路径 + `start()` 作废旧答案 + 测试同源 + 2 个回归用例；当时自证该修复承重（移除 unlink 即复现 5/5 假通过，属历史事实）；⚠ **该 D-1+D-3 修复及随后替代它的 Run-Binding 机制，均已被独立审查判定 FAIL（B1：`make_fixture(seed=run_id)` 可离线推导 → `5/5 passed=True`），当前资格考 gate 机制待重新修复，不得作为有效安全保证**；
+  重考 PASS 5/5、`cli.tests.test_maintenance_exam` 15/15 OK。**审计关键结论**：独立插件路径真实可行且已被真实使用
+  验证（运行中 profile 并列装配 4 个非同仓 bundle；最小插件 270 行零 DSH 改动）；`engines.dsh` 为强制版本闸（第三方
+  已在用）；11 项 UI 需求全部命中官方 Slot 目录；跨 Session 观测成立（`useSessionStatus` = 全量 Map，every scope）。
+  **三项前置条件**：C1 Remote 代码生成仓外可行性**未验证**（生成以 DSH Host 聚合为唯一 ts.Program 种子）→ 建议绕行
+  自注册 HTTP 路由（可 SSE）；C2 第三方插件**不能**自加 Host 事件（允许列表 `API_REMOTE_FORWARDED_EVENTS` 为源码内
+  固定数组 + `registerRemoteEvents` 唯一源）→ 接受并绕行、**不自建事件持久化**；C3 DSH **无用户级身份**（文档明言
+  trust "never establish identity"）→ 不接受 DSH 用户=AIC 用户。**AIC 边界完整保留**：P79 V1 冻结、P102 execution_id
+  定位、P103 通知契约均无需改动；未创建提案、未启动实施、未改 DSH 源码。**并发写入（非本 run 引入，未处置）**：
+  另一会话 17:19:58 登记 `ISSUE-20261105-01`（`logs/spec-20261106-172031.md`）使 registry 16→17，致
+  `cli/tests/test_proposal_audit_issues.py:265,272` 硬编码条数断言失败 2 项 → 建议改结构性断言；`reports/ISSUES.md:271`
+  本机用户名脱敏 WARN 同源。门禁：quick-check OK(0) / repo-lint 0-0-185 new 0 / path 0 broken /
+  proposal-audit 0 err·0 warn（报告索引 WARN 经补登记消除）/ language-gate 审计 0.60·维护 0.48 双 PASS。
+  指标 vs 11-03 全项持平（Skills 40/Workflows 16/RFC 14/Governance 69/Templates 28），`repository-maintainer` +10 行（本 run
+  记录的 exam 缺陷）。P71 五计数 0/0/0/0/0（Inbox 空，无 discard）；分母快照追加（develop=32 review=14 bugfix=0
+  change-impact=4，合计 50；vs 11-03 快照 36 → +13/+1），水位 `20260929-170742`。
+  **待决策 1 项**：D1 裁定是否进入 AIC DSH Plugin 最小原型（推荐：先接受 C2/C3 + 原型绕开 C1，再决定是否立项）。
+  **next_maintenance 保持 2026-11-09。未提交、未 Push、未创建分支。**
+- >-
+  U1 追加调查（2026-11-06 同 run 后续，用户选择「先做 U1 实测」）：**C1 由「未验证」推进为「机制可行、端到端
+  未实测、无官方背书」**。①`findWorkspaceRoot`（`packages/typert/generator/src/workspace.ts:186-194`）判据仅为
+  目录同时含 `tsconfig.host.json` 与 `packages/`，**不含归属校验** → 不受同仓限制；②生成器公开程序化入口
+  （`src/index.ts:8-17` 导出 `WorkspaceTypertGenerator`/`findWorkspaceRoot`/`writePackageArtifacts`）+ tsdown 插件面
+  （`exports["./tsdown"]`，`mode: 'package'|'workspace'`），face tsconfig 名可覆盖（`analyzer.ts:344-345`）→ 仓外包可自行驱动生成，
+  **不必运行 DSH 的 `pnpm run build:lib`**；③`dsh.client` + `exports["./client"]` 入浏览器模块表亦无同仓要求
+  （`docs/subsystems/client-modules.md:94`）；④**权威降级信号**：官方面向第三方插件作者的文档 `docs/user/develop/**`
+  对 Remote/Typert/浏览器半**零命中**（实测 grep = 0）→ Remote 属**仓内贡献者接口**，无对外稳定性承诺。
+  **未能完成**：端到端真跑（本机无 TypeScript、浅克隆无 node_modules、npm 缓存 EROFS）→ 生成→编译→挂载全链路**未实测**。
+  **结论处置**：C1 保持「原型绕开」（理由由「可能不可行」变为「可行但无背书、稳定性无承诺」）；若日后确需 Remote，
+  在插件仓固定 `tsconfig.host.json` + `packages/` 形状并纳入升级核对清单。**C2/C3 裁定不变**（接受并绕行 / 不接受
+  DSH 用户=AIC 用户）。报告已更新（§10.8 新增 + §1/§12.1 F7/§12.2 U1/§13.2 C1/§14.5 同步），14 节结构不变，
+  language-gate PASS 0.61。探针 `temp/u1-probe/` 已清理。未提交、未 Push。
 - >-
   四项 WARN 收敛专项（2026-11-03，on-demand，零生产代码修改/零提交/零删除）：W1 2026-11-02 A1/A2 未提交风险
   **已消除**——三批次分离（A1/A2 18 文件@11-02 / ISSUES.md@10-30 / 本轮 4 项@11-03），两层备份
