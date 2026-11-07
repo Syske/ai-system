@@ -28,6 +28,7 @@
 | Approved | develop 用户建议评估与实施控制纪律（跨工作流决策质量诊断后首点落地） | 2026 | `proposals/P110-USER-SUGGESTION-EVALUATION.md` |
 | Proposed | 菜单长列表视口跟随（CLI 长列表可达性） | 2026 | `proposals/P111-MENU-LONG-LIST-VIEWPORT.md` |
 | Implemented | check.py 可移植性分层（Lane A 仓库检查 / Lane B 运行时检查） | 2026 | `proposals/P112-CHECK-PORTABILITY-SCOPES.md` |
+| Proposed | Skill 内容质量三维度规范吸收（darwin-skill H1：失败路径 / 约束明确性 / 操作边界） | 2026 | `proposals/P113-SKILL-CONTENT-QUALITY-DIMENSIONS.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |
