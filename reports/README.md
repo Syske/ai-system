@@ -271,6 +271,7 @@
 | Report | Repository Optimization | — | `assessments/REPOSITORY-OPTIMIZATION-REPORT.md` | — |
 | Report | Repository Architecture v2 | — | `assessments/REPOSITORY-ARCHITECTURE-REPORT-v2.md` | — |
 | Review | 架构评审 | 2026-07 | `assessments/architecture-review-2026-07.md` | — |
+| Assessment | **Run-Binding 收尾判定**（Run-Binding 已随 `6be3891` 提交并推送至 `origin/main`；本记录只读汇总，非新审查/非测试重跑/非正式验收） | 2026-11-08 | `assessments/RUN-BINDING-CLOSURE-DECISION-2026-11-08.md` | 归属未确认；未获独立复核（既有独立静态审查基线为旧实现，判定 FAIL，未针对当前实现重新复核）；F3 未处理；未验证风险：并发/TOCTOU、完整运行目录复制/本机写者伪造、同秒记录覆盖 |
 
 ---
 
