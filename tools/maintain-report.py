@@ -206,43 +206,109 @@ def render(date):
 
 
 
-def exam_gate(max_age_hours=12):
-    """P98：报告生成前必须有本次运行的新鲜通过记录。
+def exam_gate(run_dir=None):
+    """P98 Run-Binding：报告生成前必须验证**当前 run** 的**唯一可信**通过记录。
 
     返回 (ok, message)。ok=False 时 main 拒绝写报告（--force 可覆盖，须给理由）。
+
+    与 2026-11-06 初版相比的加固（2026-11-07）：
+    - 需要 `run-id.json` 内同时含 `run_id` 与 `seed`（seed 不外显，仅可信 finish 与 gate 可得）；
+    - 同一 `run_id` 若存在**多条**记录 → 判为**歧义**并拒绝（必须唯一）；
+    - 唯一记录必须能被本轮 `seed` **重算校验**（`run_binding` 指纹一致），否则视为伪造/过期；
+    - 拒绝一切回退到历史通过记录的分支。
     """
 
+    import hashlib
     import json
-    import time
 
+    def _expected_binding(run_id, seed, score, e2_digest):
+        return hashlib.sha256(
+            f"{run_id}|{seed}|{score}|{e2_digest}".encode("utf-8")
+        ).hexdigest()[:32]
+
+    if run_dir is None:
+        run_dir = REPORTS.parent.parent / "temp" / "maintain-exam"
+    run_dir = Path(run_dir)
+
+    # 1) 当前 run 标识必须存在（run_id + seed），否则无从证明任何记录属于本轮
+    ident_path = run_dir / "run-id.json"
+    try:
+        ident = json.loads(ident_path.read_text(encoding="utf-8"))
+    except Exception:
+        ident = None
+    run_id = ident.get("run_id") if isinstance(ident, dict) else None
+    seed = ident.get("seed") if isinstance(ident, dict) else None
+    if not (isinstance(run_id, str) and run_id):
+        return False, (
+            f"no current run identity: {ident_path} is missing or unreadable. "
+            "The exam is bound to a run; start this run's exam first:\n"
+            "  python3 tools/maintenance-exam.py start --dir "
+            "<workspace>/temp/maintain-exam"
+        )
+    if not (isinstance(seed, str) and seed):
+        return False, (
+            f"run identity has no seed: {ident_path} lacks a trusted fixture seed. "
+            "Re-run this run's exam (older identities without a seed are not accepted)."
+        )
+
+    # 2) 收集**属于本 run_id** 的全部记录（其余仅供审计）
     metrics = REPORTS.parent.parent / "metrics"  # <workspace>/metrics（仓库外）
     if not metrics.is_dir():
         return False, f"no metrics dir: {metrics}"
 
-    now = time.time()
-    fresh = []
-    for path in sorted(metrics.glob("maintenance-exam-*.json")):
-        age_h = (now - path.stat().st_mtime) / 3600
-        if age_h > max_age_hours:
-            continue
+    bound = []
+    for path in sorted(metrics.glob("maintenance-exam-*.json"), reverse=True):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if data.get("passed") is True:
-            fresh.append((path.name, round(age_h, 2)))
+        if isinstance(data, dict) and data.get("run_id") == run_id:
+            bound.append((path, data))
 
-    if fresh:
-        name, age = fresh[-1]
-        return True, f"exam pass: {name} ({age}h ago)"
+    if not bound:
+        return False, (
+            f"no exam result bound to the current run ({run_id}). Historical passing "
+            "records do not authorize this run. Run this run's exam first:\n"
+            "  python3 tools/maintenance-exam.py start --dir <workspace>/temp/maintain-exam\n"
+            "  # answer, then:\n"
+            "  python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam"
+        )
 
-    return False, (
-        "no passing qualification exam within "
-        f"{max_age_hours}h. Run the exam first:\n"
-        "  python3 tools/maintenance-exam.py start --dir <workspace>/temp/maintain-exam\n"
-        "  # answer, then:\n"
-        "  python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam"
-    )
+    # 3) 歧义拒绝：同一 run_id 必须唯一一条记录
+    if len(bound) > 1:
+        names = ", ".join(p.name for p, _ in bound)
+        return False, (
+            f"ambiguous: {len(bound)} exam records bound to run {run_id} "
+            f"({names}). Exactly one trusted record is required."
+        )
+
+    path, data = bound[0]
+
+    # 4) 唯一记录必须绑定成立且通过
+    if data.get("binding_ok") is not True:
+        return False, (
+            "exam result for this run failed run-binding "
+            f"({data.get('binding_reason', 'unknown')}): {path.name}"
+        )
+    if data.get("passed") is not True:
+        return False, (
+            f"exam not passed for this run ({run_id}): {path.name} "
+            f"score={data.get('score')}/{data.get('max_score')}"
+        )
+
+    # 5) 可信性：记录指纹必须能由本轮 seed 重算校验（拒手写/伪造记录）
+    rb = data.get("run_binding")
+    e2d = data.get("e2_digest")
+    if not (isinstance(rb, str) and rb and isinstance(e2d, str) and e2d):
+        return False, (
+            f"record not verifiable against run seed (missing trusted fingerprint): {path.name}"
+        )
+    if rb != _expected_binding(run_id, seed, data.get("score"), e2d):
+        return False, (
+            f"record binding fingerprint mismatch (forged or stale): {path.name}"
+        )
+
+    return True, f"exam pass bound to run {run_id}: {path.name}"
 
 
 def main():

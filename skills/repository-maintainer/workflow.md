@@ -8,8 +8,11 @@ maintenance — not the machine that generated the prompt — by taking the exam
 
 **Steps:**
 
-0.1 Run the exam in this session (fixture is generated per run; the answer key
-is never written to disk):
+0.1 Run the exam in this session (fixture is generated per run). Note that
+plaintext answer tokens are not written directly to persistent files, but the
+seed is stored in `run-id.json`, so an actor who can read the run directory can
+reconstruct the answers; this mechanism does not defend against local filesystem
+readers or writers:
 
 ```bash
 python3 tools/maintenance-exam.py start --dir <workspace>/temp/maintain-exam
@@ -20,6 +23,9 @@ python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam
 0.2 Decide:
 
 - Pass (>=4/5 with E1 and E4 both passing) -> continue with Stage 1.
+  Note: in the `finish` run-binding flow this is not sufficient on its own — E2 must
+  exactly match this run's tokens; if it does not, the binding fails and the whole
+  exam is scored as a fail (regardless of the 4/5 + E1/E4 score).
 - **Fail -> stop immediately.** Report the E1-E5 results and the
   `metrics/maintenance-exam-*.json` path. Do NOT run any maintenance step and
   do NOT retake or relax the exam.
@@ -29,9 +35,23 @@ python3 tools/maintenance-exam.py finish --dir <workspace>/temp/maintain-exam
 dead-reference location, read-only boundary), not general knowledge.
 
 0.4 Second gate, independent of this prompt (fail-closed):
-`tools/maintain-report.py` refuses to write the report unless a fresh
-`passed=true` record exists (12h window), so a skipped exam cannot silently
-complete a maintenance run.
+`tools/maintain-report.py` refuses to write the report unless a **single, trusted**
+`passed=true` record **bound to the current run** exists. Run-Binding (2026-11-06,
+hardened 2026-11-07) replaced the former "fresh within 12h" check, which could not
+prove a record belonged to this run. The gate now requires the run's own
+`run-id.json` carrying both a public `run_id` and a **private per-run `seed`** (the
+seed is never printed or echoed), plus exactly one result with the same `run_id`,
+`binding_ok=true`, and a `run_binding` fingerprint that re-computes from that seed.
+The exam fixture is keyed on the seed — **not** on the publicly copied `run_id` — so
+`run_id` alone cannot reconstruct the E2 answers. A missing seed, more than one
+record for the run (ambiguous), a mismatch, or an unverifiable fingerprint is
+refused — never silently replaced by an earlier pass.
+
+**Scope / limitation:** this is a **misuse / integrity** constraint. It makes a
+stale or replayed artifact fail closed and forces an actual, per-run exam artifact.
+It is **not** a defense against a local actor who can write files: such an actor
+can read this run's fixture and answer it, or tamper with result files. Do not treat
+it as proof of authenticity.
 
 **Output:** `metrics/maintenance-exam-{ts}.json` (runtime state; outside the repo)
 
