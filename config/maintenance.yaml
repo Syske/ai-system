@@ -1270,10 +1270,9 @@ last_findings:
   on-demand 架构专项巡检（2026-10-14）：quick-check OK；repo-lint 0 blocker/error、220 WARN；path-audit 0 broken；workflow-command-audit 0/0/0；check.py 在授权环境 PASS（最终 2 WARN，均为开放提案/待办）。沙箱首跑误报根因已确认是只读构建目录；12 项定向测试复跑全通过，无源码修复。架构抽查：16 workflows 节序/Runtime 引用通过、16 份 workflow 配置最小、6 个状态目标有效、0 真实依赖环（3 doc-only）；依赖图 14 个技能未分类属于工具关键词推断局限。P71 五计数 0/0/0/0/0（<machine>，Inbox 空，无 discard）；分母增量 0，快照追加至 metrics/by-machine/<machine>/knowledge-runs.jsonl。报告已登记；next_maintenance 保持 2026-10-19。
 - >-
   weekly 巡检（2026-11-10，计划内；next_maintenance=11-09 已到期）：开工即红——check.py repo scope 33 items
-  / failed=2 / error=2，两项 D-REPRO 经授权同批修复。**H1-a** reports/assessments/RUN-BINDING-CLOSURE-DECISION-2026-11-08.md
-  分类违规（`DECISION` 后缀不在 reports_scope.py assessments 词表，且 decisions/ 只收 VALUE-BURDEN-DECISION-* ⇒
+  / failed=2 / error=2，两项 D-REPRO 经授权同批修复。**H1-a** reports/assessments/ 下旧名 RUN-BINDING-CLOSURE-DECISION-2026-11-08.md 分类违规（`DECISION` 后缀不在 reports_scope.py assessments 词表，且 decisions/ 只收 VALUE-BURDEN-DECISION-* ⇒
   在现有分类体系下无合法归属；cli 单测同源失败）→ git mv 为 `...-CLOSURE-ASSESSMENT-2026-11-08.md`（内容零改动）
-  + reports/README.md 索引 1 行同步。**H1-b** cli/tests/test_dev_setup_audit.TestRealCorpus.test_baseline
+  + reports/README.md 索引 1 行同步。**H1-b** dev-setup-audit 语料基线断言 test_baseline（文件 cli/tests/test_dev_setup_audit.py）
   `10 != 9`：本机 workspaces 今日新增第 10 个 in-scope 项目 202612-api-v3-conversion（9 卡；project-context.yaml /
   workspace.yaml / branches 三项 missing），11-07 巡检已列为待裁定 → 基线改 10 + 根因注释，既有 9 项断言未动
   （偏差 L1：选「改断言」而非「修语料」，未放宽判定面）。修复后复跑：check.py 0 error（余 2 已知 WARN：18 开放提案

@@ -29,12 +29,13 @@
 |---|---|---|
 | quick-check | verdict **OK**（findings 0） | OK（findings 0） |
 | repo-lint | 0 BLOCKER / 0 ERROR / 185 WARN（baseline 199，new 0） | 同左 |
-| path-audit | 275 文件 / 1113 引用 / 142 占位 / 3 已知债 / **0 broken** | 同左 |
+| path-audit | 275 文件 / 1113 引用 / 142 占位 / 3 已知债 / **0 broken** | 275 文件 / 1117 引用 / 143 占位 / 3 已知债 / **0 broken**（新增引用来自本轮报告与 `last_findings`） |
 | workflow-command-audit | 16 workflows / 14 commands / **0/0/0** | 同左 |
 | extensions-lint | 0 errors / 0 warnings | 同左 |
 | proposal-audit | 0 gate error / 0 gate warn | 同左 |
-| prompt-metrics | 16 workflows / 14 commands / 188,242 chars / prefix_stable 16/16 | 同左 |
-| **check.py（repo scope）** | **33 items，failed=2，error=2 → FAIL** | 见 §四（修复后复跑） |
+| prompt-metrics | 16 workflows / 14 commands / 188,242 chars / prefix_stable 16/16 | 同左 || **check.py（repo scope）** | **33 items，failed=2，error=2 → FAIL** | **33 items，failed=0，error=0，warning=2 → PASS** |
+| maintain-delta | `--check` verdict **CHANGED**（自 2026-11-03 起 14 提交 / 50 文件，涉及 cli, config, reports, skills, templates, tools, workflows → 按建议跑全部子集） | `--record` 已执行（基线 = 本轮末 HEAD） |
+| context-audit | 本会话 ~31.4k tokens / 1M window = **3.1% GREEN**，无压缩（P70 趋势观察，非 token 目标） | 同左 |
 
 `check.py` environment scope 本轮 4/4 通过、0 失败 `[M]`。
 
@@ -249,15 +250,25 @@
 
 ---
 
-## 验证（本轮复跑，fresh）
+## 验证（本轮复跑，fresh，修复后）
 
 ```text
 $ python3 tools/check.py
 [INFO] scope=repo: items=33 executed=33 failed=0 skipped=0 error=0 warning=2
 [INFO] scope=environment: items=4 executed=4 failed=0 skipped=0 error=0 warning=0
-  [WARN] proposal: open proposals — (18 项，见 §六)
+  [WARN] proposal: open proposals — 18 项（见 §六）
   [WARN] proposal: 4 open action item(s) in reports/
-  → 0 error / 2 warning（均为开放提案/待办的已知 WARN）
+PASS: 0 error(s), 2 warning(s), 0 skipped
 ```
 
-（上表在提交前复跑；提交后复核结果与 `quick-check` 终态见 `logs/maintain-20261110-160216.md`。）
+```text
+$ python3 -m unittest cli.tests.test_dev_setup_audit cli.tests.test_reports_scope
+Ran 32 tests in 0.123s
+OK
+
+$ python3 tools/path-audit.py
+files=275 refs_checked=1117 placeholders=143 known_debt=3 scope=all
+BROKEN (0): / ABSOLUTE OUTSIDE environments (0):  OK: no broken path dependencies
+```
+
+过程披露（不省略失败态）：修复前 `check.py` 为 **FAIL 2 error**（H1-a/H1-b）；修复后首次复跑因**本轮自己写入的 `last_findings` 文本**引入 2 个路径形 token（`cli/tests/test_dev_setup_audit.TestRealCorpus.test_baseline`、改名前的 reports/assessments 文件名）被 `path-audit` 判为 2 broken → 已改写措辞后重跑得上方 0 broken。该中间失败属 L1 自伤并已就地修正，保留在此以免「一次就对」的错误印象。
