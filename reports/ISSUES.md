@@ -264,10 +264,10 @@
 
 | Field | Value |
 |---|---|
-| Status | fixing |
+| Status | fixed |
 | Disposition | fix-now |
 | Source | maintain（`logs/maintain-20261110-160216.md`）→ 用户裁定 A′/D1/D2/D3 后授权实施；契约冻结见本节末 |
-| Evidence | ① `ai-system/cli/services/environment.py:237` `outputs_root = workspace.get("outputs_root") or workspace_root / "outputs"`——默认根落在顶级 `outputs/`，与 `workspaces/` 并列；② 上下文与归属脱钩：`ai-system/workflows/code-review.md:18`、`ai-system/workflows/change-impact.md:15` 的 `outputs.base` 为全局路径，即使输入含 Projects/Branch Mapping/Change ID；③ 保留名不可强制隔离：`ai-system/cli/services/wizard/output.py:13` 仅过滤 `.` 前缀与调用方 `exclude`，`providers.py:66` / `wizard/selection.py:79` / `ai-system/tools/dev-setup-audit.py:51` 各硬编码 `{"archived"}`；④ 第二套默认路径：`ai-system/cli/services/chain.py:118` `Path(outputs_root or (Path(root) / "outputs"))` |
+| Evidence | ① `ai-system/cli/services/environment.py:237` `outputs_root = workspace.get("outputs_root") or workspace_root / "outputs"`——默认根落在顶级 `outputs/`，与 `workspaces/` 并列；② 上下文与归属脱钩：`ai-system/workflows/code-review.md:18`、`ai-system/workflows/change-impact.md:15` 的 `outputs.base` 为全局路径，即使输入含 Projects/Branch Mapping/Change ID；③ 保留名不可强制隔离：`ai-system/cli/services/wizard/output.py:13` 仅过滤 `.` 前缀与调用方 `exclude`，`providers.py:66` / `wizard/selection.py:79` / `ai-system/tools/dev-setup-audit.py:51` 各硬编码 `{"archived"}`；④ 第二套默认路径：`ai-system/cli/services/chain.py:118` `Path(outputs_root or (Path(root) / "outputs"))`；⑤ 修复：commit 218045b93193d2f99b1c37bb634e5df25eba8006（本 issue 实施：默认根迁移 + 保留名强制排除 + 门禁锚点扩展；验收见实施报告 V1–V12） |
 | Target | `component: cli/services + tools/checks + docs`（默认产物根与服务门禁） |
 | Boundary | 不动旧 `outputs/`（冻结只读）；不改 `outputs_root` 配置键名；不引入双根读取/legacy 自动发现；不改 `projects_dirs()`；不改 `ai-system/config/chains.yaml:6-10` 历史注释；不改 `reports/**` 与 `workspaces/*/openspec/**` 历史记录；不做 `{outputs_root}` 占位符全量改造 |
 | Acceptance | 新默认 `outputs_root == workspaces_root / "_artifacts"` 且 `workspace.outputs_root` 覆盖仍优先；`_artifacts`/`archived` 在全部 Workspace 候选入口不可见且不可写入 `last_project`；chain 无第二默认；`check_outputs_convention` 对新根仍强制 `{yyMMdd}`；V1–V12 全过（全量测试 1606 → 1614） |
