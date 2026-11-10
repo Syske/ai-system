@@ -30,7 +30,7 @@ lowers risk; it does not guarantee safety.
 import re
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, scanned_rels
 
 MARKER_LINE = "ai-secret-scan: allow"
 MARKER_FILE = "ai-secret-scan: allow-file"
@@ -193,25 +193,16 @@ def _is_excluded(rel):
 
 
 def _tracked_rels():
-    """Rel paths git tracks. None when git is unavailable or not a repo.
+    """Kept as the module-local name for the shared scope helper.
 
     A developer's local, git-ignored `.env` is not a repository risk; a
-    committed one is. Scanning the tracked set is what makes "`.env` present
-    is an ERROR" a true statement rather than a trap for anyone with a local
-    credentials file.
+    committed one is. The scanned set is index ∪ untracked-not-ignored
+    (`base.scanned_rels`), which is what makes "`.env` present is an ERROR"
+    true without trapping anyone who holds a local credentials file, while
+    still catching a file written but not yet `git add`-ed.
     """
 
-    import subprocess
-
-    r = subprocess.run(
-        ["git", "ls-files"],
-        cwd=ROOT, capture_output=True, text=True,
-    )
-
-    if r.returncode != 0:
-        return None
-
-    return {line for line in r.stdout.splitlines() if line}
+    return scanned_rels(ROOT)
 
 
 def _header_allows(text):

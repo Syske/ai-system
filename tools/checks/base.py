@@ -1,5 +1,6 @@
 """Shared infrastructure for check submodules."""
 
+import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
@@ -35,6 +36,37 @@ def load_yaml(path):
             return yaml.safe_load(fh) or {}
     except Exception as exc:
         return {"__error__": str(exc)}
+
+
+def scanned_rels(root=None):
+    """Repo-relative paths the content gates scan when no file list is given.
+
+    Index (tracked + staged) UNION untracked-but-not-ignored. The second half
+    exists because `git ls-files` alone lists only the index: a file the AI has
+    just written but not yet `git add`-ed was structurally invisible to
+    `check.py`, while the pre-commit gate (explicit staged list) blocked it.
+    That made "check.py PASS" a claim it could not support for new files
+    (2026-10-29 real occurrence; 2026-11-10 two-gate measurement).
+
+    Ignored files stay out on purpose: a developer's git-ignored `.env` or
+    machine-layer config is not a repository risk, and pulling in the
+    Experience Inbox would break its read-only rule. `--exclude-standard`
+    honors .gitignore / .git/info/exclude / core.excludesFile.
+
+    Returns None when git is unavailable (not a repo, tarball copy, no `git` on
+    PATH). Callers then keep the historical "no membership filter" behaviour —
+    a filesystem walk — rather than silently scanning nothing.
+    """
+
+    r = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=str(root or ROOT), capture_output=True, text=True,
+    )
+
+    if r.returncode != 0:
+        return None
+
+    return {line for line in r.stdout.splitlines() if line}
 
 
 def workspace_present(ws_root):

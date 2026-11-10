@@ -1280,9 +1280,13 @@ last_findings:
   275 文件/1113 引用/0 broken、workflow-command-audit 0-0-0、extensions-lint 0-0、prompt-metrics prefix_stable
   16/16、资格考 5/5（Run-Binding 绑定成立）。周度专项：40 份 SKILL.md ≥5 行逐字重复块 0、cycles.real=[]（3 组
   doc-only）、技能孤儿 0/模板孤儿 0（28）、健康分 15 维 12/13 → 修复后 13/13。一致性抽查 10 项：9 过 / 1 未批量
-  裁定（18 开放提案 + 4 open action item，与上期同批无新增）；run-log 覆盖未过（M2）。仍开：**M1** 脱敏门禁
-  「未跟踪文件盲区」第 3 次复现（2026-10-29、11-02 R5、本轮）仍未登记 ISSUE，代码在 tools/checks/desensitize.py:154-180
-  仍 `if rel not in tracked: continue`；**M2** 2026-11-08 两提交（6be3891 / 65d3b44，08:34/08:43）无同日 run log
+  裁定（18 开放提案 + 4 open action item，与上期同批无新增）；run-log 覆盖未过（M2）。**M1 已在二次授权后修复**：内容门禁
+  「未跟踪文件盲区」经评估确认同时存在于 desensitize 与 secret_scan（同构重复），复现为同一未 add 文件在
+  findings(None)=check.py 下 0 命中而在显式列表=pre-commit 下各 1 命中（D1/S1）；扫描集改为「索引 ∪ 未忽略的未跟踪」
+  （git ls-files --cached --others --exclude-standard），单源落 checks/base.scanned_rels，忽略文件（.env/机器层配置/
+  Experience Inbox/构建产物）仍排除；6 个回归用例（cli/tests/test_scan_scope.py，含「已忽略不扫」「嵌套仓不扫」
+  两个反向锁）；验收：复现 0/2 → 2/2、候选数 +1（正是本轮未 add 的测试文件，自证）、两门禁 findings 仍 0、
+  全量单测 1606 OK、check.py 仍 0 error。仍开：**M2** 2026-11-08 两提交（6be3891 / 65d3b44，08:34/08:43）无同日 run log
   （最近为 11-07 21:28），与 H1-a 的「归属未确认」同源。P71 五计数 0/0/0/0/0（Inbox 空，无 discard）；运行分母
   develop 32 / review 15 / bugfix 0 / change-impact 4 = 51（较 11-06 快照 +1 review=review-20261109-175718.md），
   快照追加 metrics/by-machine/<machine>/knowledge-runs.jsonl；logs recycle 扫 359 份日志 363 行 357 簇，4 个 ≥2

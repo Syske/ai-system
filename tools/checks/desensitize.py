@@ -38,10 +38,9 @@ import getpass
 import os
 import platform
 import re
-import subprocess
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, scanned_rels
 
 MARKER_LINE = "ai-desensitize: allow"
 MARKER_FILE = "ai-desensitize: allow-file"
@@ -138,19 +137,6 @@ def _is_excluded(rel):
     return rel.startswith(EXCLUDED_PREFIXES)
 
 
-def _tracked_rels():
-    """Rel paths git tracks. None when git is unavailable or not a repo."""
-
-    r = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True,
-    )
-
-    if r.returncode != 0:
-        return None
-
-    return {line for line in r.stdout.splitlines() if line}
-
-
 def _candidates(files):
     if files is not None:
         out = []
@@ -161,7 +147,7 @@ def _candidates(files):
             out.append(p)
         return out
 
-    tracked = _tracked_rels()
+    tracked = scanned_rels(ROOT)
 
     out = []
     for p in ROOT.rglob("*"):

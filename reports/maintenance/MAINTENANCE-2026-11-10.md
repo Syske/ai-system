@@ -17,7 +17,7 @@
 5. **权衡**：`test_baseline` 漂移的处置有两条路——改断言（本轮采用，成本 1 行，承认新项目入语料）或修语料（把新项目排除在 in-scope 外，成本更高且与作用域规则冲突）。
 6. **待决事项**（详见 §四）：
    - **D1** 18 个开放提案 + 4 个 open action item 批量裁定 · 建议季度回顾统一过 · 成本约 1 次回顾会 · 不决策代价：提案池每轮巡检重复报告同一批条目，分诊信息持续贬值
-   - **D2** 2026-11-02 遗留 R5「脱敏门禁未跟踪文件盲区」至今未登记 ISSUE · 建议本轮后登记 1 条 `ISSUE-*`（`tools/checks/desensitize.py:154-180` 证据）· 成本 1 条记录 · 不决策代价：第 3 次巡检复现同一发现（11-02、11-10）
+   - **D2** 2026-11-02 遗留 R5「内容门禁未跟踪文件盲区」 —— **本轮已裁决并落地（不登记 ISSUE，直接修）**：评估发现缺陷同时覆盖 `secret_scan`，用户裁定「扩扫描面」并要求明确范围 → 已按 L1（索引 ∪ 未忽略的未跟踪）实施，4+2 个回归用例，`check.py` 仍 0 error（详见 §二 M1 / §四 F5–F8）。
    - 超出 V1 上限（≤3）的候选项 **D3**（2026-11-07 巡检遗留的 ANCHOR 缺陷单独立项）**本轮不提出**，仅记录在 §二。
 7. **未核实**：`[M]`=实测、`[S]`=源码/文档读取、`[N]`=推断。标注 `[N]` 的条目未经运行验证。
 
@@ -71,11 +71,13 @@
 
 ### 中
 
-**M1 — 脱敏门禁「未跟踪文件盲区」第 3 次复现，仍未立案** `[M]`+`[S]`
+**M1 — 内容门禁「未跟踪文件盲区」第 3 次复现 → 本轮已修复（用户授权 L1）** `[M]`+`[S]`
 
-- 事实：`tools/checks/desensitize.py:154-180` 在 `files is None` 时仍以 `if rel not in tracked: continue` 过滤到 git 已跟踪文件；`check.py` repo scope 不传 `files`。
-- 现状：`reports/ISSUES.md` 中 `grep 脱敏|desensitize` **0 命中** → 该缺陷目前只活在巡检报告里（2026-11-02 R5 提出、2026-10-29 记录），无 issue 记录，因此不会闭环。
-- 影响边界：`pre-commit` 显式传 staged 列表仍会拦，属**门禁顺序盲区**而非无界泄漏。
+- 事实：`tools/checks/desensitize.py` 与 `tools/checks/secret_scan.py` 在 `files is None` 时均以 `if rel not in tracked: continue` 过滤到 git **索引**；`check.py` repo scope 不传 `files` —— 而同构缺陷在 **两个门禁** 里逐字重复（评估时才发现，上轮报告只写了脱敏）。
+- 复现（临时 git 仓，零改动本仓）：同一份未 `git add` 的 `new-report.md`（含本机主机名 + 一个假 key 形态）→ `findings(None)`（= `check.py`）**0 命中 ×2**；`findings(['new-report.md'])`（= `pre-commit`）**1 命中 ×2**（`D1` / `S1`）。
+- 真实命中：`reports/maintenance/MAINTENANCE-2026-10-29.md:252` —— 那次报告把主机名写进 P71 表，`check.py` 判 PASS，是 `.githooks/pre-commit` 在提交时拦下的。
+- **已修（见 §四 F5–F8）**：扫描集由「索引」改为「索引 ∪ 未忽略的未跟踪」（`git ls-files --cached --others --exclude-standard`），单源落 `checks/base.scanned_rels()`；忽略文件（`.env`、机器层配置、Experience Inbox、构建产物）**仍排除**。
+- 影响边界（修复前）：`pre-commit` 显式传 staged 列表仍会拦，属**门禁顺序盲区**而非无界泄漏；但 `core.hooksPath` 需每克隆手动设置、`--no-verify` 可逃、无服务端 CI ⇒ 新克隆上该窗口无任何门禁。
 
 **M2 — 2026-11-08 两个提交缺同日 run log** `[M]`
 
@@ -130,16 +132,31 @@
 | F2 | 同步索引引用（1 行） | `reports/README.md:274` | 同上 |
 | F3 | 语料基线 `9 → 10` + 根因注释（既有 9 项断言未改） | `cli/tests/test_dev_setup_audit.py:245` | `cli/`，非受保护 |
 
+### 已执行第二轮（用户 2026-11-10 二次授权，M1 止血：扩扫描面 L1）
+
+| # | 动作 | 文件 | 性质 |
+|---|---|---|---|
+| F5 | 新增单源 `scanned_rels()`：`git ls-files --cached --others --exclude-standard`（索引 ∪ 未忽略的未跟踪）；git 不可用 → `None`（保留「不过滤」旧语义，不得静默不扫） | `tools/checks/base.py`（+~28 行） | 受保护路径 `tools/`，经用户明确确认 L1 范围 |
+| F6 | 删本地 `_tracked_rels`，改用 `scanned_rels(ROOT)` | `tools/checks/desensitize.py` | 同上 |
+| F7 | 同上（`_tracked_rels` 保留为薄封装，`c.skip` 覆盖腿判据不变） | `tools/checks/secret_scan.py` | 同上 |
+| F8 | 6 个回归用例（临时 git 仓，不碰本仓）：未跟踪文件命中 `D1`/`S1`、已 staged 仍扫、已忽略文件**不**扫（`.env` + 机器配置）、嵌套仓内文件**不**扫、非 git 目录返回 `None` | `cli/tests/test_scan_scope.py`（新建） | `cli/`，非受保护 |
+
+**明确未动**：`SCAN_SUFFIXES`（两模块各 11/20 项）、`EXCLUDED_PREFIXES`、显式传参分支、`repo-lint` 内 git 集（已正确）、`reports_scope`/`path_audit`/`protected_paths`/`memory`/`comment_language`/`task_card` 等其它门禁。
+
+**验收（实测）**：复现命中 0/2 → **2/2**；`scanned_rels` 862 = 861 索引 + 1 个本轮新建未 add 的测试文件（自证生效）；候选数 842/850 → **843/851**（仅多出该文件）；两门禁全仓 findings 仍 **0**；全量单测 **1606 OK**；`check.py` **PASS 0 error**。
+
 验证：`python3 -m unittest cli.tests.test_dev_setup_audit cli.tests.test_reports_scope` → **32 tests OK** `[M]`；随后全量 `check.py` 复跑结果见文末「验证」。
 
 ### 建议（未执行，需逐项裁定）
 
 | # | 动作 | 级别 | 成本 | 不做的成本 |
 |---|---|---|---|---|
-| **R1** | 把 M1 脱敏盲区登记为 `ISSUE-*`（含 `tools/checks/desensitize.py:154-180` 行号与复现方式），或并入既有提案作为附加盲区 | 记录级 | 1 条记录 | 第 4 次、第 5 次巡检重复报告，仍不闭环 |
+| **R1** | ~~把 M1 登记为 `ISSUE-*`~~ → **已由 F5–F8 直接修复代替**（用户裁定：不记账，改扫描面）；残余项见下表 R5 | — | — | — |
 | **R2** | 补 2026-11-08 提交的归属说明（在两份 run log 中加「跨日提交归属」注记，或写一条补记日志），避免 M2 的归属缺口留在「未确认」态 | 记录级 | 1 条补记 | 下轮巡检继续把该批提交标为「无日志」（第三次） |
 | **R3** | `reports_scope` 是否需要一个中性的「decision / closure 记录」类别：现状迫使这类文件改名为 `ASSESSMENT` 才能合规，语义有损；若要新增类别属结构调整 | **结构建议（L2/L3）** | 提案 1 份 | 下次同样情形作者仍要先踩一次红灯才知道 |
 | **R4** | 18 开放提案 + 4 open action item 的批量裁定（季度回顾统一过） | 决策级 | 1 次回顾 | 提案池信息持续贬值，巡检重复报告 |
+| **R5** | F5 后仍需注意：`_candidates` 的「枚举 + 成员集」逻辑在两模块仍各存一份（现已共享成员集，枚举仍重复）；若要彻底单源需抽公共函数 | 结构建议（`tools/`） | ~20 行 + 回归 | 两模块未来再单边修改时仍会分叉 |
+| **R6** | M1 的**治理层**残余不在本缺陷内：`core.hooksPath` 每克隆手动设置、`--no-verify` 逃逸、无服务端 CI | 治理建议 | 需提案 | 新克隆上仍无「提交前」强制点（与扫描面无关） |
 
 ---
 
@@ -228,25 +245,25 @@
 
 **运行前：12/13 = 92.3（HEALTHY，落点 borderline，唯一红灯 Dim10）→ 修复后：13/13 = 100（HEALTHY）** `[M]`
 
-> 口径说明：100 是公式输出，不等于「无问题」——§二 的中/低项（M1 未立案、M2 归属缺口、L1 提案池）都不在这 15 维内。
+> 口径说明：100 是公式输出，不等于「无问题」——§二 的中/低项（M2 归属缺口、L1 提案池）与 §四 R5/R6 都不在这 15 维内。
 
 ---
 
 ## 九、完成报告
 
-**修改文件**：`reports/README.md`（1 行路径同步）、`cli/tests/test_dev_setup_audit.py`（基线 9→10 + 注释）、`config/maintenance.yaml`（last_run/mode/next_maintenance/last_findings）、`reports/README.md` 索引（本报告登记）
+**修改文件**：`reports/README.md`（1 行路径同步）、`cli/tests/test_dev_setup_audit.py`（基线 9→10 + 注释）、`config/maintenance.yaml`（last_run/mode/next_maintenance/last_findings）、`tools/checks/base.py`（新增 `scanned_rels`）、`tools/checks/desensitize.py` / `tools/checks/secret_scan.py`（改用单源扫描集）
 
-**新建文件**：`reports/maintenance/MAINTENANCE-2026-11-10.md`（本报告）、`logs/maintain-20261110-160216.md`（per-run 诊断）、`metrics/maintain-2026-11-10.json`、`metrics/quick-check-2026-11-10.json`、`metrics/prompt-2026-11-10.json`、`metrics/maintenance-exam-20261110-160249-3694d1e2.json`（运行时态在仓外）
+**新建文件**：`reports/maintenance/MAINTENANCE-2026-11-10.md`（本报告）、`cli/tests/test_scan_scope.py`（6 个扫描面回归用例）、`logs/maintain-20261110-160216.md`（per-run 诊断）、`metrics/maintain-2026-11-10.json`、`metrics/quick-check-2026-11-10.json`、`metrics/prompt-2026-11-10.json`、`metrics/maintenance-exam-20261110-160249-3694d1e2.json`（运行时态在仓外）
 
 **重命名文件**：`reports/assessments/RUN-BINDING-CLOSURE-DECISION-2026-11-08.md` → `...-ASSESSMENT-2026-11-08.md`（内容零改动）
 
 **验证**：见文末「验证」区块（本轮复跑）。
 
-**偏差（L1/L2）**：L1 —— H1-b 的处置选了「改断言」而非「修语料」，理由与限制写在 §决策简报权衡 5；既有 9 项断言未改，未放宽判定面。
+**偏差（L1/L2）**：L1-1 —— H1-b 的处置选了「改断言」而非「修语料」，理由与限制写在 §决策简报权衡 5；既有 9 项断言未改，未放宽判定面。L1-2 —— M1 修复中把共享 helper 放 `base.py` 而非就地两份（避免第三次分叉），比最小 diff 多碰 1 个文件。
 
-**风险**：§决策简报风险 1/2。
+**风险**：§决策简报风险 1/2；另：M1 修复后 `check.py` 会开始扫「仓内未跟踪未忽略」文件，若后续在仓内放临时稿且不入 ignore，会新增 ERROR（与 pre-commit 行为一致，属预期）。
 
-**下一步建议**：R1（登记 M1 issue）、R2（补 2026-11-08 归属注记）、R4（季度统一裁定提案池）。`next_maintenance` → **2026-11-17**（weekly 节奏）。
+**下一步建议**：R2（补 2026-11-08 归属注记）、R3（报告分类是否需要中立类目）、R4（季度统一裁定提案池）、R5/R6（扫描枚举单源化 / 提交层治理）。`next_maintenance` → **2026-11-17**（weekly 节奏）。
 
 ---
 
@@ -262,13 +279,27 @@ PASS: 0 error(s), 2 warning(s), 0 skipped
 ```
 
 ```text
-$ python3 -m unittest cli.tests.test_dev_setup_audit cli.tests.test_reports_scope
-Ran 32 tests in 0.123s
+$ python3 -m unittest discover -s cli/tests      # 全量
+Ran 1606 tests in 38.686s
 OK
+
+$ python3 -m unittest cli.tests.test_scan_scope -v   # M1 回归
+Ran 6 tests in 0.053s
+OK
+
+$ python3 -m unittest cli.tests.test_desensitize cli.tests.test_secret_scan \
+                       cli.tests.test_scan_scope cli.tests.test_check_scopes   # 门禁四件套
+Ran 75 tests in 2.504s
+OK
+
+$ python3 -c 'checks.base.scanned_rels(ROOT)'      # M1 自证
+scanned_rels size: 862          # 861 索引 + 1 个本轮新建未 add 的文件
+candidates: desensitize 843 | secret_scan 851     # 修前 842 / 850，差值即那个文件
+findings now: desensitize 0 | secret_scan 0
 
 $ python3 tools/path-audit.py
 files=275 refs_checked=1117 placeholders=143 known_debt=3 scope=all
 BROKEN (0): / ABSOLUTE OUTSIDE environments (0):  OK: no broken path dependencies
 ```
 
-过程披露（不省略失败态）：修复前 `check.py` 为 **FAIL 2 error**（H1-a/H1-b）；修复后首次复跑因**本轮自己写入的 `last_findings` 文本**引入 2 个路径形 token（`cli/tests/test_dev_setup_audit.TestRealCorpus.test_baseline`、改名前的 reports/assessments 文件名）被 `path-audit` 判为 2 broken → 已改写措辞后重跑得上方 0 broken。该中间失败属 L1 自伤并已就地修正，保留在此以免「一次就对」的错误印象。
+过程披露（不省略失败态）：①修复前 `check.py` 为 **FAIL 2 error**（H1-a/H1-b）；②修复后首次复跑因**本轮自己写入的 `last_findings` 文本**引入 2 个路径形 token 被 `path-audit` 判为 2 broken → 改写措辞后归零；③M1 扩扫描面后两门禁候选数 **+1**（正是本轮新建、尚未 `git add` 的测试文件）——即缺陷修复的**现场自证**，而 findings 仍为 0。三次中间态均就地修正。
