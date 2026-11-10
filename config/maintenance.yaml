@@ -1286,7 +1286,11 @@ last_findings:
   （git ls-files --cached --others --exclude-standard），单源落 checks/base.scanned_rels，忽略文件（.env/机器层配置/
   Experience Inbox/构建产物）仍排除；6 个回归用例（cli/tests/test_scan_scope.py，含「已忽略不扫」「嵌套仓不扫」
   两个反向锁）；验收：复现 0/2 → 2/2、候选数 +1（正是本轮未 add 的测试文件，自证）、两门禁 findings 仍 0、
-  全量单测 1606 OK、check.py 仍 0 error。仍开：**M2** 2026-11-08 两提交（6be3891 / 65d3b44，08:34/08:43）无同日 run log
+  全量单测 1606 OK、check.py 仍 0 error。**R5 已裁定为观察项（用户 11-10）**：扫描枚举单源化确认无当前问题支撑
+  （两模块 _candidates 主体逐字节相同、自创建起从未分叉、净减仅 ~11 行），收益属期权 → 不实施；
+  重新评估触发条件=①checks/ 出现第三份同类走查 Ⅱ有人只改一处走查 ③走查本身出缺陷（符号链接环/非 UTF-8/超长路径）。
+  评估附带两项未修：desensitize 无非 git 环境 `c.skip` 覆盖腿（secret_scan 有 1 处，不对称诚实）；
+  非 git 回退下忽略规则失效可能让 config/environments/local.yaml 进扫描面（潜在假阳性，本机无该文件未实测）。仍开：**M2** 2026-11-08 两提交（6be3891 / 65d3b44，08:34/08:43）无同日 run log
   （最近为 11-07 21:28），与 H1-a 的「归属未确认」同源。P71 五计数 0/0/0/0/0（Inbox 空，无 discard）；运行分母
   develop 32 / review 15 / bugfix 0 / change-impact 4 = 51（较 11-06 快照 +1 review=review-20261109-175718.md），
   快照追加 metrics/by-machine/<machine>/knowledge-runs.jsonl；logs recycle 扫 359 份日志 363 行 357 簇，4 个 ≥2
