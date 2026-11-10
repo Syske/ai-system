@@ -18,9 +18,9 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-11-06
-mode: on-demand
-next_maintenance: '2026-11-09'   # on-demand 不重置周检节奏（11-02 weekly 已跑）
+last_run: 2026-11-10
+mode: weekly
+next_maintenance: '2026-11-17'   # weekly 节奏（本轮 11-10 为计划内周检，11-09 到期）
 last_findings:
 - >-
   DSH Web Plugin Extension 可行性审计专项（2026-11-06，on-demand，Scope=`deepseek-ai/deepseek-harness`
@@ -1268,6 +1268,27 @@ last_findings:
   对账 / 不加 CLI 直传）。**未实施**（后续再落地）；顺带修正 reports/README.md 中 P71 的陈旧状态。
 - >-
   on-demand 架构专项巡检（2026-10-14）：quick-check OK；repo-lint 0 blocker/error、220 WARN；path-audit 0 broken；workflow-command-audit 0/0/0；check.py 在授权环境 PASS（最终 2 WARN，均为开放提案/待办）。沙箱首跑误报根因已确认是只读构建目录；12 项定向测试复跑全通过，无源码修复。架构抽查：16 workflows 节序/Runtime 引用通过、16 份 workflow 配置最小、6 个状态目标有效、0 真实依赖环（3 doc-only）；依赖图 14 个技能未分类属于工具关键词推断局限。P71 五计数 0/0/0/0/0（<machine>，Inbox 空，无 discard）；分母增量 0，快照追加至 metrics/by-machine/<machine>/knowledge-runs.jsonl。报告已登记；next_maintenance 保持 2026-10-19。
+- >-
+  weekly 巡检（2026-11-10，计划内；next_maintenance=11-09 已到期）：开工即红——check.py repo scope 33 items
+  / failed=2 / error=2，两项 D-REPRO 经授权同批修复。**H1-a** reports/assessments/RUN-BINDING-CLOSURE-DECISION-2026-11-08.md
+  分类违规（`DECISION` 后缀不在 reports_scope.py assessments 词表，且 decisions/ 只收 VALUE-BURDEN-DECISION-* ⇒
+  在现有分类体系下无合法归属；cli 单测同源失败）→ git mv 为 `...-CLOSURE-ASSESSMENT-2026-11-08.md`（内容零改动）
+  + reports/README.md 索引 1 行同步。**H1-b** cli/tests/test_dev_setup_audit.TestRealCorpus.test_baseline
+  `10 != 9`：本机 workspaces 今日新增第 10 个 in-scope 项目 202612-api-v3-conversion（9 卡；project-context.yaml /
+  workspace.yaml / branches 三项 missing），11-07 巡检已列为待裁定 → 基线改 10 + 根因注释，既有 9 项断言未动
+  （偏差 L1：选「改断言」而非「修语料」，未放宽判定面）。修复后复跑：check.py 0 error（余 2 已知 WARN：18 开放提案
+  + 4 action item）、两个目标测试 32 OK。工具面：quick-check OK(0)、repo-lint 0-0-185（new 0）、path-audit
+  275 文件/1113 引用/0 broken、workflow-command-audit 0-0-0、extensions-lint 0-0、prompt-metrics prefix_stable
+  16/16、资格考 5/5（Run-Binding 绑定成立）。周度专项：40 份 SKILL.md ≥5 行逐字重复块 0、cycles.real=[]（3 组
+  doc-only）、技能孤儿 0/模板孤儿 0（28）、健康分 15 维 12/13 → 修复后 13/13。一致性抽查 10 项：9 过 / 1 未批量
+  裁定（18 开放提案 + 4 open action item，与上期同批无新增）；run-log 覆盖未过（M2）。仍开：**M1** 脱敏门禁
+  「未跟踪文件盲区」第 3 次复现（2026-10-29、11-02 R5、本轮）仍未登记 ISSUE，代码在 tools/checks/desensitize.py:154-180
+  仍 `if rel not in tracked: continue`；**M2** 2026-11-08 两提交（6be3891 / 65d3b44，08:34/08:43）无同日 run log
+  （最近为 11-07 21:28），与 H1-a 的「归属未确认」同源。P71 五计数 0/0/0/0/0（Inbox 空，无 discard）；运行分母
+  develop 32 / review 15 / bugfix 0 / change-impact 4 = 51（较 11-06 快照 +1 review=review-20261109-175718.md），
+  快照追加 metrics/by-machine/<machine>/knowledge-runs.jsonl；logs recycle 扫 359 份日志 363 行 357 簇，4 个 ≥2
+  簇全部已捕获（报告写入守卫 / P58 重锚 / 同日重复），0 新增 capture。建议（未执行）：R1 登记 M1 issue、R2 补
+  11-08 归属注记、R3 reports_scope 是否需中立「decision/closure 记录」类别（结构建议）、R4 提案季度统一裁定。
 
 # P98 维护资格考（启动层前置拦截）。未通过或无法执行 → 维护终止（fail-closed）。
 # headless 命令从 stdin 读考题、在临时目录内运行；答案写入该目录的 answers.json。

@@ -242,7 +242,10 @@ class TestRealCorpus(unittest.TestCase):
         }
         if not reference & set(by_id):
             self.skipTest("reference workspace corpus absent (not a real-corpus env)")
-        self.assertEqual(len(results), 9, "in-scope 数变化需人工复核作用域规则")
+        # 2026-11-10（周巡检授权）：本机新入一个 in-scope 项目
+        # `202612-api-v3-conversion`（9 张卡，project-context/workspace.yaml/branches
+        # 均 missing）→ 基线 9 → 10。语料侧新增，非放宽判定：既有 9 项断言未改。
+        self.assertEqual(len(results), 10, "in-scope 数变化需人工复核作用域规则")
         self.assertEqual({item["reason"] for item in skipped}, {"no-cards", "archived"})
         # 2026-10-30：syskedown 的上下文产物由回填补齐（此前只有 ADR-0008 的
         # project.yaml 映射文件），断言随之从 missing 改为 valid——基线变更来自
