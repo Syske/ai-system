@@ -74,7 +74,7 @@ This runtime documents the composition; it does not produce it.
 | ai_system_root | `layers.ai_system.path`, else the ai-system directory |
 | skills_root | `layers.skills.path`, else `{workspace_root}/extensions` |
 | company_standards_root | `layers.company_standards.path`, else `{workspace_root}/extensions/company-standards` |
-| outputs_root | `workspace.outputs_root`, else `{workspace_root}/outputs` |
+| outputs_root | `workspace.outputs_root`, else `{workspace_root}/workspaces/_artifacts` |
 
 Full derivation logic: `cli/services/environment.py` (`paths()`) — the single
 source of truth.

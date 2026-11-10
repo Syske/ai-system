@@ -10,7 +10,7 @@ workflow:
       - name: 发布内容
   next: [None]
   outputs:
-    base: "outputs/hotfix-test-doc/{yyMMdd}-{desc}/"
+    base: "workspaces/_artifacts/hotfix-test-doc/{yyMMdd}-{desc}/"
   phases:
     - id: "1"
       name: "Extract Branch Facts"
@@ -69,7 +69,7 @@ Load only:
 ## Outputs
 
 - HotFix test document (转测文档) on Confluence
-- 转测文档 markdown (local copy when Confluence API fails) → `outputs/hotfix-test-doc/{yyMMdd}-{desc}/`
+- 转测文档 markdown (local copy when Confluence API fails) → `workspaces/_artifacts/hotfix-test-doc/{yyMMdd}-{desc}/`
 
 ## Exit Criteria
 

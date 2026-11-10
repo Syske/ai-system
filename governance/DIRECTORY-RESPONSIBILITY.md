@@ -83,8 +83,8 @@ ai-system/                         Is it business project code?
                                               │                       │
                                               ▼                       ▼
                                        ai-system/reports/    workspaces/{project_id}/
-                                                              outputs/<workflow>/
-                                                              (release/, review/, ...)
+                                                              <workflow>/
+                                                              (release/, review/, verify/, ...)
 ```
 
 Rules:
@@ -92,8 +92,11 @@ Rules:
 - Business project code → `projects/` (references ai-system, never duplicates).
 - Generated outputs → workspace-level `logs/` + `metrics/` (machine-local, outside every repo) and ai-system `reports/`; never commit temp/cache.
 - Generated reports → subject decides location: ai-system's own improvement → `ai-system/reports/`;
-  a specific business project's deploy/risk/migration matter → `workspaces/{project_id}/outputs/<workflow>/`
-  (e.g. `outputs/release/`, `outputs/review/`).
+  a specific business project's deploy/risk/migration matter → `workspaces/{project_id}/<workflow>/`
+  (e.g. `release/`, `review/`, `verify/`). Artifacts with **no** Workspace ownership —
+  `code-review`, `change-impact`, `scan`, `bugfix`, `proposal`, chain runs — go to the default
+  artifact root `workspaces/_artifacts/<workflow>/`; project context in the input does not by
+  itself establish ownership (2026-11-10, ISSUE-20261110-01).
 
 ---
 
@@ -106,7 +109,7 @@ Rules:
 | Governance outside `governance/` | `config/governance/` | Move to `ai-system/governance/` |
 | Source asset in generated dir | `reports/foo-skill/` | Move to `ai-system/skills/` |
 | Generated output in source dir | `ai-system/skills/foo/report.md` | Move to `reports/` |
-| Business project report in ai-system | project deploy/risk report placed in `ai-system/reports/` | Move to `workspaces/{project_id}/outputs/<workflow>/` |
+| Business project report in ai-system | project deploy/risk report placed in `ai-system/reports/` | Move to `workspaces/{project_id}/<workflow>/` (or `workspaces/_artifacts/<workflow>/` when it has no Workspace ownership) |
 
 ---
 

@@ -23,6 +23,12 @@ from cli.utils.yaml import load_yaml
 
 DEFAULT_ENV = "local"
 
+# 保留名：**不是**工作区。`archived` 存放已退役工作区；`_artifacts` 是
+# 无 Workspace 归属的一次性产物的默认根（2026-11-10 由顶级 `outputs/` 迁移）。
+# 单一来源：工作区发现、项目选择器、状态写入与 tools/dev-setup-audit.py 同源
+# 读取本集合。排除是强制的 —— 调用方只能增加排除项，不能重新放行。
+RESERVED_WORKSPACE_NAMES = frozenset({"archived", "_artifacts"})
+
 
 def home_config_path():
     """机器层环境配置：~/.config/ai-system/env.yaml。
@@ -234,16 +240,18 @@ def paths(
         layers.get("company_standards") or {}
     )
 
+    workspaces_root = workspace_root / "workspaces"
+
     outputs_root = (
         workspace.get("outputs_root")
-        or workspace_root / "outputs"
+        or workspaces_root / "_artifacts"
     )
 
     return {
         "environment": name,
         "workspace_root": workspace_root,
         "repository_root": repository_root,
-        "workspaces_root": workspace_root / "workspaces",
+        "workspaces_root": workspaces_root,
         "ai_system_root": (
             _path(ai_system.get("path"))
             or root

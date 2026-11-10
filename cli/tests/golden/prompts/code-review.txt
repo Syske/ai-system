@@ -15,7 +15,7 @@ normal runs keep a one-page summary, splitting out detail on demand). Filename:
 # Path Anchor
 
 All relative references in the body below (`ai-system/...`, `extensions/...`,
-`workspaces/...`, `outputs/...`) resolve against these two absolute roots:
+`workspaces/...`, `workspaces/_artifacts/...`) resolve against these two absolute roots:
 
 - AI System root: `<AI_SYSTEM_ROOT>`
 - Workspace root: `<WORKSPACE_ROOT>`
@@ -78,7 +78,7 @@ Never load the entire repository tree or every branch into context.
 
 - review-report.md
 
-Reports are written to `outputs/code-review/{yyMMdd}-{target}/` under the workspace root.
+Reports are written to `workspaces/_artifacts/code-review/{yyMMdd}-{target}/` under the workspace root.
 `{target}` is a kebab-case descriptor of the session (≤30 chars); same-day reruns on the
 same target append `-N`.
 The report records, per project, the base branch and target branch used.

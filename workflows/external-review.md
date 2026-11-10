@@ -107,9 +107,10 @@ Never load:
 `EXTERNAL-BLIND-REVIEW-{date}.md` is written to `reports/` in the reviewed system repository,
 registered in the reports index, and is the only carrier that becomes part of the system's
 history. The run-time evidence (`findings-index.md`, bundles, raw judge outputs, run logs) is
-written to `outputs/code-review/{yyMMdd}-external-blind-review/` under the workspace root and is
+written to `workspaces/_artifacts/code-review/{yyMMdd}-external-blind-review/` under the workspace root and is
 **not committed and not indexed** — so no committed document may point at it with a path
-reference (`outputs/` is outside the path-audit scope, so such references would never fail
+reference (`workspaces/_artifacts/` — like the frozen legacy `outputs/` — is outside the path-audit
+scope, so such references would never fail
 loudly). The report is written in the system language (config/menu.yaml → locale, per
 governance/LANGUAGE_CONVENTION.md).
 

@@ -17,6 +17,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
+from cli.services.environment import RESERVED_WORKSPACE_NAMES  # noqa: E402
 from cli.services.state_store import StateStore  # noqa: E402
 from cli.services.wizard.output import WizardOutput  # noqa: E402
 from cli.services.wizard.fields import WizardFields  # noqa: E402
@@ -209,6 +210,48 @@ class TestSaveStateGuard(unittest.TestCase):
             w.state["projectless_usage"].get("maintain"),
             1,
         )
+
+class TestReservedWorkspaceNamesAreNotProjects(unittest.TestCase):
+    """保留名不是工作区：状态层与候选层的强制规则（2026-11-10 产物根迁移）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.workspaces = Path(self.tmp.name) / "workspaces"
+        for name in ("_artifacts", "archived", "demo"):
+            (self.workspaces / name).mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_t4_reserved_names_never_become_last_project(self):
+        for name in ("_artifacts", "archived"):
+            wizard = FakeWizard(self.workspaces)
+            self.assertFalse(wizard._project_exists(name), name)
+            wizard._save_state(name, ("develop", "workflow"), {})
+            self.assertNotIn("last_project", wizard.state)
+            self.assertNotIn(name, wizard.state.get("projects") or {})
+
+    def test_t5_exclusion_is_mandatory_and_single_sourced(self):
+        """调用方只能增加排除项；审计工具的 SKIP_DIRS 必须与权威常量同源。"""
+
+        self.assertEqual(
+            WizardOutput._workspace_candidates(self.workspaces), ["demo"])
+        self.assertEqual(
+            WizardOutput._workspace_candidates(self.workspaces, exclude=set()), ["demo"])
+        self.assertEqual(
+            WizardOutput._workspace_candidates(self.workspaces, exclude={"demo"}), [])
+
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "dev_setup_audit_for_guard", REPO_ROOT / "tools" / "dev-setup-audit.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertLessEqual(set(mod.SKIP_DIRS), set(RESERVED_WORKSPACE_NAMES))
+        self.assertEqual(
+            set(mod.RESERVED_SKIP),
+            set(RESERVED_WORKSPACE_NAMES) - set(mod.SKIP_DIRS),
+        )
+
 
 class TestInvalidateDependents(unittest.TestCase):
     """H6: upstream field change clears stale downstream values."""

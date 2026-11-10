@@ -61,7 +61,7 @@ workspaces/<project_id>/contexts/session-state.md
 - The file is loaded by the next session's opening context when work resumes.
 - If the project has no `contexts/` dir yet, create it.
 - This file is workspace state — NOT Coding Memory (experience) and NOT a
-  report (outputs/).
+  report (workspaces/_artifacts/).
 
 ## Handoff Summary Template
 

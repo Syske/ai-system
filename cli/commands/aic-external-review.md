@@ -66,7 +66,7 @@ the same blind spots, so a fresh outside view is the only way to surface the cla
 **Output**
 
 - Durable report: `reports/EXTERNAL-BLIND-REVIEW-{date}.md` (committed, indexed)
-- Run-time evidence: `outputs/code-review/{yyMMdd}-external-blind-review/` — `findings-index.md`,
+- Run-time evidence: `workspaces/_artifacts/code-review/{yyMMdd}-external-blind-review/` — `findings-index.md`,
   bundles, raw judge outputs, run logs (not committed, not indexed)
 
 **Guardrails**

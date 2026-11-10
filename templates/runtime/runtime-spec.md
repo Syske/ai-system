@@ -97,7 +97,7 @@ Do **not** restate the criteria here; this section only says how to *apply* them
 - Report stored legacily in the change's `proposal.md` (H1 reads
   `Preparation Report` / `准备报告`) → treat as present, **WARN** and reconcile it to the
   canonical path before proceeding.
-- Misplaced otherwise (e.g. under `outputs/proposal/…`) → **Stop** and reconcile to the
+- Misplaced otherwise (e.g. under `workspaces/_artifacts/proposal/…`) → **Stop** and reconcile to the
   AGENTS.md main-chain convention (`workspaces/<project-id>/openspec/…`).
 - Grandfathering: changes whose `proposal.md` predates the rule's effective date
   (**2026-09-23**) → **WARN** instead of Stop.

@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
 from cli.services import providers
+from cli.services.environment import RESERVED_WORKSPACE_NAMES
 from cli.services.wizard import selection as sel
 from cli.services.wizard.output import WizardOutput
 from cli.utils.menu import select as menu_select
@@ -64,6 +65,8 @@ class TestProjectMenuCap(unittest.TestCase):
         wizard._menu_option = lambda *args, **kwargs: ""
         # 复用真实实现，不在测试里复制目录枚举逻辑
         wizard._dirs = WizardOutput._dirs
+        # 保留名的**强制**排除也走真实实现（archived / _artifacts 不可被放行）
+        wizard._workspace_candidates = WizardOutput._workspace_candidates
         return wizard
 
     def _capture_choose(self):
@@ -131,7 +134,9 @@ class TestProjectMenuCap(unittest.TestCase):
         joined = " ".join(options)
         names = sorted(
             p.name for p in real.iterdir()
-            if p.is_dir() and not p.name.startswith(".") and p.name != "archived"
+            if p.is_dir()
+            and not p.name.startswith(".")
+            and p.name not in RESERVED_WORKSPACE_NAMES
         )
         # 1) 每个真实工作区都必须是候选（可见性的前提）
         for name in names:
@@ -142,6 +147,45 @@ class TestProjectMenuCap(unittest.TestCase):
         if cap is not None:
             hint = menu_select._truncation_hint(min(cap, len(options)), len(options))
             self.assertEqual(bool(hint), len(options) > cap)
+
+
+class TestReservedWorkspaceNamesExcluded(unittest.TestCase):
+    """保留目录不是工作区：`_artifacts` / `archived` 永不进入候选（2026-11-10）。"""
+
+    def _wizard(self, workspace_root):
+        wizard = types.SimpleNamespace()
+        wizard.workspaces = workspace_root
+        wizard.state = {}
+        wizard._menu_option = lambda *args, **kwargs: ""
+        wizard._dirs = WizardOutput._dirs
+        wizard._workspace_candidates = WizardOutput._workspace_candidates
+        return wizard
+
+    def test_t1_artifacts_dir_is_not_a_workspace_candidate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("project-a", "_artifacts", "archived", ".hidden"):
+                (root / name).mkdir()
+            got = WizardOutput._workspace_candidates(root)
+            self.assertEqual(got, ["project-a"])
+
+    def test_t2_caller_cannot_readmit_reserved_names(self):
+        """强制规则：exclude 只能增加排除项，不能放行保留名。"""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("project-a", "project-b", "_artifacts", "archived"):
+                (root / name).mkdir()
+            # 调用方传空集合（"我能自己决定排除什么"）也不能放行
+            self.assertEqual(
+                WizardOutput._workspace_candidates(root, exclude=set()),
+                ["project-a", "project-b"],
+            )
+            # 调用方额外的排除项仍然生效（只能增加）
+            self.assertEqual(
+                WizardOutput._workspace_candidates(root, exclude={"project-b"}),
+                ["project-a"],
+            )
 
 
 if __name__ == "__main__":

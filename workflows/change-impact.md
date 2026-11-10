@@ -12,7 +12,7 @@ workflow:
       - name: Output Directory
   next: [prepare, develop, None]
   outputs:
-    base: "outputs/change-impact/{yyMMdd}-{target}/"
+    base: "workspaces/_artifacts/change-impact/{yyMMdd}-{target}/"
   phases:
     - id: "1"
       name: "Target Resolution"
@@ -84,9 +84,9 @@ Never load the entire repository tree or every branch into context.
 
 - change-impact-report.md
 
-Reports are written to `outputs/change-impact/{yyMMdd}-{target}/` under the workspace root.
+Reports are written to `workspaces/_artifacts/change-impact/{yyMMdd}-{target}/` under the workspace root.
 `{target}` is a kebab-case descriptor of the session (≤30 chars); same-day reruns on the
-same target append `-N` (outputs/change-impact/260813-live-api-timeout/).
+same target append `-N` (workspaces/_artifacts/change-impact/260813-live-api-timeout/).
 The report records, per project, the base branch and target branch used.
 The report includes a Spec/Task Impact section when a Change ID is provided.
 The report is written in the system language (config/menu.yaml → locale, per governance/LANGUAGE_CONVENTION.md).

@@ -47,7 +47,7 @@ description: {description}
 - 范围 / 描述
 - 结论
 
-（按 outputs-convention：`outputs/{lower}/{yyMMdd}-{descriptor}/`，
+（按 outputs-convention：`workspaces/_artifacts/{lower}/{yyMMdd}-{descriptor}/`，
   descriptor 为主题 kebab-case ≤30 字符；同日重跑追加 -N）
 
 **Guardrails**

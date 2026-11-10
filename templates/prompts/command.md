@@ -15,7 +15,7 @@ normal runs keep a one-page summary, splitting out detail on demand). Filename:
 # Path Anchor
 
 All relative references in the body below (`ai-system/...`, `extensions/...`,
-`workspaces/...`, `outputs/...`) resolve against these two absolute roots:
+`workspaces/...`, `workspaces/_artifacts/...`) resolve against these two absolute roots:
 
 - AI System root: `{{ai_system_root}}`
 - Workspace root: `{{workspace_root}}`

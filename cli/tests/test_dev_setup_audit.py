@@ -220,6 +220,18 @@ class TestOutputContract(unittest.TestCase):
         self.assertEqual(first, second)
 
 
+class TestReservedWorkspaceNames(unittest.TestCase):
+    """`_artifacts` 不是工作区：既不 in-scope，也不作为 skipped 上报（2026-11-10）。"""
+
+    def test_t3_artifacts_dir_is_neither_in_scope_nor_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build(tmp, ws_id="demo")
+            (pathlib.Path(tmp) / "workspaces" / "_artifacts" / "scan").mkdir(parents=True)
+            in_scope, skipped = dsa.discover(pathlib.Path(tmp) / "workspaces")
+            self.assertEqual([e["id"] for e in in_scope], ["demo"])
+            self.assertEqual(skipped, [])
+
+
 class TestRealCorpus(unittest.TestCase):
     """真实语料回归：本机基线，工作区不可用时跳过（不伪造结论）。"""
 

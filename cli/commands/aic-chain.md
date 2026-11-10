@@ -5,7 +5,7 @@ description: 链路口 - 按场景选择/描述，组合 工作流+命令+技能
 Pick or describe a scenario and assemble it into a chain of building blocks
 (workflow / command / skill) that runs as one task. Loose coupling with an
 explicit handoff record: each run creates a run context
-(`outputs/chain/{yyMMdd}-{desc}/chain-manifest.yaml`) that records every
+(`workspaces/_artifacts/chain/{yyMMdd}-{desc}/chain-manifest.yaml`) that records every
 block's produced artifact, so downstream blocks can locate upstream artifacts
 without guessing paths.
 
@@ -26,7 +26,7 @@ without guessing paths.
    - No match → prompt the user to pick a named chain or register one; never quiet-guess.
 
 2. **Create the run context (handoff record)**
-   - `outputs/chain/{yyMMdd}-{desc}/chain-manifest.yaml` with the ordered blocks
+   - `workspaces/_artifacts/chain/{yyMMdd}-{desc}/chain-manifest.yaml` with the ordered blocks
      (type / name / args / artifact=None).
    - This is the coordination point: each block's artifact is registered here.
 
@@ -51,7 +51,7 @@ without guessing paths.
 
 **Output**
 
-- Run context: `outputs/chain/{yyMMdd}-{descriptor}/chain-manifest.yaml` —
+- Run context: `workspaces/_artifacts/chain/{yyMMdd}-{descriptor}/chain-manifest.yaml` —
   ordered blocks with each block's produced artifact registered (record_artifact),
   so downstream blocks locate upstream artifacts from the manifest, never by
   guessing paths.

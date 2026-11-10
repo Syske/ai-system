@@ -231,7 +231,7 @@ Business artifacts go to:
 
 | Artifact | Location |
 |---|---|
-| A workflow run's own products | `outputs/<workflow>/<yyMMdd>-<descriptor>/` |
+| A workflow run's own products | `workspaces/_artifacts/<workflow>/<yyMMdd>-<descriptor>/` |
 | A project change's products | `workspaces/<project-id>/…` (per the workflow's Outputs) |
 | Machine-local run records | `<workspace>/logs/`, `<workspace>/metrics/` |
 
@@ -270,7 +270,7 @@ contract lives in `issue-policy.md`).
    is a policy change, not a naming workaround).
 6. Do not use a **workflow name** as a reports-directory prefix to mean "the
    output of that workflow". `analysis-*` is a category; `prepare-<project>-*`
-   is a workflow's business output and belongs in `outputs/prepare/`.
+   is a workflow's business output and belongs in `workspaces/_artifacts/prepare/`.
 7. Before committing anything into `reports/`, state which category it belongs
    to and where its business counterpart would live. If that answer is
    "there isn't one", the artifact does not belong here.

@@ -4,7 +4,7 @@ A chain is an ordered list of building blocks (workflow | command | skill)
 that runs as one scenario-driven task.
 
 Design (loose coupling + explicit handoff record): every run creates a run
-context under outputs/chain/{yyMMdd}-{desc}/ holding chain-manifest.yaml,
+context under the artifact root's chain/{yyMMdd}-{desc}/ holding chain-manifest.yaml,
 which records each block's produced artifact so downstream blocks can locate
 upstream artifacts without hardcoding paths.
 """
@@ -114,8 +114,15 @@ def create_chain_run(root, chain, outputs_root=None, desc=None):
     # R2：同日同描述不再覆写上一运行（追加 -N），实现与文档承诺一致
     from cli.utils.file import unique_dir
 
+    if outputs_root is None:
+        # 单一来源：默认产物根只由 environment.paths() 给出，不在此处
+        # 重写一份（2026-11-10：旧实现以 root 拼出第二套默认根，已删除）。
+        from cli.services import environment as _env
+
+        outputs_root = _env.paths(root)["outputs_root"]
+
     run_dir = unique_dir(
-        Path(outputs_root or (Path(root) / "outputs"))
+        Path(outputs_root)
         / RUN_ROOT_NAME
         / f"{now.strftime('%y%m%d')}-{descriptor}"
     )

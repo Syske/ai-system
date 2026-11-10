@@ -11,7 +11,7 @@ workflow:
       - name: Output Directory
   next: [None]
   outputs:
-    base: "outputs/proposal/{yyMMdd}-{title}/"
+    base: "workspaces/_artifacts/proposal/{yyMMdd}-{title}/"
   phases:
     - id: "1"
       name: "Background Collection"
@@ -77,7 +77,7 @@ Never load content outside the discussion scope.
 
 - solution.md
 
-Documents are written to `outputs/proposal/{yyMMdd}-{title}/` under the workspace root.
+Documents are written to `workspaces/_artifacts/proposal/{yyMMdd}-{title}/` under the workspace root.
 `{title}` is a kebab-case descriptor of the session (≤30 chars); same-day reruns on the
 same title append `-N`.
 The document records any referenced code as `project:branch`.

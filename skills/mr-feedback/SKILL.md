@@ -52,7 +52,7 @@ This skill owns the **orchestration, the confirmation gate and the ledger** — 
 
 ## Output
 
-- Ledger: `outputs/mr-feedback/{yyMMdd}-{desc}/feedback-ledger.md` — one row per comment
+- Ledger: `workspaces/_artifacts/mr-feedback/{yyMMdd}-{desc}/feedback-ledger.md` — one row per comment
 - Reply summary in the chat; inside a chain, register the ledger path into
   `chain-manifest.yaml`
 

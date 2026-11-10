@@ -70,7 +70,7 @@ Run routine maintenance on ai-system and the workflow system: tool checks, mode-
 
 3. **Governance consistency spot check** (always — these recur otherwise)
    - workflows/*.md: nine sections in order; terminology matches workflows/README.md; Runtime refs exist; Preconditions/Next chain closes
-   - config/workflows/*.yaml: registry stays minimal (name/workflow/runtime), no re-bloating into inputs/outputs/next (prevent A1 recurrence)
+   - config/workflows/*.yaml: registry stays minimal (name/workflow/runtime), no re-bloating into the `inputs` / `outputs` / `next` keys (prevent A1 recurrence)
    - Referenced paths exist (governance/standards/, loaders/, templates/prompts/, cli/commands/); junction/symlink targets like projects/ resolve
    - Doc-vs-reality: AGENTS.md + AI_DEVELOPMENT_CONTRACT diagrams, OPERATIONS sections vs actual layout
    - State hygiene: project/change references in workspaces/.aic-state.yaml still exist

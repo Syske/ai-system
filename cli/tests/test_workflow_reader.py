@@ -80,7 +80,7 @@ class TestWorkflowReaderInputs(unittest.TestCase):
     def test_output_base(self):
         self.assertEqual(
             workflow_reader.output_base(ROOT, "bugfix"),
-            "outputs/bugfix/{yyMMdd}-{descriptor}/",
+            "workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/",
         )
         self.assertEqual(
             workflow_reader.output_base(ROOT, "prepare"),

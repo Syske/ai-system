@@ -4,6 +4,7 @@ Split from wizard.py (P0).
 """
 
 import time
+from cli.services.environment import RESERVED_WORKSPACE_NAMES
 from cli.utils.menu import BACK, e as _e, choose
 
 
@@ -26,6 +27,24 @@ class WizardOutput:
             if p.is_dir()
             and not p.name.startswith(".")
             and p.name not in exclude
+        )
+
+    @staticmethod
+    def _workspace_candidates(
+        path,
+        exclude=None
+    ):
+        """Workspace candidates under `path` (reserved names are mandatory).
+
+        `archived` and `_artifacts` are not workspaces. Callers may add
+        exclusions, but the signature deliberately offers no way to re-admit a
+        reserved name — it only unions `exclude` with the authoritative set
+        (`cli/services/environment.RESERVED_WORKSPACE_NAMES`).
+        """
+
+        return WizardOutput._dirs(
+            path,
+            exclude=set(exclude or ()) | RESERVED_WORKSPACE_NAMES
         )
 
     def _select_output(
@@ -151,6 +170,10 @@ class WizardOutput:
         if not project:
             return False
 
+        if project in RESERVED_WORKSPACE_NAMES:
+            # 保留名不是工作区：即使被外部传入也不得成为“合法项目”。
+            return False
+
         workspace_dir = (
             self.workspaces
             / project
@@ -203,6 +226,10 @@ class WizardOutput:
                 self.record_usage(name)  # 内部已 save
             else:
                 self.store.save()  # workflow 需显式保存
+            return
+
+        if project in RESERVED_WORKSPACE_NAMES:
+            # 第二层防线：候选层已隐藏，此处防止外部直接传入而污染 last_project。
             return
 
         workspace_dir = self.workspaces / project

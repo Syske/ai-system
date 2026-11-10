@@ -15,7 +15,7 @@ workflow:
       - name: Confluence Spec Page Id
   next: [None]
   outputs:
-    base: "outputs/code-review/{yyMMdd}-{target}/"
+    base: "workspaces/_artifacts/code-review/{yyMMdd}-{target}/"
   phases:
     - id: "1"
       name: "Target Resolution"
@@ -86,7 +86,7 @@ Never load the entire repository tree or every branch into context.
 
 - review-report.md
 
-Reports are written to `outputs/code-review/{yyMMdd}-{target}/` under the workspace root.
+Reports are written to `workspaces/_artifacts/code-review/{yyMMdd}-{target}/` under the workspace root.
 `{target}` is a kebab-case descriptor of the session (≤30 chars); same-day reruns on the
 same target append `-N`.
 The report records, per project, the base branch and target branch used.

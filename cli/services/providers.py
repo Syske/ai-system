@@ -61,9 +61,8 @@ def mode_choices(wizard, values):
 
 def workspace_dirs(wizard):
 
-    return wizard._dirs(
-        wizard.workspaces,
-        exclude={"archived"}
+    return wizard._workspace_candidates(
+        wizard.workspaces
     )
 
 

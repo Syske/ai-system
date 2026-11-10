@@ -95,7 +95,8 @@ def check_reports_scope(c, root=None):
                     c,
                     f"reports/{name}: looks like the business output of the '{workflow}' "
                     f"workflow, not an AI System report — such artifacts belong in "
-                    f"outputs/{workflow}/<yyMMdd>-<descriptor>/ (or workspaces/<project-id>/)."
+                    f"workspaces/_artifacts/{workflow}/<yyMMdd>-<descriptor>/ "
+                    f"(or workspaces/<project-id>/; the legacy outputs/ tree is frozen)."
                 )
             else:
                 _error(c, f"reports/{name}: directory is not a declared report category")

@@ -551,19 +551,24 @@ def check_cli_tests(c, selection="all"):
 def check_outputs_convention(c):
     """输出产物路径规范门禁（outputs-convention §6）。
 
-    Business-facing workflow/command docs that reference `outputs/` MUST use
-    the `{yyMMdd}` date format (e.g. 260818). The legacy `{YYYY-MM-DD}` /
-    timestamp-prefixed (`scan-20260817...`) forms are banned for new outputs
-    (drifted from code, which uniformly uses yyMMdd since 2026-08-18).
+    Business-facing workflow/command docs that reference the artifact root
+    MUST use the `{yyMMdd}` date format (e.g. 260818). The legacy
+    `{YYYY-MM-DD}` / timestamp-prefixed (`scan-20260817...`) forms are banned
+    for new outputs (drifted from code, which uniformly uses yyMMdd since
+    2026-08-18).
+
+    锚点包含两个产物根：默认根 `workspaces/_artifacts/`（2026-11-10 迁移）与
+    已冻结的历史根 `outputs/`。只留旧锚点会让新文档完全脱离本门禁（静默失效）。
     """
 
     import re
 
+    ROOT_PAT = r"(?:workspaces/_artifacts|outputs)"
     LEGACY = [
-        (r"outputs/\{[Yy]{4}[^}]*\}", "{{YYYY-MM-DD}} old format"),
-        (r"outputs/[A-Za-z-]+/\{[Yy]{2,4}-[^}]*\}", "legacy date placeholder"),
-        (r"outputs/\{[Yy]{4}-", "{{YYYY-...}} old format"),
-        (r"outputs/[A-Za-z-]+/\{[Yy]{2}\}", "{{YY}} placeholder missing descriptor"),
+        (ROOT_PAT + r"/\{[Yy]{4}[^}]*\}", "{{YYYY-MM-DD}} old format"),
+        (ROOT_PAT + r"/[A-Za-z-]+/\{[Yy]{2,4}-[^}]*\}", "legacy date placeholder"),
+        (ROOT_PAT + r"/\{[Yy]{4}-", "{{YYYY-...}} old format"),
+        (ROOT_PAT + r"/[A-Za-z-]+/\{[Yy]{2}\}", "{{YY}} placeholder missing descriptor"),
     ]
 
     # 扫描 business-facing 文档（workflows + 命令 + 脚手架模板）

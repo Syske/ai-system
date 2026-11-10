@@ -45,10 +45,17 @@ _REPO_ROOT = _TOOLS_DIR.parent
 sys.path.insert(0, str(_REPO_ROOT))
 sys.path.insert(0, str(_TOOLS_DIR))
 
+# 保留名唯一来源：`archived` 与 `_artifacts` 都不是工作区。
+# bootstrap 已在上方（_REPO_ROOT 入 sys.path），可直接导入。
+from cli.services.environment import RESERVED_WORKSPACE_NAMES  # noqa: E402
+
 # 分支规则的成文起点：P26（cc96a7b，2026-08-20）；P63（b45cbd4）只是 preset 化
 BRANCH_RULE_SINCE = "20260820"
 # 候选集跳过：归档工作区不参与诊断
 SKIP_DIRS = ("archived",)
+# 其余保留名（如 `_artifacts`）不是工作区，也不应作为 skipped 上报（
+# 否则会给“不存在的缺陷”制造观测噪声）。两者必须同源于保留名集合。
+RESERVED_SKIP = RESERVED_WORKSPACE_NAMES - set(SKIP_DIRS)
 CONTEXT_REL = ("contexts", "project-context.yaml")
 MAPPING_NAME = "workspace.yaml"
 # ADR-0008:71 与 runtime-dev-setup 生成规范逐字列出的 5 个必备键
@@ -109,6 +116,8 @@ def discover(root):
     for ws in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name):
         if ws.name in SKIP_DIRS:
             skipped.append({"id": ws.name, "reason": "archived"})
+            continue
+        if ws.name in RESERVED_SKIP:
             continue
         cards = _cards_of(ws)
         if not cards:

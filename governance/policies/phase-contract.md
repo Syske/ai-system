@@ -79,7 +79,7 @@ workflow:
     required: [Project ID, Bug Description]
   next: [review, hotfix-test-doc]
   outputs:
-    base: "outputs/bugfix/{yyMMdd}-{descriptor}/"
+    base: "workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/"
   phases:
     - id: "1"
       name: Issue Analysis

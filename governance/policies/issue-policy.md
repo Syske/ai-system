@@ -70,7 +70,7 @@ The ten fields:
 | `title` | One-line symptom | Heading text after the em dash; concise |
 | `status` | Workflow position | `open` / `triaged` / `fixing` / `fixed` / `wontfix` / `duplicate` |
 | `disposition` | Triage result | `-` while `open`; then `fix-now` / `dispatch` / `defer` / `accept-risk` |
-| `source` | Where it was found | Workflow + run pointer (report / log / commit). Pointers follow the **unified reference frame** (P91): written from the ai-workspace root, keeping the top-level prefix (`ai-system/`, `workspaces/`, `outputs/`, `logs/` …) |
+| `source` | Where it was found | Workflow + run pointer (report / log / commit). Pointers follow the **unified reference frame** (P91): written from the ai-workspace root, keeping the top-level prefix (`ai-system/`, `workspaces/`, `outputs/`, `logs/` …; `outputs/` stays valid for historical records — frozen) |
 | `evidence` | Verifiable facts | file:line, command + observed output, report pointer. **No evidence, no record**. Same unified frame as `source`; **code evidence must identify its repository + checkout locator** — the complete form is repository + commit (P91 §9.1) |
 | `target` | What it belongs to | Concrete object: `project:` / `service:` / `component:` / `docs:` / `tooling:` / `other:` + name. **Never fabricate** — if ownership cannot be determined, do not register (keep the draft) |
 | `boundary` | Fix scope fence | What the fix must not touch |

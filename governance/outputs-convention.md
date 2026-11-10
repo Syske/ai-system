@@ -5,7 +5,8 @@ Version: 1.1
 Defines how project-less (non-operational) commands and workflows organize
 their generated artifacts. Operational maintenance artifacts belong in
 `ai-system/reports/` (see OPERATIONS.md §1.7); this convention covers
-business-facing analysis outputs under the workspace root `outputs/`.
+business-facing analysis outputs under `workspaces/_artifacts/` (the default
+artifact root). The legacy top-level `outputs/` tree is frozen — see §7.
 
 Language: Governance-layer document (MUST be English per
 LANGUAGE_CONVENTION).
@@ -15,7 +16,7 @@ LANGUAGE_CONVENTION).
 ## 1. Two-layer structure
 
 ```
-<workspace-root>/outputs/
+<workspace-root>/workspaces/_artifacts/
 └── <domain>/                       # fixed per command/workflow (kebab-case)
     └── {yyMMdd}-{descriptor}[-N]/   # per-session directory
         ├── <domain>-report.md      # main report (mandatory)
@@ -61,8 +62,8 @@ Chinese.
   repo assets). Conventions are enforced by command/workflow docs that
   reference this file, which the AI follows when executing (ADR-0009:
   doc-as-contract, AI-executable).
-- `outputs/` is outside both git repositories (ai-system and extensions)
-  and is gitignored by default.
+- `workspaces/_artifacts/` is outside both git repositories (ai-system and
+  extensions) and is gitignored by default (`workspaces/` is ignored there).
 
 ## 5. Scope
 
@@ -70,20 +71,20 @@ Chinese.
 |--------|---------------------|
 | scan / trace / bugfix | this file (command/workflow docs) |
 | change-impact / code-review / proposal | already aligned; this file standardizes wording |
-| skill | `outputs/skill/{yyMMdd}-{descriptor}/skill-launch-report.md` (2026-08-18) |
+| skill | `workspaces/_artifacts/skill/{yyMMdd}-{descriptor}/skill-launch-report.md` (2026-08-18) |
 
 Operational maintenance (maintain / analysis / extensions-init /
-extensions-lint) records to `ai-system/reports/`, NOT `outputs/`.
+extensions-lint) records to `ai-system/reports/`, NOT the artifact root.
 `skill-source` (third-party skill source assessment) is also operational —
 it records to `reports/skill-sources/skill-source-{date}-{descriptor}/` under the
-ai-system root, aligned with `analysis` (NOT `outputs/`).
+ai-system root, aligned with `analysis` (NOT the artifact root).
 
 ## 6. Mandatory for new workflows / commands
 
 Every **new or modified** business-facing workflow or command that
 produces artifacts MUST follow this convention:
 
-- Directory: `outputs/{domain}/{yyMMdd}-{descriptor}/` (yyMMdd = 2-digit year
+- Directory: `workspaces/_artifacts/{domain}/{yyMMdd}-{descriptor}/` (yyMMdd = 2-digit year
   + zero-padded month/day, e.g. `260818`; descriptor = kebab-case theme
   ≤ 30 chars).
 - The command/workflow doc's `Outputs` section MUST state this path and
@@ -94,4 +95,18 @@ produces artifacts MUST follow this convention:
 - Scaffolds (`tools/workflow-scaffold.py`, `tools/command-scaffold.py`)
   pre-fill this convention so new assets comply by default.
 - Operational artifacts (maintain / analysis / skill-source) remain in
-  `ai-system/reports/`, not `outputs/`.
+  `ai-system/reports/`, not the artifact root.
+
+## 7. Legacy tree (frozen, 2026-11-10)
+
+`<workspace-root>/outputs/` is **frozen**: it is not the default any more. It is kept in
+place, read-only, and is never written again:
+
+- no migration, no deletion, no renaming (historical reports and task cards
+  reference it verbatim);
+- new artifacts MUST go to `workspaces/_artifacts/` (or a workspace-owned
+  directory, see §5);
+- code does not read it for discovery — there is no dual-root lookup and no
+  automatic legacy detection;
+- the `workspace.outputs_root` config override still takes precedence over the
+  default, for deployment-specific roots.

@@ -16,7 +16,7 @@ workflow:
     - review
     - hotfix-test-doc
   outputs:
-    base: "outputs/bugfix/{yyMMdd}-{descriptor}/"
+    base: "workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/"
   phases:
     - id: "1"
       name: "Issue Analysis"
@@ -99,9 +99,9 @@ Load only:
 - Regression Report
 - BugFix Report
 
-Reports are written to `outputs/bugfix/{yyMMdd}-{descriptor}/` under the workspace root,
+Reports are written to `workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/` under the workspace root,
 where `{descriptor}` is the bug theme (kebab-case, e.g. `incentive-bizcourse-npe`);
-same-day same-theme reruns append `-N` (existing flat files under `outputs/bugfix/`
+same-day same-theme reruns append `-N` (existing flat files under `workspaces/_artifacts/bugfix/`
 are historical and stay as-is).
 
 ## Exit Criteria

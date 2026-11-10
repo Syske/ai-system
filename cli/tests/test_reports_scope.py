@@ -64,7 +64,7 @@ class TestTopLevelOwnership(ReportsScopeFixture):
     def test_business_output_directory_is_rejected_with_destination(self):
         self.mkdir("prepare-beecount-2608")
         checker = self.run_gate()
-        self.assertTrue(any("outputs/prepare/" in e for e in checker.errors), checker.errors)
+        self.assertTrue(any("workspaces/_artifacts/prepare/" in e for e in checker.errors), checker.errors)
 
     def test_unknown_top_level_category_is_rejected(self):
         self.mkdir("random-collection")

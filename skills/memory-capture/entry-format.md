@@ -46,4 +46,4 @@ Related:
   (`ai-system` / `java` / `python` / `integration`).
 - **Related** links to a governance standard when the lesson touches one.
 - Never write rules (→ governance/), task state (→ handoff), or reports
-  (→ outputs/) into memory.
+  (→ workspaces/_artifacts/) into memory.

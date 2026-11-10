@@ -149,7 +149,7 @@ Run-time evidence (index, bundles, raw outputs, logs) stays in the workspace run
 
 The durable record goes to `reports/` in the reviewed system repository (committed, registered in
 the reports index). The run-time evidence (`findings-index.md`, bundles, raw judge outputs, run
-logs) goes to `outputs/code-review/{yyMMdd}-external-blind-review/` and is **not** committed: the
+logs) goes to `workspaces/_artifacts/code-review/{yyMMdd}-external-blind-review/` and is **not** committed: the
 durable report must not carry path references into non-committed run-time evidence.
 
 ## Execution notes (operational discipline)

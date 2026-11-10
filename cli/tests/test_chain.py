@@ -227,6 +227,19 @@ class TestMrFeedbackChainComposes(unittest.TestCase):
             self.assertIn(b["name"], prompt)
             self.assertIn(task, prompt)
 
+    def test_t6_default_outputs_root_comes_from_environment_paths(self):
+        """不传 outputs_root 时，落点必须由 environment.paths() 单一来源给出。"""
+
+        from cli.services import environment
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            run_dir, _manifest = chain.create_chain_run(root, self.chain, desc="unit-test")
+            expected_root = environment.paths(root)["outputs_root"]
+            self.assertEqual(expected_root.name, "_artifacts")
+            self.assertEqual(run_dir.parent.parent, expected_root)
+
     def test_chain_run_creates_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             run_dir, manifest = chain.create_chain_run(

@@ -258,3 +258,19 @@
 | Boundary | 只允许改 lint 脚本参数或 eslint 配置的 tests 覆盖口径；不得放宽既有规则集（`js.configs.recommended` / `no-unused-vars`）语义、不得删改 tests 断言、不得改 CI 工作流结构（`checkout → node 22 → npm ci → lint → test → build` 顺序保持）、不扩展到其它 lint 整改 |
 | Acceptance | CI `Run npm run lint` 步骤在 ubuntu-latest + node 22 上成功（run 链接留档），且本地 `npm run lint` exit 0；若选择"lint 也覆盖 tests"，需同时补齐 node globals 并使 `npx eslint src/ tests/` exit 0 |
 | Gate Baseline | N/A（目标仓为 `projects/syskedown`，非 ai-system）；本地 lint 基线 = **exit 2** @ `566df46`；`check.py` 静态门禁在 ai-system 侧不受影响（本次登记前实测见 run 诊断记录） |
+---
+
+## ISSUE-20261110-01 — 默认产物根位于仓库根 `outputs/`，与 Workspace 归属模型不一致
+
+| Field | Value |
+|---|---|
+| Status | fixing |
+| Disposition | fix-now |
+| Source | maintain（`logs/maintain-20261110-160216.md`）→ 用户裁定 A′/D1/D2/D3 后授权实施；契约冻结见本节末 |
+| Evidence | ① `ai-system/cli/services/environment.py:237` `outputs_root = workspace.get("outputs_root") or workspace_root / "outputs"`——默认根落在顶级 `outputs/`，与 `workspaces/` 并列；② 上下文与归属脱钩：`ai-system/workflows/code-review.md:18`、`ai-system/workflows/change-impact.md:15` 的 `outputs.base` 为全局路径，即使输入含 Projects/Branch Mapping/Change ID；③ 保留名不可强制隔离：`ai-system/cli/services/wizard/output.py:13` 仅过滤 `.` 前缀与调用方 `exclude`，`providers.py:66` / `wizard/selection.py:79` / `ai-system/tools/dev-setup-audit.py:51` 各硬编码 `{"archived"}`；④ 第二套默认路径：`ai-system/cli/services/chain.py:118` `Path(outputs_root or (Path(root) / "outputs"))` |
+| Target | `component: cli/services + tools/checks + docs`（默认产物根与服务门禁） |
+| Boundary | 不动旧 `outputs/`（冻结只读）；不改 `outputs_root` 配置键名；不引入双根读取/legacy 自动发现；不改 `projects_dirs()`；不改 `ai-system/config/chains.yaml:6-10` 历史注释；不改 `reports/**` 与 `workspaces/*/openspec/**` 历史记录；不做 `{outputs_root}` 占位符全量改造 |
+| Acceptance | 新默认 `outputs_root == workspaces_root / "_artifacts"` 且 `workspace.outputs_root` 覆盖仍优先；`_artifacts`/`archived` 在全部 Workspace 候选入口不可见且不可写入 `last_project`；chain 无第二默认；`check_outputs_convention` 对新根仍强制 `{yyMMdd}`；V1–V12 全过（全量测试 1606 → 1614） |
+| Gate Baseline | `check.py PASS 0 error / 2 warning @ ai-system eb709db`（2026-11-10 实施前实测）；全量 `Ran 1606 tests OK` |
+
+**契约冻结（2026-11-10 用户确认，不再讨论）**：A′ 新默认路径 + 保留 `workspace.outputs_root` 覆盖；D1 Project Context ≠ Workspace Ownership（`code-review`/`change-impact` 写 `_artifacts`，主链 `review` 写 `workspaces/<id>/review/<task-id>/`）；D2 `RESERVED_WORKSPACE_NAMES = frozenset({"archived", "_artifacts"})` 权威定义于 `ai-system/cli/services/environment.py`，且为强制排除（调用方只能增加排除项）；D3 旧 `outputs/` 永久冻结。实施范围 = 46 文件（6 源码 + 2 门禁 + 2 脚手架 + 5 测试/8 例 + 31 文档）。

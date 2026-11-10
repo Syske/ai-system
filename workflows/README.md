@@ -129,7 +129,7 @@ Every workflow file must contain these sections, in this order:
    `workflow.inputs` is the **machine contract** (authoritative); the Markdown body below
    carries the readable narrative. `workflow.outputs.base` is the artifact root —
    main-chain workflows use `workspaces/<project-id>/` (workspace-anchored), standalone
-   one-off workflows use `outputs/{domain}/{yyMMdd}-{descriptor}/` (outputs-convention);
+   one-off workflows use `workspaces/_artifacts/{domain}/{yyMMdd}-{descriptor}/` (outputs-convention);
    internal/maintenance workflows (analysis / knowledge) and the bootstrap
    runtime workflow omit it.
 

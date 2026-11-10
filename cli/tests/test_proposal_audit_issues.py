@@ -262,20 +262,24 @@ class TestRealRegistryVocabulary(unittest.TestCase):
 
     def test_real_registry_has_no_illegal_status(self):
         issues = pa.scan_issues()
-        self.assertEqual(len(issues), 16)
+        self.assertEqual(len(issues), 17)
         self.assertEqual(pa._invalid_issue_statuses(issues), [])
 
     def test_real_registry_status_distribution(self):
-        """by-status 与 unclosed 保持 W3-A 后的值（本任务不改数据）。"""
+        """by-status 与 unclosed 随 reports/ISSUES.md 实际数据同步（快照断言）。
+
+        2026-11-10：新增 ISSUE-20261110-01（Status=fixing）→ fixing 1→2、
+        unclosed 12→13。审计规则与本类的严格性不变。
+        """
         import collections
         issues = pa.scan_issues()
         self.assertEqual(
             dict(collections.Counter(i["status"] for i in issues)),
-            {"open": 11, "fixing": 1, "fixed": 4},
+            {"open": 11, "fixing": 2, "fixed": 4},
         )
         self.assertEqual(
             sum(1 for i in issues if i["status"] not in pa.ISSUE_CLOSED_STATUSES),
-            12,
+            13,
         )
 
     def test_real_audit_emits_no_issue_status_error(self):

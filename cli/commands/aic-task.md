@@ -19,7 +19,7 @@ context.
    contract-relevant choices, multi-step pipelines) get a short plan confirmed
    first; deviations STOP.
 3. **Deliverables** land under the run context
-   `outputs/chain/{yyMMdd}-{descriptor}/` per governance/outputs-convention.md:
+   `workspaces/_artifacts/chain/{yyMMdd}-{descriptor}/` per governance/outputs-convention.md:
    when launched as an `adhoc-task` chain block, register the produced artifact
    into chain-manifest.yaml (`record_artifact`) so downstream blocks locate it;
    standalone runs create the same one-block directory structure.
@@ -28,7 +28,7 @@ context.
 
 **Outputs**
 
-- Deliverable files under `outputs/chain/{yyMMdd}-{descriptor}/`
+- Deliverable files under `workspaces/_artifacts/chain/{yyMMdd}-{descriptor}/`
 - Short completion note in the conversation (what / where / how to verify)
 
 **Guardrails**

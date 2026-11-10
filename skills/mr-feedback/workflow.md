@@ -115,7 +115,7 @@ resolved — reply and leave the state).
 
 **Steps:**
 
-5.1 Write `outputs/mr-feedback/{yyMMdd}-{desc}/feedback-ledger.md`:
+5.1 Write `workspaces/_artifacts/mr-feedback/{yyMMdd}-{desc}/feedback-ledger.md`:
 
 | commentBizId | type | file:line | decision | reason | change | reply | resolved | patchset |
 |---|---|---|---|---|---|---|---|---|
