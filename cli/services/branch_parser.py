@@ -13,8 +13,11 @@ Main-chain branch format — **preset-based, machine-assembled** (P63, 2026-09-2
   assembles the concrete branch name from a preset after the user describes the
   requirement, and the user confirms the CONCRETE NAME (never a format string).
 
-    plain : cc{date}_{desc}_{service}        <- default (non-iteration requirements)
-    ipd   : cc{date}_ipd_{desc}_{service}    <- requirement rides an iteration (TR)
+    plain : cc{date}_{desc}_{service}        <- fallback default; non-iteration requirements
+    ipd   : cc{date}_ipd_{desc}_{service}    <- iteration-driven requirements (TR)
+
+  Which preset applies to a scenario is configured in config/branch-formats.yaml;
+  the current requirement mapping is `ipd` (not the fallback default).
 
   Format strings supplied by hand (`cc{date}_x_{desc}`) are **rejected**: `parse()`
   recognizes the presets only, so they return None. An org-specific format stays
@@ -172,6 +175,56 @@ def preset_for_scenario(scenario: str, mapping: dict | None = None) -> str | Non
             f"合法值: {sorted(PRESETS)}（格式串不可手写）"
         )
     return name
+
+
+def check_scenario_preset(branch_name: str, scenario: str = "requirement",
+                          mapping: dict | None = None) -> str | None:
+    """校验「分支实际形态」与「该场景应有的形态」是否一致。
+
+    返回 None = 一致，或该场景不归主链预设管（如 bugfix → provider，无从校验）；
+    返回字符串 = 不一致的原因，调用方应 STOP 并回报。
+
+    为什么需要这条校验（2026-11-13）：`parse()` 只判「名字是否匹配**某个** preset」，
+    不判「该 preset 是否匹配**本场景**」。于是 plain 形态的名字恒通过 dev-setup /
+    review / verify 全链路——本需求跟随 TR 迭代却漏了 `ipd` 段，一路无人拦截。
+    本函数补上这条交叉校验，把「配置里的场景→预设映射」变成可执行的判据。
+    """
+
+    expected = preset_for_scenario(scenario, mapping)
+    if expected is None:
+        return None
+
+    parsed = parse(branch_name)
+    if parsed is None:
+        return "分支名无法按预设解析: %r" % (branch_name,)
+
+    if parsed.type != PRESETS[expected]["type"]:
+        return (
+            "分支形态与场景不符: %r 为 %s 形态，场景 '%s' 要求 '%s' 预设"
+            % (branch_name, preset_of_type(parsed.type) or parsed.type, scenario, expected)
+        )
+    return None
+
+
+def preset_of_type(type_marker: str) -> str:
+    """由 ParsedBranch.type 反查预设名（避免在代码里写字面量 preset 名）。"""
+
+    for name, spec in PRESETS.items():
+        if spec["type"] == type_marker:
+            return name
+    return ""
+
+
+def preset_rule_since(mapping: dict | None = None) -> str:
+    """形态-场景交叉校验的生效日（`cc{date}` 的 8 位日期段比较用）。
+
+    来源：`config/branch-formats.yaml` 的 `preset_rule_since`（单一来源，不写死在代码里）。
+    配置不可用或未配置 → 返回空串，调用方据此跳过追溯判定（宁可不报，也不误报历史产物）。
+    """
+
+    if mapping is None:
+        mapping = _load_branch_formats()
+    return str(mapping.get("preset_rule_since") or "").strip()
 
 
 def _load_branch_formats() -> dict:

@@ -351,18 +351,28 @@ One task, one branch: task/{task-id} or bugfix/{issue-id}.
 
 **Branch naming & immutability (开发主链; preset-based, P63 2026-09-23)**:
 - **The format is never written by hand.** Legal formats are **presets** defined in
-  `cli/services/branch_parser.py` (`plain` = default `cc{date}_{desc}_{service}`;
-  `ipd` = `cc{date}_ipd_{desc}_{service}` for requirement-driven-by-iteration work).
+  `cli/services/branch_parser.py` (`plain` = fallback `cc{date}_{desc}_{service}`;
+  `ipd` = `cc{date}_ipd_{desc}_{service}` for iteration-driven requirements).
 - **Scenario → preset mapping** lives in `config/branch-formats.yaml` (single source):
-  `requirement: plain` by default — change that value (e.g. to `ipd`) to re-point a
-  scenario, no code and no regex involved. Unlisted scenarios fall back to
-  `default_preset`. `bugfix` is **not** mapped to a main-chain preset: its format is
+  the current `requirement` mapping is `ipd` because requirements ride an iteration/TR;
+  change that value if the scenario policy changes, with human authorization. Unlisted
+  scenarios fall back to `default_preset`. `bugfix` is **not** mapped to a main-chain preset: its format is
   owned by the bugfix provider (`templates/runtime/runtime-bugfix.md`, "providers MUST
   NOT change").
-- **AI assembles, user confirms the NAME**: at requirement confirmation the AI picks the
-  preset for the scenario, assembles the concrete name with
-  `render(preset, date, desc, service)`, and presents it; the user confirms that
-  **concrete name** (never a format string).
+- **AI asks the MODE, user answers, then confirms the NAME**: at requirement
+  confirmation the AI MUST first ask which mode applies — `plain`
+  (`cc{date}_{desc}_{service}`, requirement does not ride an iteration) or `ipd`
+  (`cc{date}_ipd_{desc}_{service}`, requirement rides an iteration/TR) — showing the
+  config default and the basis. The user answers the **mode**; the AI never infers it
+  from the config default. Then the AI assembles the concrete name with
+  `render(preset, date, desc, service)` and the user confirms that **concrete name**
+  (never a format string). A mode that contradicts `config/branch-formats.yaml` is fixed
+  by editing the config (human-authorized), never by hand-assembling a deviating name.
+- **Preset is cross-checked, not just parsed**: `parse()` only proves a name matches
+  *some* preset. `check_scenario_preset(name, scenario)` additionally proves it matches
+  the preset the *scenario* requires; a non-None return is a STOP condition. Without this
+  cross-check a `plain` name passes dev-setup, review and verify even when the scenario
+  demands `ipd` (2026-11-13 incident).
 - Each service gets its own branch (independent per service; `{service}` in the
   name); apart from the branch name everything else is identical.
 - Dev-setup validates against the workspace project config

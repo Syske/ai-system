@@ -294,15 +294,46 @@ For available services:
 ## Branch Naming & Immutability (main chain; preset-based, P63 2026-09-23)
 
 - **The format is never written by hand.** The only legal formats are presets in
-  `cli/services/branch_parser.py` (`plain` = default `cc{date}_{desc}_{service}`; `ipd` =
-  `cc{date}_ipd_{desc}_{service}` for iteration-driven requirements). The scenario→preset
-  map is `config/branch-formats.yaml` (single source; change a value there to re-point a
-  scenario — no code, no regex). `bugfix` is provider-owned and is **not** a main-chain
-  preset.
-- **Assemble → confirm the NAME → freeze**: pick the preset for the scenario, assemble the
-  concrete name with `render(preset, date, desc, service)` (output is guaranteed
-  parseable), and present that **concrete name** — the user confirms the name, never a
-  format string. A confirmed branch name must NOT change afterwards.
+  `cli/services/branch_parser.py` (`plain` = non-iteration
+  `cc{date}_{desc}_{service}`; `ipd` = iteration-driven
+  `cc{date}_ipd_{desc}_{service}`). The scenario→preset mapping is defined in
+  `config/branch-formats.yaml` (current `requirement` mapping: `ipd`). Change the
+  scenario mapping there if policy changes; formats are not edited by hand. `bugfix` is
+  provider-owned and is **not** a main-chain preset.
+- **ASK the user for the branch mode — explicitly, never inferred (MUST)**. Before
+  assembling any name, present the mode choice and the basis, then wait for the answer:
+
+  ```
+  Branch mode for this requirement (options rendered from PRESETS — the single source
+  of formats in cli/services/branch_parser.py; never re-typed by hand):
+    <preset> = <template>     <when this preset applies>
+    ...one line per preset in PRESETS...
+  Config default (config/branch-formats.yaml → scenarios.requirement): <preset>
+  Basis: does this requirement ship with a TR/iteration? (evidence: tr5/ docs, iteration id)
+  ```
+
+  Render the option lines **from `PRESETS`** rather than transcribing them here: adding or
+  retiring a preset must not require editing this template.
+
+  The user answers the **mode**. The config default is shown as context only — never used
+  as the answer, never inferred from it. If the user's answer differs from the config
+  default, the **config** is what changes (a human-authorized edit of
+  `config/branch-formats.yaml`); assembling a name that contradicts the config is not
+  allowed. Record the answered mode (and its basis) in `contexts/project-context.yaml`
+  next to the branch, so a later reader can audit the decision.
+
+- **Assemble → confirm the NAME → freeze**: with the confirmed mode, assemble the concrete
+  name with `render(preset, date, desc, service)` (output is guaranteed parseable), and
+  present that **concrete name** — the user confirms the name, never a format string. A
+  confirmed branch name must NOT change afterwards.
+
+- **Cross-check the preset against the scenario (MUST)**: after assembling (or when
+  validating an existing branch), run
+  `check_scenario_preset(name, "requirement")` from `cli/services/branch_parser.py`.
+  A non-None return is a **STOP** condition — report the reason and do not create the
+  branch. A name that parses is NOT sufficient: it must parse to the preset the scenario
+  requires. (2026-11-13: a requirement riding a TR was created with `plain` because the
+  default was `plain` and nothing compared the two; the name passed every existing check.)
 - Segments: `{date}` = 8 digits; `{desc}` / `{service}` = `[a-z0-9-]+` — **no underscore**
   (`render` rejects it: `qa_manage` → `qa-manage`).
 - Each service gets an independent branch (`{service}` in the name); apart from

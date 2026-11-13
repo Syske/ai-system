@@ -17,10 +17,14 @@
 # 未登记场景（或映射值为空）时的兜底形态。
 default_preset: plain
 
+# 形态-场景交叉校验的生效日（`cc{date}` 日期段比较）：早于该日期的分支不追溯判定。
+# 2026-11-13 = requirement 默认由 plain 改为 ipd 的同日；此前创建的 plain 分支在当时合规。
+preset_rule_since: "20261113"
+
 scenarios:
-  # 需求（开发主链）：默认 plain（不带迭代标记）。
-  # 若该需求**跟随迭代（TR）发布**，把本行改为 ipd（即 `cc{date}_ipd_{desc}_{service}`）。
-  requirement: plain
+  # 需求（开发主链）：默认 ipd（带迭代标记）——本组织需求**跟随 TR 迭代发布**（2026-11-13 用户裁决）。
+  # 非迭代需求在需求确认阶段显式改回 plain（即 `cc{date}_{desc}_{service}`）。
+  requirement: ipd
 
   # bugfix / hotfix：**由 provider 负责**（值留空 = 交给 `branch.parser` 逻辑名解析的
   # extensions/<name>/scripts/branch_parser.py，其格式为公司自有，如 `cc{date}_{type}{desc}_{service}`）。

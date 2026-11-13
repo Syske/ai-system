@@ -1,6 +1,7 @@
 """Tests for the main-chain branch parser (preset-based, P63 2026-09-23).
 
-Formats are machine-assembled from presets (`plain` default / `ipd`); hand-written
+Formats are machine-assembled from presets (`plain` fallback / `ipd` current requirement
+mapping); hand-written
 format strings are rejected (they must not parse). `render` output is guaranteed
 parseable (invariant).
 
@@ -69,8 +70,9 @@ class TestRejectsHandWrittenFormats(unittest.TestCase):
 
     def test_场景映射驱动预设(self):
         from cli.services.branch_parser import preset_for_scenario
-        # 默认：需求 → plain；bugfix → None（交 provider，主链预设不适用）
-        self.assertEqual(preset_for_scenario("requirement"), "plain")
+        # 默认：需求 → ipd（本组织需求跟随 TR 迭代，2026-11-13 用户裁决）；
+        # bugfix → None（交 provider，主链预设不适用）
+        self.assertEqual(preset_for_scenario("requirement"), "ipd")
         self.assertIsNone(preset_for_scenario("bugfix"))
         # 未登记场景 → default_preset
         self.assertEqual(preset_for_scenario("whatever"), "plain")
@@ -98,6 +100,45 @@ class TestRejectsHandWrittenFormats(unittest.TestCase):
                 parse(name)  # type: ignore[arg-type]
             except Exception:
                 self.fail(f"parse({name!r}) raised")
+
+
+class TestScenarioPresetCrossCheck(unittest.TestCase):
+    """分支形态与场景预设的一致性校验（2026-11-13 漏 ipd 事故的机器判据）。"""
+
+    def test_匹配场景预设时返回_None(self):
+        from cli.services.branch_parser import check_scenario_preset
+
+        self.assertIsNone(check_scenario_preset(
+            "cc20261111_ipd_agent-mcp_enterprise-manage-api"))
+
+    def test_形态与场景不符时返回原因(self):
+        from cli.services.branch_parser import check_scenario_preset
+
+        reason = check_scenario_preset("cc20261111_agent-mcp_enterprise-manage-api")
+
+        self.assertIsNotNone(reason)
+        self.assertIn("plain", reason)
+        self.assertIn("ipd", reason)
+
+    def test_场景不归主链预设管时跳过校验(self):
+        from cli.services.branch_parser import check_scenario_preset
+
+        # bugfix 由 provider 负责，主链预设无从校验 → 不误报
+        self.assertIsNone(check_scenario_preset("cc20261111_fixfoo_bar-api", "bugfix"))
+
+    def test_无法解析的名字报原因(self):
+        from cli.services.branch_parser import check_scenario_preset
+
+        self.assertIsNotNone(check_scenario_preset("handmade-branch"))
+
+    def test_自定义映射可切换期望形态(self):
+        from cli.services.branch_parser import check_scenario_preset
+
+        plain_mapping = {"default_preset": "plain", "scenarios": {"requirement": "plain"}}
+        self.assertIsNone(check_scenario_preset(
+            "cc20261111_agent-mcp_enterprise-manage-api", "requirement", plain_mapping))
+        self.assertIsNotNone(check_scenario_preset(
+            "cc20261111_ipd_agent-mcp_enterprise-manage-api", "requirement", plain_mapping))
 
 
 class TestRender(unittest.TestCase):

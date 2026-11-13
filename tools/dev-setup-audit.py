@@ -79,6 +79,8 @@ class WorkspaceResult:
     mapping_detail: dict = field(default_factory=dict)
     branch_unclassified: list = field(default_factory=list)
     branch_legacy: list = field(default_factory=list)
+    # 形态与场景预设不符（2026-11-13 漏 ipd 事故）：四态之外的**独立**证据，不改变 branches 的封闭取值
+    branch_preset_mismatch: list = field(default_factory=list)
     note: str = ""
 
     def to_dict(self):
@@ -93,6 +95,7 @@ class WorkspaceResult:
                 "unclassified": list(self.branch_unclassified),
                 "legacy_count": len(self.branch_legacy),
                 "legacy": list(self.branch_legacy),
+                "preset_mismatch": list(self.branch_preset_mismatch),
             },
             "note": self.note,
         }
@@ -101,6 +104,8 @@ class WorkspaceResult:
         if self.context in ("missing", "empty", "malformed"):
             return True
         if self.mapping in ("missing", "keys-missing", "path-absolute"):
+            return True
+        if self.branch_preset_mismatch:
             return True
         return self.branches in ("missing", "unclassified")
 
@@ -170,6 +175,30 @@ def branch_state(name):
     return "unclassified", ""
 
 
+def branch_preset_mismatch(name):
+    """分支形态是否与「需求」场景要求的预设一致；不一致返回原因，一致/不适用返回 ""。
+
+    与 branch_state 的分工：branch_state 只判「名字能否按某个预设解析」（四态封闭），
+    本函数判「解析出来的形态是否是本场景应有的形态」——2026-11-13 本需求跟 TR 迭代却
+    漏了 ipd 段，plain 名字通过了全部既有校验，故补此交叉校验。
+    """
+    if not name:
+        return ""
+    match = DATE_RE.match(name)
+    if not match:
+        return ""
+    try:
+        from cli.services import branch_parser
+
+        since = branch_parser.preset_rule_since()
+        if not since or match.group(1) < since:
+            # 早于生效日（或未配置）：不追溯判定，旧产物按当时规则合规
+            return ""
+        return branch_parser.check_scenario_preset(name) or ""
+    except Exception:  # noqa: BLE001 - 解析器不可用时不猜，视为无证据
+        return ""
+
+
 def mapping_state(ws):
     """必备键 + 相对路径形式；不检查目标路径是否存在。"""
     path = ws / MAPPING_NAME
@@ -206,7 +235,7 @@ def audit_workspace(entry):
     ws = entry["path"]
     context, context_error = context_state(ws)
     mapping, mapping_detail = mapping_state(ws)
-    states, unclassified, legacy = [], [], []
+    states, unclassified, legacy, mismatches = [], [], [], []
     try:
         data = yaml.safe_load((ws / MAPPING_NAME).read_text(encoding="utf-8")) or {}
         available = ((data.get("repository") or {}).get("available") or [])
@@ -216,6 +245,9 @@ def audit_workspace(entry):
         name = str((item or {}).get("dev_branch") or "")
         state, date_part = branch_state(name)
         states.append(state)
+        mismatch = branch_preset_mismatch(name)
+        if mismatch:
+            mismatches.append(mismatch)
         if state == "unclassified":
             unclassified.append(name)
         elif state == "legacy":
@@ -236,6 +268,7 @@ def audit_workspace(entry):
         branches=branches,
         branch_unclassified=unclassified,
         branch_legacy=legacy,
+        branch_preset_mismatch=mismatches,
         note=note,
     )
 
@@ -292,6 +325,9 @@ def render_text(root, results, skipped):
         lines.append("  branches   : %s" % result.branches)
         if result.branch_unclassified:
             lines.append("  unclassified: %s" % ", ".join(sorted(result.branch_unclassified)))
+        if result.branch_preset_mismatch:
+            for reason in sorted(result.branch_preset_mismatch):
+                lines.append("  preset     : %s" % reason)
         if result.branch_legacy:
             lines.append("  legacy     : %d (pre-rule < %s)"
                          % (len(result.branch_legacy), BRANCH_RULE_SINCE))
