@@ -12,6 +12,9 @@ Authoritative, approved design documents. Reading order by dependency.
 | RFC-0002 | Skill Specification | Approved |
 | RFC-0003 | Workflow Specification | Approved |
 | RFC-0004 | Playbook Specification | Approved |
+| RFC-0005 | Capability & Resource System (CRS) v0.2.3 | Accepted |
+
+RFC-0005 v0.2.3 summary: Accepted read-only discovery, resolution, reference validation, and status reporting architecture. §3.1 defines governed native/mapping identity, cross-carrier uniqueness, lifecycle, and migration rules; §7 defines condition aggregation, source coverage, and exit-code semantics. Implementation still requires separate authorization.
 
 ## ADR (Architecture Decision Record)
 
