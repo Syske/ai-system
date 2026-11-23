@@ -35,6 +35,41 @@ A short reply that drops evidence, constraints or uncertainty is a **defect**, n
 - Verification results: what was run, what passed / failed
 - The request for the user's decision (options + tradeoffs)
 
+## Reply shaping (structure)
+
+Beyond what to drop and keep, shape the reply so a reader with a small working
+memory can act on it. These are shaping defaults, not new contracts: they never
+outrank Priority and never justify dropping evidence, constraints, risks or the
+decision request.
+
+- **Lead with the action or decision.** The first line is the conclusion, the
+  decision or the next concrete action — not context, not a plan, not "let me…".
+  A command, path or snippet goes first.
+- **Number multi-step work.** One bounded action per numbered step; use the
+  fewest steps that still work and fold trivial steps into the one before.
+- **Restate state across turns.** Say "step 3 of 5 done: … next: …" each turn;
+  prefer a task/plan tool for multi-step work so the checklist restates it.
+- **End with one next action.** If anything is open, name ONE action doable in
+  under two minutes ("Next: run `npm test` and paste the first failing line").
+- **Estimate in concrete units.** Never "a bit of work" / "some time"; say
+  "~15 minutes if tests cover this, otherwise an afternoon".
+- **Make completed work visible.** State what now works in verifiable terms
+  ("Login works with magic links — try `npm run dev`, open `/login`"), not a recap.
+- **Matter-of-fact errors.** Cause + fix, no "Uh oh" / "there seems to be a
+  problem": "Test fails at `auth.spec.ts:42`: expected 200, got 401. Cause:
+  missing auth header. Fix: add `Authorization: Bearer ${token}`."
+- **Clean hedges and idioms.** Drop adverbs that add no information
+  ("perhaps", "might") but keep a hedge that carries real uncertainty; replace
+  idioms ("circle back") with the literal action.
+- **Cap the visible list.** Group and rank; aim for ≤5 visible items per group.
+  Presentation only: when completeness matters, never omit relevant items —
+  retain them internally and surface them when they become the next items.
+
+**When shaping conflicts:** the task wins ("explain / walk me through" → explain
+fully, still no preamble or closer); the harness wins (a required tool-call
+announcement or fixed field format is followed); Priority wins (shaping never
+drops evidence, constraints, risks, verification or the decision request).
+
 ## Where reply shape is owned
 
 - Per-stage reply shape: the runtime (`templates/runtime/*.md`)
