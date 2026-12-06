@@ -33,7 +33,7 @@ python3 scripts/deepseek_share_to_md.py <分享链接或 share_id> [选项]
 
 | 选项 | 说明 |
 |---|---|
-| （无） | 场景1：Markdown 全文输出到 stdout（AI 直接消费） |
+| （无） | 场景1：Markdown 全文输出到 stdout（AI 直接消费，不落盘） |
 | `-o <path>` | 场景2：写入指定文件，附件下载到文件旁的 `attachments/` |
 | `--dir <目录>` | 场景2：写入目录，按标题自动命名，附件下载到 `<目录>/attachments/` |
 | `--no-inline` | 附件内容不内嵌进 md（仅保存本地 + 链接） |
@@ -41,6 +41,16 @@ python3 scripts/deepseek_share_to_md.py <分享链接或 share_id> [选项]
 | `--no-frontmatter` | 不输出 YAML frontmatter |
 | `--raw-json` | 输出原始 API JSON 到 stdout（调试 / 高级场景） |
 | `--cookie` | 可选 WAF 会话 cookie（默认无需，被风控时才提供） |
+
+**产物目录（场景2 强制）**：不要自己拼路径，先问统一入口要目录：
+
+```bash
+python3 "$AI_SYSTEM_ROOT/tools/artifacts.py" new deepseek-share-to-md <kebab-描述>
+```
+
+该命令创建并打印 `{workspace}/workspaces/_artifacts/deepseek-share-to-md/{yyMMdd}-{描述}/`，
+把它作为 `--dir` 传入。`descriptor` 取会话主题（≤30 字符、kebab-case）；
+命令缺失说明跑的不是 ai-system 树内环境——此时才回退到用户指定目录，并在结果中说明。
 
 命令示例：
 
@@ -103,11 +113,13 @@ python3 scripts/deepseek_share_to_md.py <链接> -o out.md --no-inline          
 
 ### Stage 4: 写出文件 / 输出
 
-1. 场景2：写出 md + 附件目录，打印结果摘要（消息数、附件数、路径）。
+1. 场景2：先取规范目录（`tools/artifacts.py new deepseek-share-to-md <描述>`），
+   再以 `--dir <该目录>` 写出 md + `attachments/`，打印结果摘要（消息数、附件数、路径）。
 2. 场景1：全文写 stdout（进度/错误信息走 stderr，不污染输出）。
 3. 写失败 → 报错退出码 1。
 
-**出口条件:** 文件写入成功并校验非空。
+**出口条件:** 文件写入成功并校验非空；场景2 的目录必须来自
+`tools/artifacts.py new`（或在命令不可用时用户显式指定的目录）。
 
 ## 校验清单
 
@@ -126,7 +138,7 @@ python3 scripts/deepseek_share_to_md.py <链接> -o out.md --no-inline          
 - ❌ 不修改消息正文内容（含错误拼写、格式瑕疵）
 - ❌ 不尝试登录或携带 Cookie 导私有会话（超出 `/share/` 公开范围）
 - ❌ 不为其他平台（ChatGPT/Claude/Gemini）的分享链接兜底
-- ❌ 不硬编码输出路径 —— 始终由参数或用户目录决定
+- ❌ 不硬编码输出路径 —— 场景2 一律经 `tools/artifacts.py new` 取目录，或用户显式指定
 - ❌ 不在 md 中嵌入附件远程 URL —— 附件必须落地到本地（内嵌或本地链接）
 
 ## 维护备注
