@@ -427,4 +427,4 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `python3 -m unittest cli.tests.test_completion_envelope -v`：4/4 OK；
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
 - `prompt-golden --check`：6/6（P4 未改提示词）；
-- 提交：见“记录 P4 提交 SHA”提交。
+- 提交：`87c3867 test(p115): 补完成结论的强制反例并记录真实验证 P4`。
