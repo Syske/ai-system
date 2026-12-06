@@ -366,3 +366,26 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
 - 未修改 P79 / Runner Contract V1；未落盘、未接线 runtime；
 - 提交：`2a40e08 feat(p115): 新增统一机器调用入口 P2`。
+
+### P3 — develop runtime 接线（2026-12-06）
+
+- **授权**：Owner 继续 P3；起点 HEAD `d3d8c85`。
+- **范围**：仅 `develop` runtime；其他工作流未接入；未修改 P79 契约。
+
+**交付**：
+
+| 文件 | 内容 |
+|---|---|
+| `templates/runtime/runtime-develop.md` | Phase 2/3/4 的机器判定命令切到 `tools/aic-invoke.py`；gate 消费改为 `envelope.result`；Phase 4 消费 `status` + audit record；禁止直调 `gate-runner` / 旧 `gate-invoke` |
+| `cli/tests/golden/prompts/develop.txt` | 仅更新 Phase 4 要求行中的命令；`prompt-golden --check` 6/6 |
+| `cli/tests/test_develop_gate_integration.py` | 钉住 gate-set 经 `aic-invoke` 恰一次调用；禁止旧 `gate-invoke` 命令行 |
+| `cli/tests/test_develop_phase4_eval_wiring.py` | Phase 4 经 `aic-invoke --capability contract-eval` 恰一次；保留 audit record 为权威 |
+| `cli/tests/test_develop_completion_delivery.py` | prompt 骨架中的完成要求改为统一入口命令 |
+
+**验证**：
+
+- `test_develop_gate_integration` + `test_develop_phase4_eval_wiring`：35/35 OK；
+- `test_develop_completion_delivery`：14/14 OK；
+- `prompt-golden --check`：6/6；
+- `python3 tools/check.py`：PASS，0 error / 3 warning；
+- 首轮全量测试发现旧断言仍期待 `tools/contract-eval.py` prompt 行，已按 P3 语义更新；无实现回退。

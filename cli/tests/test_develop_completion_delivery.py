@@ -142,7 +142,7 @@ class TestCompletionJudgmentDelivery(unittest.TestCase):
 
     def test_contract_eval_execution_required(self):
         block = self._phase4_block()
-        self.assertIn("tools/contract-eval.py", block)
+        self.assertIn("tools/aic-invoke.py --capability contract-eval", block)
         self.assertIn("Before reporting completion", block)
 
     def test_arguments_must_come_from_artifacts(self):

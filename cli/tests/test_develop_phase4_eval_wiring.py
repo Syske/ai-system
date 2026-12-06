@@ -16,6 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 TEMPLATE = REPO / "templates" / "runtime" / "runtime-develop.md"
 EVAL = REPO / "tools" / "contract-eval.py"
+AIC_INVOKE = REPO / "tools" / "aic-invoke.py"
 
 
 def phase4_section():
@@ -33,25 +34,32 @@ class TestPhase4CallsTheEvaluator(unittest.TestCase):
         self.p4 = phase4_section()
 
     def test_calls_the_existing_evaluator(self):
+        # P115-P3：调用经统一入口，但 evaluator 本体仍是唯一判定器。
         self.assertIn("tools/contract-eval.py", self.p4)
-        # 不得引入第二套判定器；也不得把同一条调用复制成两处（B1/Q2 后本段新增
-        # 了 @keep 要求行，它们只能**引用**脚本，不得再起一条 `python3 …` 调用）。
+        self.assertIn("--capability contract-eval", self.p4)
         self.assertEqual(
             set(re.findall(r"tools/[a-z-]*eval[a-z-]*\.py", self.p4)),
             {"tools/contract-eval.py"},
         )
         self.assertEqual(
-            len(re.findall(r"python3 ai-system/tools/contract-eval\.py", self.p4)), 1,
+            len(re.findall(
+                r"python3 ai-system/tools/aic-invoke\.py --capability contract-eval",
+                self.p4,
+            )), 1,
             "Phase 4 必须恰有一条可执行调用，其余只允许引用",
         )
+        self.assertNotIn("python3 ai-system/tools/contract-eval.py", self.p4,
+                         "Phase 4 不得再直调 evaluator")
 
     def test_all_cli_arguments_are_explicit_and_exist(self):
         """六个参数必须显式给出，且必须都是 argparse 里真实存在的选项。"""
         for flag in ("--project", "--change", "--task", "--workflow", "--phase"):
             with self.subTest(flag=flag):
                 self.assertIn(flag, self.p4)
-        declared = set(re.findall(r'ap\.add_argument\("(--[a-z]+)"',
+        declared = set(re.findall(r'add_argument\("(--[a-z]+)"',
                                   EVAL.read_text(encoding="utf-8")))
+        declared |= set(re.findall(r'add_argument\("(--[a-z]+)"',
+                                   AIC_INVOKE.read_text(encoding="utf-8")))
         used = set(re.findall(r"(--[a-z]+)", self.p4))
         self.assertTrue(used <= declared,
                         f"接引用到未定义参数：{sorted(used - declared)}")
@@ -63,7 +71,8 @@ class TestPhase4CallsTheEvaluator(unittest.TestCase):
     def test_exit_code_semantics_are_pinned(self):
         self.assertRegex(self.p4, r"\|\s*`0`\s*\|")
         self.assertRegex(self.p4, r"\|\s*`1`\s*\|")
-        self.assertIn("any other", self.p4)
+        self.assertRegex(self.p4, r"\|\s*`2`\s*\|")
+        self.assertIn("execution-failed", self.p4)
 
     def test_three_states_come_from_the_audit_record_not_stdout(self):
         self.assertIn("contract-eval.jsonl", self.p4)
@@ -97,8 +106,8 @@ class TestWiringStaysOutOfThePrompt(unittest.TestCase):
         from cli.services.prompt_builder import PromptBuilder
 
         prompt = PromptBuilder().build("develop", {})
-        # 要求：必须执行 + 必须记录 command/verdict
-        self.assertIn("tools/contract-eval.py", prompt)
+        # 要求：必须经统一入口执行 + 必须记录 command/verdict
+        self.assertIn("tools/aic-invoke.py --capability contract-eval", prompt)
         self.assertIn("Before reporting completion", prompt)
         # 规则正文：只允许在 runtime 全文里按需读取
         for rule_body in (

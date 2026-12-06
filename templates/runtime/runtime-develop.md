@@ -206,8 +206,9 @@ only that the plan file exists at the declared path — nothing about plan quali
 what the user approved):
 
 ```
-python3 ai-system/tools/contract-eval.py --project <project-id> \
-    --change <change-id> --task <task-id> --workflow develop --phase 2
+python3 ai-system/tools/aic-invoke.py --capability contract-eval \
+    --project <project-id> --change <change-id> --task <task-id> \
+    --workflow develop --phase 2
 ```
 
 Any other outcome is **not** a pass: `[NOT-SATISFIED]` means the plan is not at the declared
@@ -243,10 +244,11 @@ Formatting gate (Stage 6 Validation):
   `Language: Java → Formatting (manual self-check)`: 4-space indentation, multi-line
   Javadoc, no unused imports, consistent with existing code style; the review stage
   verifies this.
-- Run the development gates **exactly once**, through the **validated entry**
-  (`tools/gate-invoke.py`). That entry is the **only** gate entry point for this stage: it
-  validates `gate_set` against the Registry and then runs the Runner; the Runner itself is
-  never invoked directly. Gate selection, command construction, per-gate execution and
+- Run the development gates **exactly once**, through the **unified machine entry**
+  (`tools/aic-invoke.py`, capability `gate-set`). That entry is the **only** gate
+  entry point for this stage: it validates the capability and `gate_set` against the
+  Registry, then calls the Runner through `machine_calls`; the Runner itself is never
+  invoked directly. Gate selection, command construction, per-gate execution and
   blocking policy all live in `config/main-chain-capabilities.yaml` + `tools/gate-runner.py`.
   Do **not** invoke individual gate tools, and do **not** interpret any gate's exit code,
   finding count or text output — that is the Runtime's responsibility.
@@ -290,20 +292,22 @@ Formatting gate (Stage 6 Validation):
      For a multi-module worktree, invoke the Runner once per resolved source root and
      require every invocation to succeed — do **not** merge them into one broader path.
 
-     Write it to a temporary file and invoke the **validated entry** **once**:
+     Write it to a temporary file and invoke the **unified machine entry** **once**:
 
      ```
-     python3 ai-system/tools/gate-invoke.py <request.json>
+     python3 ai-system/tools/aic-invoke.py --capability gate-set --request <request.json>
      ```
 
-     `gate-invoke.py` validates `gate_set` against the Registry **before** spawning the
-     Runner, then forwards the Runner Result byte-for-byte. Its exit codes are the
-     Runner's own (`0` / `1` / `2`), so the consumption table below is unchanged. Do
-     **not** call `tools/gate-runner.py` directly: an unregistered `gate_set` reaches
-     the Runner's empty-set branch and yields `{"decision":"pass","gates":[]}` with
-     exit 0 — a silent false pass (ISSUE-20261022-03, MAINTENANCE-2026-10-29 §2.4-C).
+     `aic-invoke.py` resolves the `gate-set` capability, validates `gate_set` against the
+     Registry **before** spawning the Runner, and returns one machine envelope. Its
+     `result` field carries the Runner Result; `status` and `classification` are the
+     transport-level mapping. The exit codes remain `0` / `1` / `2`, so the consumption
+     table below is unchanged. Do **not** call `tools/gate-runner.py` or the legacy
+     `tools/gate-invoke.py` directly: an unregistered `gate_set` reaches the Runner's
+     empty-set branch and yields `{"decision":"pass","gates":[]}` with exit 0 — a silent
+     false pass (ISSUE-20261022-03, MAINTENANCE-2026-10-29 §2.4-C).
 
-     The entry writes **one line of JSON** to stdout (the Runner Result) and exits `0` / `1` / `2`.
+     The entry writes **one line of JSON** to stdout (the machine envelope) and exits `0` / `1` / `2`.
      `--help` goes to stderr; there is deliberately no `--json` switch.
 
   2. Consume the Completion by the Runner's **exit code** — nothing else:
@@ -320,12 +324,13 @@ Formatting gate (Stage 6 Validation):
      or a `stage` with no contract classification). Report which one occurred.
 
      A **rejected** request never reaches the Runner at all: stdout carries
-     `{"tool":"gate-runner","classification":"rejected-pre-spawn","diagnostics":{...}}` —
-     **no** `decision`, **no** `gates` — and the exit code is `2`. That means *not executed*,
-     so it is neither a pass nor a Gate verdict: read `diagnostics.reason` (plus `legal` for an
-     unknown set), fix the request, and re-run. Never invent a `decision` to move on.
+     `{"capability":"gate-set","status":"rejected","classification":"rejected-pre-spawn","diagnostics":{...}}` —
+     **no** `result`, **no** `decision`, **no** `gates` — and the exit code is `2`. That means
+     *not executed*, so it is neither a pass nor a Gate verdict: read `diagnostics.reason`
+     (plus `legal` for an unknown set), fix the request, and re-run. Never invent a
+     `decision` to move on.
 
-  3. Read the per-gate `execution_status` values from the Runner Result as **machine facts**.
+  3. Read the per-gate `execution_status` values from `envelope.result` as **machine facts**.
      Do not derive a second verdict from them, and do not build a summary structure
      (`passed_gates` / `failed_gates` / `gate_summary`) — that would re-interpret the Runtime's
      decision and create a competing source of truth.
@@ -469,7 +474,7 @@ Generate:
 ## Phase 4 — Completion
 
 Before reporting completion, run the P79 judgment — never self-assess: <!-- @keep -->
-- Run `ai-system/tools/contract-eval.py` exactly as this Phase's full section specifies; take every argument from this run's artifacts and never invent ids or paths. <!-- @keep -->
+- Run `ai-system/tools/aic-invoke.py --capability contract-eval` exactly as this Phase's full section specifies; take every argument from this run's artifacts and never invent ids or paths. <!-- @keep -->
 - Judge from the exit code and machine record only: not run, failed, missing evidence, or `undetermined` must never be reported as `completed`. <!-- @keep -->
 - Record the exact command and the resulting verdict in the Completion Report; no recorded verdict = not run. <!-- @keep -->
 - Verdict semantics stay single-sourced in P79 Result Contract V1 (`reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`); never restate or reinterpret them. <!-- @keep -->
@@ -485,8 +490,9 @@ Completion judgment (P79 Contract Evaluator) — the only judgment for this Phas
 Run it **once** per Phase 4 attempt, with all arguments explicit (never derived):
 
 ```
-python3 ai-system/tools/contract-eval.py --project <project-id> \
-    --change <change-id> --task <task-id> --workflow develop --phase 4 \
+python3 ai-system/tools/aic-invoke.py --capability contract-eval \
+    --project <project-id> --change <change-id> --task <task-id> \
+    --workflow develop --phase 4 \
     --src <source-root> [--src <source-root> ...]
 ```
 
@@ -497,20 +503,18 @@ it makes the verdict `undetermined` (`source-scope-unresolved`). If the source r
 resolved, that is a finding to report and stop on: **never** drop `--src` and then declare the
 Phase complete.
 
-Consume the **exit code** only — stdout is human-facing prose, not a machine protocol:
+Consume the envelope's `status` and the process exit code:
 
-| exit | meaning | action |
-|---|---|---|
-| `0` | `completed` — the criterion is satisfied | continue |
-| `1` | not `completed` | distinguish below; **never** treat as satisfied |
-| any other | the evaluator itself failed | stop and report; do not proceed |
+| exit | envelope status | meaning | action |
+|---|---|---|---|
+| `0` | `completed` | the criterion is satisfied | continue |
+| `1` | `not-satisfied` / `undetermined` | not `completed` | distinguish from the audit record; **never** treat as satisfied |
+| `2` | `rejected` / `execution-failed` | the entry or evaluator itself failed | stop and report; do not proceed |
 
-The three stdout prefixes are the same three-state verdict, rendered for humans: `[PASSED]`
-= `completed`, `[NOT-SATISFIED]` = criterion not met, `[UNDETERMINED]` = could not judge.
-Use them only as a cross-check of the record — the machine source stays the audit record, and
-the exit code alone never decides the verdict (`1` covers both non-satisfied and undetermined).
-
-On `exit 1` the verdict comes from the machine record, never from parsing stdout.
+The envelope's `result` field carries the evaluator audit record; `classification` is the raw
+machine classification. The machine source stays the audit record, and the exit code alone
+never decides the verdict (`1` covers both not-satisfied and undetermined). On `exit 1` the
+verdict comes from the machine record, never from parsing stdout.
 The record is `<workspace-root>/metrics/by-machine/<machine-id>/contract-eval.jsonl`
 (`<workspace-root>` = the directory that holds `workspaces/`, i.e. the value printed by the
 snippet below — not the project workspace); resolve its path through the SSOT rather than
