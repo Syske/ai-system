@@ -1,6 +1,7 @@
 ---
 name: explore
 description: OpenSpec-aware exploration support for the aic-explore command. Use when running aic-explore in OpenSpec workspace to check active changes, reference artifacts naturally, and offer to capture decisions. Loaded by the aic-explore command; not for standalone use.
+produces: none
 ---
 
 # OpenSpec Exploration Support

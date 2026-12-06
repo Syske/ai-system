@@ -7,6 +7,7 @@ metadata:
   author: openspec
   version: "1.0"
   generatedBy: "1.3.1"
+produces: none
 ---
 
 进入探索模式。深入思考。自由想象。跟随对话的任何方向。

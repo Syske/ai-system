@@ -5,6 +5,7 @@ description: >
   通过 WSL 侧原生 kubectl 执行只读操作（未安装/未配置时先请用户授权安装配置）：
   Pod 发现、日志查看/跟踪/过滤、事件与崩溃排查；
   附交互式助手脚本（人用）。
+produces: none
 ---
 
 # K8s Logs Skill

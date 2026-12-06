@@ -11,6 +11,8 @@ description: >
   触发词：deepseek 分享转 md、导出 deepseek 对话、分享链接转 markdown、存档 AI 对话。
   不处理：ChatGPT / Claude / Gemini / 豆包等平台的分享链接；需要登录的私有会话
   （chat.deepseek.com/chat/... 无分享 ID 的场景）。
+produces: report
+artifact_target: artifacts
 ---
 
 # DeepSeek Share → Markdown

@@ -1,6 +1,7 @@
 ---
 name: grilling
 description: Stress-test a plan, design, or idea through a relentless decision-tree interview before implementation. Use when the user wants to pressure-test a proposed design or plan, or mentions "grill", "stress-test this plan", "challenge this design", "walk through the decisions". Walks each branch of the decision tree one decision per turn, provides recommended answers, and does NOT act until the user confirms shared understanding. Does NOT apply to reviewing completed code (use review workflow) or to bug fixing.
+produces: none
 ---
 
 # Grilling

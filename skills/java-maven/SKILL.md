@@ -10,6 +10,7 @@ description: >
   Trigger when: user says "build", "compile", "run tests", "package",
   "mvn", "fix build", "test failure", "compilation error", or pom.xml
   changes. Does NOT modify production code.
+produces: none
 ---
 
 # java-maven

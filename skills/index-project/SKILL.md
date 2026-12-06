@@ -5,6 +5,7 @@ user-invocable: true
 disable-model-invocation: true
 argument-hint: [--full]
 allowed-tools: Bash, Read, Edit
+produces: none
 ---
 
 # Index Project

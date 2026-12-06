@@ -7,6 +7,7 @@ description: >
   build.backend=idea; NOT the default. Falls back to java-maven CLI on any
   failure. Trigger when: build.backend is idea and compile verification is
   needed, or user explicitly asks to compile via IDEA.
+produces: none
 ---
 
 # idea-build
