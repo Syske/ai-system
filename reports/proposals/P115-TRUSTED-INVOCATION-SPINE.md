@@ -310,4 +310,30 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 
 ## Implementation Record
 
-未开始。
+### P1 — 最小能力目录（2026-12-06）
+
+- **授权**：Project Owner 2026-12-06「确认，继续」；D5 前置完成并放行。
+- **BASELINE_SHA**：`26f3a2162f210ea0bbbbf52e71a33eb2313869ad`
+- **范围**：仅 P1；P2 统一调用入口、runtime 接线、事件落盘均未开始。
+
+**交付**：
+
+| 文件 | 内容 |
+|---|---|
+| `config/capability-registry.yaml` | 首版仅登记 `gate-set` 与 `contract-eval`；entrypoint 指向当前真实入口；`gate-runner.py` 标为 deprecated |
+| `cli/services/capability_registry.py` | 加载与结构校验：版本、必填字段、ID 唯一性、状态/ certainty / result_shape、entrypoint 与 canonical source 存在性 |
+| `cli/tests/test_capability_registry.py` | 10 例：真实 registry 加载、两个 capability 契约、未知 ID 不猜测、重复 ID / 非法状态 / 缺字段 / 缺入口 / 非列表 / 错版本拒绝 |
+
+**验证**：
+
+- `python3 -m unittest cli.tests.test_capability_registry -v`：10/10 OK；
+- `python3 tools/check.py`：PASS，0 error / 3 warning；
+- `path-audit`：0 broken；
+- 首轮曾因 YAML 注释中的未来入口路径被 path-audit 判为断链；已改为不含路径的说明，复跑通过。
+
+**边界**：
+
+- registry 只存指针，不复制 gate set 或 criterion 的判据内容；
+- P1 的 `result_shape` 为 `tool-native`；P2 引入统一入口后再切换为 `machine-envelope-v1`；
+- 未修改 P79 / Runner Contract V1；
+- 未新增状态系统、未落盘、未接线 runtime。

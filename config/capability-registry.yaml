@@ -1,0 +1,50 @@
+version: 1
+
+# P115-P1 最小机器能力目录。
+#
+# 只登记已经有真实实现、当前可调用的机器能力；不登记 skill / workflow /
+# template 等尚无可执行入口的资源。registry 只存指针与调用元数据，判据内容
+# 仍由各自 SSOT 负责：
+#   - gate-set     -> config/main-chain-capabilities.yaml
+#   - contract-eval -> workflow frontmatter / P79 判据
+#
+# P1 的 entrypoint 仍指向当前直调工具；P2 引入统一入口后，由 P2 更新
+# entrypoint 并切换 result_shape。此处不得提前声明不存在的入口。
+
+capabilities:
+  - id: gate-set
+    status: available
+    entrypoint: tools/gate-invoke.py
+    parameters:
+      required:
+        - gate_set
+      optional:
+        - inputs
+        - options
+        - not_participating
+    result_shape: tool-native
+    canonical_sources:
+      - config/main-chain-capabilities.yaml
+    deprecated_entries:
+      - tools/gate-runner.py
+    certainty: machine
+
+  - id: contract-eval
+    status: available
+    entrypoint: tools/contract-eval.py
+    parameters:
+      required:
+        - project
+        - change
+        - task
+        - workflow
+        - phase
+      optional:
+        - workspace
+        - src
+    result_shape: tool-native
+    canonical_sources:
+      - workflows/develop.md
+      - tools/contract-eval.py
+    deprecated_entries: []
+    certainty: machine
