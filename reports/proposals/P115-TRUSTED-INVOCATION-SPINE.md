@@ -428,3 +428,40 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
 - `prompt-golden --check`：6/6（P4 未改提示词）；
 - 提交：`87c3867 test(p115): 补完成结论的强制反例并记录真实验证 P4`。
+
+### P5 — 文档最小化（2026-12-06）
+
+- **授权**：Project Owner 2026-12-06「把 P5 文档最小化做完」；起点 HEAD `07eca34`。
+- **范围**：只改 `tools/README.md` 与本节；不新增治理文件，不改 README 架构长文。
+
+**交付**：
+
+| 位置 | 内容 |
+|---|---|
+| `tools/README.md` → 「统一机器调用（P115）」 | 两条调用命令、信封字段、exit 语义、registry「只存指针」的边界、旧入口不再是文档化路径 |
+| `tools/README.md` → `aic-invoke.py` 行 | 补测试指针（含 P4 强制反例模块） |
+| 本节 | 命令、退出码、测试与真实验证结论 |
+
+**未新增独立验证报告**：P4 的 V4/V5/V6 实证已按任务 / status / exit / 决定性 evidence 记在 P4 节；另写一份一页报告与之重复，且会触发 `reports/` 索引登记（proposal-policy §6），与「不新增治理文件」的边界冲突。验证结论以本节 + P4 节为准。
+
+**文档化的唯一机器路径**：
+
+```text
+python3 tools/aic-invoke.py --capability gate-set --request <request.json>
+python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c> \
+    --task <t> --workflow develop --phase 4 --workspace <ws> --src <root>
+```
+
+| exit | 含义 |
+|---|---|
+| `0` | `completed` |
+| `1` | `not-satisfied` / `undetermined` |
+| `2` | `rejected` / `execution-failed` |
+
+**验证**：
+
+- `python3 tools/check.py`：PASS，0 error / 3 warning；
+- `prompt-golden --check`：6/6（P5 未改提示词）；
+- `path-audit`：0 broken（新增文档块无断链）；
+- `test_completion_envelope` / `test_aic_invoke` / `test_capability_registry`：4 + 8 + 10 全通过；
+- 提交：见“记录 P5 提交 SHA”提交。
