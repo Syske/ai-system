@@ -1,6 +1,8 @@
 ---
 name: contract-maintainer
 description: 基于 OpenSpec 和 switch_scenarios.yml 自动生成、校验、引用《服务间交互契约》。当用户提到"契约""contract""切库""服务间交互""任务拆分""合同"等关键词时触发。也适用于跨服务调用的规范性文档生成和维护。
+produces: report
+artifact_target: project
 ---
 
 # Contract Maintainer

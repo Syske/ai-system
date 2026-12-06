@@ -2,6 +2,8 @@
 name: spec-updater
 description: 在 OpenSpec-CN 中记录需求变更、提取服务间交互 YAML 块、刷新切库场景清单、联动 contract-maintainer 同步契约。当用户提及"更新规范""新增需求""修改 Spec""spec变更""openspec 同步""需求迭代记录"等时触发。
 version: 1.1.0
+produces: report
+artifact_target: project
 ---
 
 # spec-updater

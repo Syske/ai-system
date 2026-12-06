@@ -11,6 +11,8 @@ description: >
   skill", "author a skill", "write a skill", "build a skill", "design a
   workflow skill", or mentions a recurring task pattern that should be a Skill.
   Does NOT generate prompt templates — only generates structured reusable Skills.
+produces: report
+artifact_target: repo
 ---
 
 # skill-author

@@ -1,6 +1,8 @@
 ---
 name: memory-capture
 description: Capture verified engineering experience from the current session into Coding Memory. Use at session end, after a significant debugging/fix/refactor, or when the user says "记一下" / "record this" / "capture a lesson". Follows MEMORY_GUIDELINES; drives the knowledge workflow collect/update operations.
+produces: report
+artifact_target: repo
 ---
 
 # Memory Capture

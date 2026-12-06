@@ -7,6 +7,8 @@ metadata:
   author: openspec
   version: "1.0"
   generatedBy: "1.3.1"
+produces: report
+artifact_target: project
 ---
 
 归档实验性工作流中已完成的变更。

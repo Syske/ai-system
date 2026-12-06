@@ -1,6 +1,8 @@
 ---
 name: propose-openspec
 description: Create an OpenSpec change with all required artifacts. Use when running aic-propose, or when the user asks to create a new OpenSpec change. Carries the full creation procedure (project guardrail → scaffold → artifact loop → status) so the aic-propose command stays a thin trigger.
+produces: report
+artifact_target: project
 ---
 
 # OpenSpec Change Creation
