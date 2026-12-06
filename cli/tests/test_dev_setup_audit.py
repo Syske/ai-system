@@ -53,6 +53,38 @@ def build(root, ws_id="demo", cards=1, ctx=GOOD_CTX, mapping=GOOD_MAP):
     return ws
 
 
+# 结构性不变量（2026-11-12，用户授权 D1）：三态封闭集合取自
+# tools/dev-setup-audit.py 的 context_state / mapping_state / branch_state。
+# 语料新增项目不再触发数量红灯，但每个项目（含新增项）仍须落在封闭集合内。
+CONTEXT_STATES = frozenset({"valid", "missing", "empty", "malformed"})
+MAPPING_STATES = frozenset({"ok", "missing", "keys-missing", "path-absolute"})
+BRANCH_STATES = frozenset({"ok", "legacy", "unclassified", "missing"})
+
+
+def corpus_violations(results):
+    """返回结构性违规描述列表；空列表代表结构合规。
+
+    与具体语料数量解耦：新增 in-scope 项目不再让基线红灯（2026-11-10、11-12
+    两次因硬编码项目数复发）。判定面从「数字」转到「结构」，强度不降。
+    """
+    problems = []
+    for item in results:
+        for field, allowed in (
+            ("context", CONTEXT_STATES),
+            ("mapping", MAPPING_STATES),
+            ("branches", BRANCH_STATES),
+        ):
+            value = getattr(item, field)
+            if value not in allowed:
+                problems.append(
+                    "%s.%s=%r outside %s"
+                    % (item.id, field, value, sorted(allowed))
+                )
+        if item.cards < 1:
+            problems.append("%s.cards=%r below 1" % (item.id, item.cards))
+    return problems
+
+
 class TestContextLayers(unittest.TestCase):
     """L1 存在性/非空 + L2 语法；L3 语义本轮不纳入。"""
 
@@ -254,10 +286,21 @@ class TestRealCorpus(unittest.TestCase):
         }
         if not reference & set(by_id):
             self.skipTest("reference workspace corpus absent (not a real-corpus env)")
-        # 2026-11-10（周巡检授权）：本机新入一个 in-scope 项目
-        # `202612-api-v3-conversion`（9 张卡，project-context/workspace.yaml/branches
-        # 均 missing）→ 基线 9 → 10。语料侧新增，非放宽判定：既有 9 项断言未改。
-        self.assertEqual(len(results), 10, "in-scope 数变化需人工复核作用域规则")
+        # 2026-11-12（用户授权 D1）：数量硬编码 → 结构性不变量。语料新增项目不再
+        # 触发红灯；改校验「必备参考项齐全 + 每项三态封闭 + 每项至少一张卡 +
+        # skip reason 集合」。原有 7 条逐项断言未改，判定面从数字转到结构。
+        self.assertEqual(
+            corpus_violations(results), [],
+            "in-scope 项目三态越界需人工复核作用域规则",
+        )
+        self.assertTrue(
+            reference <= set(by_id),
+            "参考语料必备项缺失: %s" % sorted(reference - set(by_id)),
+        )
+        self.assertGreaterEqual(
+            len(results), len(reference),
+            "in-scope 项目少于参考语料必备项数",
+        )
         self.assertEqual({item["reason"] for item in skipped}, {"no-cards", "archived"})
         # 2026-10-30：syskedown 的上下文产物由回填补齐（此前只有 ADR-0008 的
         # project.yaml 映射文件），断言随之从 missing 改为 valid——基线变更来自
@@ -271,6 +314,58 @@ class TestRealCorpus(unittest.TestCase):
         self.assertEqual(by_id["202610-housekeeping-oss-backup-cleanup"].context, "malformed")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(dsa.main(["--workspace-root", str(REPO.parent)]), 0)
+
+
+class TestCorpusStructure(unittest.TestCase):
+    """D1 回归：结构性基线不依赖语料数量，但拒绝三态越界。"""
+
+    def _result(self, ws_id, **overrides):
+        values = dict(id=ws_id, cards=1, context="valid", mapping="ok", branches="ok")
+        values.update(overrides)
+        return dsa.WorkspaceResult(**values)
+
+    def test_accepts_arbitrary_corpus_size(self):
+        for size in (4, 5, 11, 20):
+            results = [self._result("ws-%02d" % index) for index in range(size)]
+            self.assertEqual(corpus_violations(results), [])
+
+    def test_new_project_in_real_corpus_keeps_structure_clean(self):
+        """真实临时语料：从 2 个项目增到 3 个，结构判定不受数量影响。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "workspaces"
+            build(tmp, ws_id="ws-a")
+            build(tmp, ws_id="ws-b")
+            before, skipped = dsa.audit(root)
+            self.assertEqual(len(before), 2)
+            self.assertEqual(corpus_violations(before), [])
+            self.assertEqual(skipped, [])
+            build(tmp, ws_id="ws-c")
+            after, _ = dsa.audit(root)
+            self.assertEqual(len(after), 3)
+            self.assertEqual(corpus_violations(after), [])
+
+    def test_accepts_all_declared_states(self):
+        results = [self._result("c-" + state, context=state) for state in CONTEXT_STATES]
+        results += [self._result("m-" + state, mapping=state) for state in MAPPING_STATES]
+        results += [self._result("b-" + state, branches=state) for state in BRANCH_STATES]
+        self.assertEqual(corpus_violations(results), [])
+
+    def test_rejects_unknown_context_state(self):
+        problems = corpus_violations([self._result("bad", context="invented")])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("bad.context", problems[0])
+
+    def test_rejects_unknown_mapping_and_branch_states(self):
+        problems = corpus_violations([
+            self._result("bad-m", mapping="invented"),
+            self._result("bad-b", branches="invented"),
+        ])
+        self.assertEqual(len(problems), 2)
+
+    def test_rejects_zero_card_entry(self):
+        problems = corpus_violations([self._result("bad-cards", cards=0)])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("cards", problems[0])
 
 
 if __name__ == "__main__":
