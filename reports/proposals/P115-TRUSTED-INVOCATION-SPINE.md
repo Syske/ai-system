@@ -329,7 +329,8 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `python3 -m unittest cli.tests.test_capability_registry -v`：10/10 OK；
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
 - `path-audit`：0 broken；
-- 首轮曾因 YAML 注释中的未来入口路径被 path-audit 判为断链；已改为不含路径的说明，复跑通过。
+- 首轮曾因 YAML 注释中的未来入口路径被 path-audit 判为断链；已改为不含路径的说明，复跑通过；
+- 提交：`5733e4f feat(p115): 建立最小机器能力目录 P1`。
 
 **边界**：
 
