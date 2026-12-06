@@ -364,4 +364,5 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 
 - `python3 -m unittest cli.tests.test_capability_registry cli.tests.test_aic_invoke -v`：18/18 OK；
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
-- 未修改 P79 / Runner Contract V1；未落盘、未接线 runtime。
+- 未修改 P79 / Runner Contract V1；未落盘、未接线 runtime；
+- 提交：`2a40e08 feat(p115): 新增统一机器调用入口 P2`。
