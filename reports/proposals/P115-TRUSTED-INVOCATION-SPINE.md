@@ -390,3 +390,41 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
 - 首轮全量测试发现旧断言仍期待 `tools/contract-eval.py` prompt 行，已按 P3 语义更新；无实现回退；
 - 提交：`8d130ce feat(p115): develop runtime 接入统一调用入口 P3`。
+
+### P4 — 强制反例与真实验证（2026-12-06）
+
+- **授权**：Project Owner 2026-12-06「P4 先补一个强制反例，再跑一遍真实验证」；起点 HEAD `31f6a29`。
+- **范围**：只加反面不变量与真实运行；未改判定器语义，未扩面到其他工作流。
+
+**强制反例**（`cli/tests/test_completion_envelope.py`，4 例）：
+
+| 用例 | 钉住的反面事实 |
+|---|---|
+| `test_missing_report_cannot_be_completed` | 任务卡全部勾选、完成报告缺失 → `not-satisfied` / exit 1 / evidence `report-missing`；信封内无 `passed` / `decision` / `completed` |
+| `test_unjudgeable_is_not_completed` | 报告存在但缺 `--src` → `undetermined` / `source-scope-unresolved`；「判不了」不得顶替完成 |
+| `test_develop_runtime_has_no_legacy_command` | develop runtime 无 `python3 … tools/{gate-runner,contract-eval}.py` 命令行：旁路即「没有信封的完成」 |
+| `test_certainty_is_written_by_code_not_by_caller` | `certainty: machine` 只由入口代码写入；入口无任何参数可让调用方自述 |
+
+反例走**真实子进程**调用 `tools/aic-invoke.py`（不 mock `machine_calls`），因此 envelope 映射与 `contract-eval` 三态语义被同时钉住：任一侧把失败「优化」成完成即变红。
+
+**真实验证**（V4 / V5，真实 workspace `workspaces/202612-agent-mcp-optimize`，未使用 mock 产物）：
+
+| 任务 | status | exit | 决定性 evidence |
+|---|---|---|---|
+| T-006（enterprise-manage-api） | `completed` | 0 | `completion-evidence-found`，`card_scope=code-work-axis` |
+| T-008（agentic-mcp-api） | `completed` | 0 | `completion-evidence-found`，`card_scope=code-work-axis` |
+| T-009（未完成） | `not-satisfied` | 1 | `card-incomplete`，Code Work 轴 `pending=1` / `done=5` |
+
+三条均带 `certainty=machine`、`evidence_ref=<contract-eval.jsonl>`，结论来自审计记录而非 Agent 转述。
+
+**旁路证明**（V6）：
+
+- 直调 `tools/gate-runner.py` 且 `gate_set=definitely-not-registered` → `{"decision":"pass","gates":[]}`，exit 0 —— 冻结工具的空洞 pass 仍在（P79 面，本提案不修）；
+- 同一请求经 `aic-invoke.py --capability gate-set` → `rejected` / `rejected-pre-spawn` / `reason=unknown-gate-set` / `evidence_ref=null`，exit 2 —— 文档化路径不再产生该空洞 pass。
+
+**验证**：
+
+- `python3 -m unittest cli.tests.test_completion_envelope -v`：4/4 OK；
+- `python3 tools/check.py`：PASS，0 error / 3 warning；
+- `prompt-golden --check`：6/6（P4 未改提示词）；
+- 提交：见“记录 P4 提交 SHA”提交。
