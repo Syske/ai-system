@@ -388,4 +388,5 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `test_develop_completion_delivery`：14/14 OK；
 - `prompt-golden --check`：6/6；
 - `python3 tools/check.py`：PASS，0 error / 3 warning；
-- 首轮全量测试发现旧断言仍期待 `tools/contract-eval.py` prompt 行，已按 P3 语义更新；无实现回退。
+- 首轮全量测试发现旧断言仍期待 `tools/contract-eval.py` prompt 行，已按 P3 语义更新；无实现回退；
+- 提交：`8d130ce feat(p115): develop runtime 接入统一调用入口 P3`。
