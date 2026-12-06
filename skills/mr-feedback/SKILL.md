@@ -1,6 +1,7 @@
 ---
 name: mr-feedback
 description: Drive a fix loop from Codeup merge-request review feedback — read unresolved review comments from an MR URL, confirm each item with the user (keep / drop / rewrite), fix on the MR's own source branch, then reply with what changed and close the thread. Supports both main-chain projects (with a workspace) and standalone daily bugfix (no workspace). MR read/reply/resolve is delegated to the codeup-submit-mr extension.
+produces: code
 ---
 
 # MR Feedback
@@ -53,6 +54,9 @@ This skill owns the **orchestration, the confirmation gate and the ledger** — 
 ## Output
 
 - Ledger: `workspaces/_artifacts/mr-feedback/{yyMMdd}-{desc}/feedback-ledger.md` — one row per comment
+  （目录经 `python3 tools/artifacts.py new mr-feedback <desc>` 取得，不自行拼路径）。
+  P116 产出约定：`produces: code`——**主要产物是修复提交**，ledger 是附带追溯记录；
+  校验看工作树是否有修复变更，而不是 ledger 是否存在。
 - Reply summary in the chat; inside a chain, register the ledger path into
   `chain-manifest.yaml`
 

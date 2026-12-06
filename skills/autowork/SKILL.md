@@ -3,6 +3,7 @@ name: autowork
 description: Use this skill when the user wants end-to-end autonomous task execution instead of step-by-step guidance.
 metadata:
   short-description: Execute tasks autonomously
+produces: code
 ---
 
 # Autowork

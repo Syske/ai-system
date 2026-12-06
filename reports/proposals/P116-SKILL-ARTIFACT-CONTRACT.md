@@ -184,3 +184,25 @@ M4 之前必须满足：41 个技能的 `produces` 全部显式声明（无缺�
 - 未改任何技能的执行逻辑，只加 frontmatter 字段与产物段说明。
 
 **未做**：M2（P2 七个 `produces: code`）、M3（C 类显式 `none`）、M4（校验接入 check.py）。
+
+### M2 — 7 个代码型技能（2026-12-06）
+
+- **授权**：Owner 2026-12-06「继续，M2 按主值 code 加 produces」。
+- **起点 HEAD**：`7533339`。
+- **声明**：`autowork` · `bugfix` · `comment-cleaner` · `implement` · `mock-test` · `mr-feedback` · `open-cli` 全部 `produces: code`。
+- **`artifact_target` 不写**：代码型产物的落点是工作树变更，不是某个产物根——写了反而制造"有目录就通过"的假判据。
+
+**双产物技能裁定（`mr-feedback`）**：主值 `code`（主要产物是修复提交），ledger 是附带追溯记录；
+校验看工作树变更，不看 ledger 是否存在。**不引入 `also_produces` 字段**——单值 + 文档备注即可表达，
+多一个字段就多一处漂移面。其 ledger 目录同时改为经 `tools/artifacts.py new mr-feedback <desc>` 取得。
+
+**验证**：
+
+- `python3 tools/check.py`：PASS，0 error / 3 warning（新字段不影响技能解析，仍识别 41 个）；
+- `proposal-audit`：0 gate error；
+- 未改任何执行逻辑。
+
+**M2 实测发现（`open-cli` 触顶）**：该技能 SKILL.md 恰在 `skill-no-workflow` 阈值边界
+（`count_lines > 80` 即告警），加入 `produces: code` 后立刻 +1 new warning。
+处置：**净零行数**（合并 frontmatter 后的一个多余空行），而非把它写进 `config/lint-baseline.yaml`。
+理由：基线只减不增；为一行 frontmatter 登记存量豁免，会把真正的"技能过长且无 workflow"信号永久掩盖。

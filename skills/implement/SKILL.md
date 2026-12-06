@@ -4,6 +4,7 @@ description: >
   Contract-driven implementation skill.
   Implements exactly one OpenSpec Task Card with planning,
   coding, testing, validation, and self-review.
+produces: code
 ---
 
 # Implement Skill

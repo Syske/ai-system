@@ -5,6 +5,7 @@ description: >
   用于 develop 任务实现收尾（代码质量门禁报告之后）——先 diff 级检查、再裁定 REVIEW 项、
   最后 dry-run → apply 清理并作为独立提交落库。不用于 review/verify 阶段（那两阶段不得改业务代码），
   也不做历史存量清理；JavaDoc 一律不碰。
+produces: code
 ---
 
 # Comment Cleaner
