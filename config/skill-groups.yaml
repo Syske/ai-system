@@ -11,6 +11,7 @@ locale: zh
 skill_roots:
   core: "{ai_system_root}/skills"
   extensions: "{workspace_root}/extensions"
+  coolcollege: "{workspace_root}/projects/coolcollege-skills/skills"
 
 # skill 分组/组合配置（配置驱动，模式对齐 config/menu.yaml）。
 # - 本文件只存结构 + key；用户可见分组标题在 config/i18n/{locale}.yaml 的
@@ -41,6 +42,9 @@ groups:
   - title: skill_group_company
     type: source
     value: extensions
+  - title: skill_group_coolcollege
+    type: source
+    value: coolcollege
   - title: skill_group_core
     type: source
     value: core
