@@ -8,13 +8,13 @@ version: 1
 #   - gate-set     -> config/main-chain-capabilities.yaml
 #   - contract-eval -> workflow frontmatter / P79 判据
 #
-# P1 的 entrypoint 仍指向当前直调工具；P2 引入统一入口后，由 P2 更新
-# entrypoint 并切换 result_shape。此处不得提前声明不存在的入口。
+# P2 起 entrypoint 统一指向 aic-invoke.py；旧 gate-invoke.py 保留为兼容入口，
+# 不再出现在文档化生产路径。result_shape 统一为 machine-envelope-v1。
 
 capabilities:
   - id: gate-set
     status: available
-    entrypoint: tools/gate-invoke.py
+    entrypoint: tools/aic-invoke.py
     parameters:
       required:
         - gate_set
@@ -22,16 +22,17 @@ capabilities:
         - inputs
         - options
         - not_participating
-    result_shape: tool-native
+    result_shape: machine-envelope-v1
     canonical_sources:
       - config/main-chain-capabilities.yaml
     deprecated_entries:
       - tools/gate-runner.py
+      - tools/gate-invoke.py
     certainty: machine
 
   - id: contract-eval
     status: available
-    entrypoint: tools/contract-eval.py
+    entrypoint: tools/aic-invoke.py
     parameters:
       required:
         - project
@@ -42,7 +43,7 @@ capabilities:
       optional:
         - workspace
         - src
-    result_shape: tool-native
+    result_shape: machine-envelope-v1
     canonical_sources:
       - workflows/develop.md
       - tools/contract-eval.py

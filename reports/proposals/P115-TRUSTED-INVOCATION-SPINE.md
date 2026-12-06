@@ -338,3 +338,30 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - P1 的 `result_shape` 为 `tool-native`；P2 引入统一入口后再切换为 `machine-envelope-v1`；
 - 未修改 P79 / Runner Contract V1；
 - 未新增状态系统、未落盘、未接线 runtime。
+
+### P2 — 统一调用入口（2026-12-06）
+
+- **授权**：Owner 继续执行；起点 HEAD `7327a59`（P1 记录提交）。
+- **范围**：仅 P2；runtime 接线、事件落盘仍未开始。
+
+**交付**：
+
+| 文件 | 内容 |
+|---|---|
+| `tools/aic-invoke.py` | 按 registry 解析 ID；未知/不可用/缺参数在 spawn 前拒绝；调用 `machine_calls`；输出单行 `machine-envelope-v1` |
+| `config/capability-registry.yaml` | `gate-set` / `contract-eval` 的 entrypoint 切到 `tools/aic-invoke.py`；`result_shape` 切为 `machine-envelope-v1`；`gate-invoke.py` 标为 deprecated |
+| `cli/tests/test_aic_invoke.py` | 8 例：未知 capability / 缺 request / 缺参数 / Gate passed-blocked-error 映射 / contract-eval completed-undetermined 映射 |
+| `cli/tests/test_capability_registry.py` | 更新 registry 规范入口与 result_shape 断言 |
+| `tools/README.md` | 登记 `aic-invoke.py`，说明统一入口边界 |
+
+**状态映射**：
+
+- Gate：`passed→completed`、`blocked→not-satisfied`、`runner-error/spawn-failed/unparseable→execution-failed`、`rejected-pre-spawn→rejected`；
+- Evaluator：`eval-completed→completed`、`eval-not-satisfied→not-satisfied`、`eval-undetermined/eval-evidence-missing→undetermined`、证据损坏/错配/歧义→`execution-failed`；
+- `completed` 才 exit 0；`not-satisfied` / `undetermined` exit 1；`rejected` / `execution-failed` exit 2。
+
+**验证**：
+
+- `python3 -m unittest cli.tests.test_capability_registry cli.tests.test_aic_invoke -v`：18/18 OK；
+- `python3 tools/check.py`：PASS，0 error / 3 warning；
+- 未修改 P79 / Runner Contract V1；未落盘、未接线 runtime。

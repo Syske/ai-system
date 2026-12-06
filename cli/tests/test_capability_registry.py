@@ -72,11 +72,13 @@ class RealRegistryTests(unittest.TestCase):
         ids = [entry["id"] for entry in data["capabilities"]]
         self.assertEqual(ids, ["gate-set", "contract-eval"])
 
-    def test_gate_set_points_at_validated_wrapper(self):
+    def test_gate_set_points_at_unified_entry(self):
         entry = cr.get_capability("gate-set")
         self.assertIsNotNone(entry)
-        self.assertEqual(entry["entrypoint"], "tools/gate-invoke.py")
+        self.assertEqual(entry["entrypoint"], "tools/aic-invoke.py")
+        self.assertEqual(entry["result_shape"], "machine-envelope-v1")
         self.assertIn("tools/gate-runner.py", entry["deprecated_entries"])
+        self.assertIn("tools/gate-invoke.py", entry["deprecated_entries"])
 
     def test_contract_eval_declares_required_inputs(self):
         entry = cr.get_capability("contract-eval")
