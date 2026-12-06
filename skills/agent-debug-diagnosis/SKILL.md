@@ -3,7 +3,9 @@ name: agent-debug-diagnosis
 description: >
   用 AgentDebug v0.4 风格的规则加算法诊断 Agent Insight 执行轨迹。适用于智能诊断、
   执行失败、工具调用异常、结果偏差、认知根因分析。该 skill 必须先运行 scripts 下的
-  Python 静态分析脚本，再由智能诊断 agent 补充语义判断和根因归因，最后输出中文 JSON 报告。
+  Python 静态分析脚本，再由智能诊断 agent 补充语义判断和根因归因，  最后输出中文 JSON 报告。
+produces: report
+artifact_target: project
 ---
 
 # agent-debug-diagnosis
@@ -112,3 +114,7 @@ python3 .agent-debug-diagnosis/scripts/agentdebug_validate.py \
 - `humanSummary`
 
 字段结构以 `references/04-output-schema.md` 为准。
+
+**产出约定（P116）**：`produces: report` / `artifact_target: project`——本次运行的交付物是
+`.agent-insight/agent-debug-final.json`（路径由挂载方/项目侧给出，不落 `_artifacts/`，
+也不由本技能决定）；校验脚本通过即视为产物成立。
