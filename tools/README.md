@@ -4,7 +4,7 @@ Automated governance tooling for the AI repository.
 
 | Tool | Purpose |
 |------|---------|
-| `check.py` | System integrity + runnability gate（**33 条检查**，P112 分 scope；每次改动后运行）—— **scope = 依赖分类，不是阶段/质量等级**：`--scope=repo`（Repository：依赖仓库可携带、可复现的内容，干净 clone 副本应 **0 error**）· `--scope=environment`（Environment：依赖仓库之外的运行环境、工作区资源或机器状态，依赖缺失时该腿 **SKIP(原因)**）· `--scope=all`（默认，与裸调用等价）· `--lane=a|b|all` 为兼容别名（a→repo，b→environment）；SKIP 不计 PASS 也不计 FAIL，每层统计与汇总行显式给出 executed/skipped。含 P72 受保护路径检测（`checks/protected_paths.py`：受保护路径缺失/被删=ERROR，仓库内出现运行时态=WARN） |
+| `check.py` | System integrity + runnability gate（**34 条检查**，P112 分 scope；每次改动后运行）—— **scope = 依赖分类，不是阶段/质量等级**：`--scope=repo`（Repository：依赖仓库可携带、可复现的内容，干净 clone 副本应 **0 error**）· `--scope=environment`（Environment：依赖仓库之外的运行环境、工作区资源或机器状态，依赖缺失时该腿 **SKIP(原因)**）· `--scope=all`（默认，与裸调用等价）· `--lane=a|b|all` 为兼容别名（a→repo，b→environment）；SKIP 不计 PASS 也不计 FAIL，每层统计与汇总行显式给出 executed/skipped。含 P72 受保护路径检测（`checks/protected_paths.py`：受保护路径缺失/被删=ERROR，仓库内出现运行时态=WARN） |
 | `pre_commit_gate.py` | Pre-commit gate Python 主体（.githooks/pre-commit 薄 shim exec 之）——staged 命中 templates/runtime/ + workflows/ 时跑语言检查（repo-lint --files）+ 契约一致性（check-contract）；staged memory 跑 memory 语言检查；所有 staged 文件跑 secret/injection；staged `cli/`、`tools/` Python 文件跑 Rule 2 新增行语言门禁；跨平台、可单测；exit 0=过 1=拦 |
 | `checks/comment_language.py` | Python 注释语言 Rule 2 的共享检测与 unified diff 新增行解析（供 `repo-lint.py` 全量 WARN 与 `pre_commit_gate.py` staged 增量拦截共用） |
 | `check-contract.py` | Pre-commit contract-consistency subset（workflow ↔ runtime outputs / frontmatter outputs.base）——薄入口，供 .githooks/pre-commit 在 staged 命中 workflows/ 或 templates/runtime/ 时快速拦截漂移（不含 unittest / repo-lint / path-audit）；exit 0=一致 1=漂移 |

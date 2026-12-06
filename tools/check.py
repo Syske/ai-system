@@ -7,7 +7,7 @@ Run after any ai-system modification:
     python tools/check.py --scope=repo         # Repository 检查
     python tools/check.py --scope=environment  # Environment 检查
 
-P112：33 条检查按**依赖边界**分为两个 scope（依赖分类，不是执行阶段，也不是
+P112：34 条检查按**依赖边界**分为两个 scope（依赖分类，不是执行阶段，也不是
 质量等级；`environment` 不代表重要性更低）：
 
 Repository（依赖仓库可携带、可复现的内容；`git clone` 副本内应 0 error）：

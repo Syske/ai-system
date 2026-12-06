@@ -32,6 +32,7 @@ from .jdt_ignore import check_jdt_ignore
 from .memory import check_memory
 from .protected_paths import check_protected_paths
 from .runtime_attribution import check_runtime_attribution
+from .skill_artifacts import check_skill_artifacts
 from .tests_collected import check_tests_collected
 from .workflow import (
     check_branch_parser,
@@ -52,7 +53,7 @@ LEGACY_LANE_ALIASES = {"a": "repo", "b": "environment", "all": "all"}
 
 
 def _entries(workflows, commands):
-    """33 条检查的 scope 归属表（P112：Repository / Environment）。
+    """34 条检查的 scope 归属表（P112：Repository / Environment）。
 
     每条 = ``(名称, {scope: 执行函数})``。单腿条目只登记 ``"repo"``；混合检查按
     **子职责**拆成 repo/environment 两腿（cli_tests / path_audit / bugfix_modes /
@@ -82,6 +83,7 @@ def _entries(workflows, commands):
         ("hidden_registry", {"repo": lambda c: check_hidden_registry(c)}),
         ("registry", {"repo": lambda c: check_registry(c)}),
         ("runtime_attribution", {"repo": lambda c: check_runtime_attribution(c)}),
+        ("skill_artifacts", {"repo": lambda c: check_skill_artifacts(c)}),
         ("next_sections", {"repo": lambda c: check_next_sections(c, workflows)}),
         ("workflow_size", {"repo": lambda c: check_workflow_size(c)}),
         ("frontmatter_consistency", {"repo": lambda c: check_frontmatter_consistency(c)}),
@@ -128,7 +130,7 @@ def _entries(workflows, commands):
 def run_all(scope="all", entries=None):
     """按 scope 执行（repo / environment / all；`--lane` 为兼容别名）。
 
-    `entries` 仅用于测试注入（默认按 `_entries()` 构建 33 条真实条目），
+    `entries` 仅用于测试注入（默认按 `_entries()` 构建 34 条真实条目），
     生产调用不传。
     """
 

@@ -206,3 +206,45 @@ M4 之前必须满足：41 个技能的 `produces` 全部显式声明（无缺�
 （`count_lines > 80` 即告警），加入 `produces: code` 后立刻 +1 new warning。
 处置：**净零行数**（合并 frontmatter 后的一个多余空行），而非把它写进 `config/lint-baseline.yaml`。
 理由：基线只减不增；为一行 frontmatter 登记存量豁免，会把真正的"技能过长且无 workflow"信号永久掩盖。
+
+### M3 — 咨询型与执行型（2026-12-06）
+
+- **授权**：Owner 2026-12-06「就按 none 落，M3 和 M4 一起改」。
+- **范围**：17 个**仓内**技能声明 `produces: none`——咨询型 12（`architecture/*` 七个 + `debug-issue` · `explore` · `explore-codebase` · `grilling` · `openspec-explore`）+ 执行型 5（`agent-browser` · `idea-build` · `index-project` · `java-maven` · `k8s-logs`）。
+
+**扫描面修订（M3 实测）**：`evidence-driven-collaboration` 位于 `~/.agents/skills/`，
+**不在 ai-system 仓内**，不受本仓 frontmatter 契约约束。故实际契约面是 **40 个仓内技能**
+（此前 41 = 40 仓内 + 1 用户级 global）。检查只扫 `<repo>/skills/`。
+
+**执行型判 `none` 的理由**：
+
+| 技能 | 为什么不是 `code` |
+|---|---|
+| `k8s-logs` · `agent-browser` · `index-project` | 产物是外部系统状态（日志/页面/索引库），工作树通常无变更；按 `code` 校验会把"只读"判成失败 |
+| `java-maven` · `idea-build` | 会产 `target/` / `out/`，但那是**构建副产物**，几乎总在 `.gitignore` 里；用它校验等于"编译跑过 = 任务完成"，比不校验更危险 |
+
+若确需"构建必须产出可安装包"，应走 `artifact-exists` 判据指向具体构件路径，而不是复用 `produces`。
+
+### M4 — 声明校验接入 check.py（2026-12-06）
+
+- **新增检查**：`tools/checks/skill_artifacts.py`，成为 `check.py` 第 **34** 条检查（`checks/__init__._entries` 注册，scope=repo）。
+- **四类机械判定**（均 ERROR）：
+
+| 判定 | 理由 |
+|---|---|
+| `produces` 取值非法 | 闭合集合，非法值即契约破坏 |
+| `report` 缺 `artifact_target` | 声明有产物却不说落点，等于没说 |
+| `code` / `none` 带 `artifact_target` | 自相矛盾：没有产物根却声明了根 |
+| `report` + `artifacts` 未引用 `tools/artifacts.py` | 目录来源未收口，回到"AI 现场拼路径" |
+
+- **不做的反向断言**：原计划"禁止 `_artifacts/` 字面路径"，实施时放弃——`handoff`（"NOT a report (`workspaces/_artifacts/`)"）与 `mr-feedback`（ledger 路径说明）都有正当引用，字面禁止必然误伤。改为正向要求"必须出现 `tools/artifacts.py`"，同样的收口效果且无误报。
+- **未声明只打 INFO**（`declared N/40, undeclared M`）：迁移未完成 ≠ 缺陷，不得计 FAIL。
+- **条数同步**：`check.py` 注释、`checks/__init__` 两处、`tools/README.md`、`cli/tests/test_check_scopes.py`（`test_34_items_are_covered`）33 → 34。
+- **契约测试**：`cli/tests/test_skill_artifacts_check.py` 6 例（4 违规 + 2 接受 + 1 未声明不报错）。
+
+**当前水位**：`declared 29/40`，未声明 11 个（均在 P1，属 M1 余量）。
+
+**边界（如实声明）**：`check.py` 只能校验"声明是否合规"，**不能**校验"本次运行到底有没有产物"——
+后者需要运行时承载（与 P115 的 machine envelope 同族），属独立议题，不在 M4 内。
+
+**验证**：`repo-lint` new 0；`check.py` PASS，0 error / 3 warning；`test_skill_artifacts_check` + `test_check_scopes` 33/33 OK。
