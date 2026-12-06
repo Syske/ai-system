@@ -274,3 +274,44 @@
 | Gate Baseline | `check.py PASS 0 error / 2 warning @ ai-system eb709db`（2026-11-10 实施前实测）；全量 `Ran 1606 tests OK` |
 
 **契约冻结（2026-11-10 用户确认，不再讨论）**：A′ 新默认路径 + 保留 `workspace.outputs_root` 覆盖；D1 Project Context ≠ Workspace Ownership（`code-review`/`change-impact` 写 `_artifacts`，主链 `review` 写 `workspaces/<id>/review/<task-id>/`）；D2 `RESERVED_WORKSPACE_NAMES = frozenset({"archived", "_artifacts"})` 权威定义于 `ai-system/cli/services/environment.py`，且为强制排除（调用方只能增加排除项）；D3 旧 `outputs/` 永久冻结。实施范围 = 46 文件（6 源码 + 2 门禁 + 2 脚手架 + 5 测试/8 例 + 31 文档）。
+
+## ISSUE-20261119-01 — `ImportOAServiceImpl` 自抛自吞文件格式错误（550007），用户提示丢失
+
+| Field | Value |
+|---|---|
+| Status | triaged |
+| Disposition | defer |
+| Source | task (`logs/task-20261119-181558.md`，Codeup 检视 2026-11-09 评论 #d6439f79「参考·不阻塞」第 2 条) |
+| Evidence | 仓库 `user-center-api`（worktree `workspaces/202609-error-log-reduction/worktrees/user-center-api-cc20261008_error-log-reduction_user-center-api/` · 分支 `cc20261008_error-log-reduction_user-center-api` · 提交 `8ed04d75e`）：`workspaces/202609-error-log-reduction/worktrees/user-center-api-cc20261008_error-log-reduction_user-center-api/user-center-service/src/main/java/net/coolcollege/usercenter/service/business/impl/ImportOAServiceImpl.java:363` —— 同一 `try` 内 `:355` 判定文件格式非法后 `throw new ServiceException(ErrContext("enterpriseapi.550007"...))`，`:362-364` 的 `catch (Exception e) { logger.warn(e.getMessage()); }` 立即捕获该异常并继续解析（`:365`）。两层效果：① 550007 用户提示丢失；② 降级后仅打 message，无堆栈、无 errorId |
+| Target | service: user-center-api |
+| Boundary | 不改导入模板/字段契约；不改 `oaIdNameExcelValidate` 既有校验规则；不顺手调整同一 `try` 内其它逻辑 |
+| Acceptance | 选择并落地一种口径后，格式非法文件必然对导入者可见失败原因（行级提示或整体失败），且该失败在日志中有可追踪记录（含 errContext）；新增 1 例覆盖「格式非法 + 继续解析」的测试 |
+| Gate Baseline | 本变更相关测试：`SysUserGroupServiceTest` 15/0/0、`ErrorLogGradingStructureTest` 24/0/0 @ `8ed04d75e`；全量 321 例基线 7F/43E（与 master 同签名） |
+
+**待裁决**：格式校验失败后应「终止导入」还是「仅提示并继续」——属业务口径，需用户/产品确认后转 `fixing`。
+
+## ISSUE-20261119-02 — api-distribution 网关日志 handler 覆盖 Boot 自动配置，缺容器级护栏
+
+| Field | Value |
+|---|---|
+| Status | triaged |
+| Disposition | defer |
+| Source | task (`logs/task-20261119-181558.md`，Codeup 检视 2026-11-09 ad 评论 #1201feaf「建议·覆盖生效无护栏」) |
+| Evidence | 仓库 `api-distribution`（worktree `workspaces/202609-error-log-reduction/worktrees/api-distribution-cc20261008_error-log-reduction_api-distribution/` · 分支 `cc20261008_error-log-reduction_api-distribution` · 提交 `54aa2c5`）：`workspaces/202609-error-log-reduction/worktrees/api-distribution-cc20261008_error-log-reduction_api-distribution/src/main/java/net/coolcollege/distribution/config/GatewayErrorLogHandler.java:51` 以 `@Bean @Order(-1)` 定义**同名** `errorWebExceptionHandler` 覆盖 Boot 自动配置（无 `@ConditionalOnMissingBean`）；`workspaces/202609-error-log-reduction/worktrees/api-distribution-cc20261008_error-log-reduction_api-distribution/src/test/java/net/coolcollege/distribution/config/GatewayErrorLogHandlerTest.java` 全部用例 `new GatewayErrorLogHandler()` 构造、不走容器 ⇒ 该 Bean 被其它 Bean 顶替时测试仍全绿、降级静默失效。技术阻塞：本仓唯一 `@SpringBootTest`（`workspaces/202609-error-log-reduction/worktrees/api-distribution-cc20261008_error-log-reduction_api-distribution/src/test/java/net/coolcollege/distribution/envselect/TestBase.java`）因缺 `EnvSelectorClient` bean 起不来（`RouterFactoryTest` 基线 2 error）；`ApplicationContextRunner` 需 `spring-boot-test` jar，本地仓仅有 sources |
+| Target | service: api-distribution |
+| Boundary | 不改 handler 的降级判定与日志字段；不改 Boot 版本；不引入新的测试框架依赖除非离线可用 |
+| Acceptance | 存在一条容器级断言（`ApplicationContextRunner` 或可离线运行的等价切片），断言容器内 `ErrorWebExceptionHandler` 唯一且来自本类；该断言在人为注册竞争 Bean 时变红 |
+| Gate Baseline | `GatewayErrorLogHandlerTest` 24/0/0 @ `54aa2c5`；全量 26 例 0F/2E（`RouterFactoryTest` 缺 bean，基线既有） |
+
+## ISSUE-20261119-03 — login-api 4 处「整对象入日志」存量点位（凭据/PII 外泄）
+
+| Field | Value |
+|---|---|
+| Status | triaged |
+| Disposition | defer |
+| Source | task (`logs/task-20261119-181558.md`，Codeup 检视 2026-11-09 login 评论 #e53ed4db / #d39ec9da / #c89f62c3 的同族排查结果；用户裁决「本 MR 触及的 4 处一起改，存量 4 处登记不修」) |
+| Evidence | 仓库 `login-api`（worktree `workspaces/202609-error-log-reduction/worktrees/login-api-cc20261008_error-log-reduction_login-api/` · 分支 `cc20261008_error-log-reduction_login-api` · 提交 `c91248b`），4 处均把实体/上下文整对象交给 slf4j（`toString()` 会带出口令字段与 accessToken）：① `workspaces/202609-error-log-reduction/worktrees/login-api-cc20261008_error-log-reduction_login-api/login-service/src/main/java/net/coolcollege/login/verify/service/impl/UserIdVerifyService.java:115` `JSON.toJSONString(loginDTO)`；② `workspaces/202609-error-log-reduction/worktrees/login-api-cc20261008_error-log-reduction_login-api/login-service/src/main/java/net/coolcollege/login/verify/service/impl/AbstractTicketVerifyService.java:238` `currentUser`；③ `workspaces/202609-error-log-reduction/worktrees/login-api-cc20261008_error-log-reduction_login-api/login-service/src/main/java/net/coolcollege/login/ticket/service/impl/WxAppIdLoginTicketService.java:51` `JSONObject.toJSONString(loginDTO)`；④ `workspaces/202609-error-log-reduction/worktrees/login-api-cc20261008_error-log-reduction_login-api/login-service/src/main/java/net/coolcollege/login/ticket/service/impl/MokaUserIdLoginTicketService.java:46` `JSONObject.toJSONString(loginDTO)`。参照 `LoginDTO`（Lombok `@Data`，含 口令字段/口令字段Encrypted/accessToken/longToken）与 `CurrentUser.toString()`（含 accessToken/口令字段/salt） |
+| Target | service: login-api |
+| Boundary | 不加/不改既有日志的业务字段语义；不改登录链路行为；不改 `LogSafeJsonUtil` 公共工具（跨服务） |
+| Acceptance | 4 处改为 `sampleToString()` 白名单投影（或等价显式白名单），且断言投影输出不含 `accessToken`/口令字段/`longToken`；`SampleToStringSafetyTest` 扩展覆盖这 4 处调用点 |
+| Gate Baseline | `LoginLogChangeTest` 8/0/0、`SampleToStringSafetyTest` 3/0/0 @ `c91248b`；全量 133 例 1F/7E 与基线同签名 |
