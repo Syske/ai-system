@@ -4,6 +4,8 @@ description: >
   Formal quality gate review. Assesses implementation quality against
   engineering standards. Produces Design / Code / Quality review reports
   and routes the task to verify, develop, bugfix, or spec re-entry.
+produces: report
+artifact_target: artifacts
 ---
 
 # Review Skill
@@ -101,6 +103,15 @@ compatibility) must carry an evidence level: `E1` 代码事实（文件:行）/ 
 ---
 
 ## Output
+
+产物目录（P116，`produces: report`）——**先取目录再写文件**：
+
+```bash
+python3 tools/artifacts.py new review <kebab-描述>
+```
+
+返回 `workspaces/_artifacts/review/{yyMMdd}-{描述}/`，下列四个报告写在其中（跨会话可追溯）。
+不得自行拼 `_artifacts` 路径。
 
 - Updated Task Card (Review Result appended)
 - review-report.md

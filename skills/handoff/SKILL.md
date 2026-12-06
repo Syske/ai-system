@@ -1,6 +1,8 @@
 ---
 name: handoff
 description: Produce a session handoff summary when switching tasks, compacting context, or ending a session. Use when the user is about to start a new task, compact the conversation (/compact in pi), close a session, or hand work to another agent/tool. Follows CONTEXT_RETENTION Keep/Drop priorities so decisions, conclusions, and todos survive while exploration noise is dropped.
+produces: report
+artifact_target: project
 ---
 
 # Session Handoff
@@ -62,6 +64,8 @@ workspaces/<project_id>/contexts/session-state.md
 - If the project has no `contexts/` dir yet, create it.
 - This file is workspace state — NOT Coding Memory (experience) and NOT a
   report (workspaces/_artifacts/).
+- P116 产出约定：`produces: report` / `artifact_target: project`——本文件即本次
+  会话的产物；校验对象是它「存在且非空」，不是 `_artifacts/` 里的目录。
 
 ## Handoff Summary Template
 

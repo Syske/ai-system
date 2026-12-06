@@ -1,6 +1,8 @@
 ---
 name: wayfinder
 description: 将远超单会话处理能力、路线仍被迷雾覆盖的大块工作，绘制为一份共享决策图，把每个待定决策拆成决策工单逐个解决，直至路线清晰。当用户想规划一个庞大/模糊/跨越多次会话的实现时触发（如"这个 idea 太大怎么下手""规划这个大改造""帮我把这个大工程理出路线""这个项目怎么拆解推进"）。核心纪律：规划优先、不做工；决策工单 ≠ 执行工单。
+produces: report
+artifact_target: repo
 ---
 
 # Wayfinder（决策图规划）
@@ -152,6 +154,10 @@ description: 将远超单会话处理能力、路线仍被迷雾覆盖的大块�
 - 一份落地于 `.wayfinder/<effort-name>/map.md` 的决策图（含目的地 / 备注 / 已定决策 / 未明确 / 超出范围）
 - 若干工单文件（`tickets/*.md`，各含问题与类型）
 - 一个到此为止清空的路线：路线已清晰、无新工单，交接给后续执行阶段
+
+P116 产出约定：`produces: report` / `artifact_target: repo`——产物是 repo 内的
+`.wayfinder/<effort-name>/`（地图 + 工单），不落 `_artifacts/`；校验对象是本次
+新增/修改的 `.wayfinder/` 文件。
 
 ## 相关
 

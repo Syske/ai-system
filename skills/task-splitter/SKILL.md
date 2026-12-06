@@ -2,6 +2,8 @@
 name: task-splitter
 description: 基于 OpenSpec 规范和《服务间交互契约》生成原子开发任务（Task Card），按服务依赖编排为全局执行计划。当用户提及"拆分任务""生成原子任务""任务清单""全局任务排序""开发计划"等关键词时触发。
 version: 1.1.0
+produces: report
+artifact_target: project
 ---
 
 # task-splitter
@@ -68,6 +70,10 @@ graph TD
 ```
 
 ## 输出目录结构
+
+产物落在**项目工作区**（`workspaces/<project_id>/openspec/...`），不是 `_artifacts/`；
+P116 产出约定：`produces: report` / `artifact_target: project`，校验对象是
+`tasks/cards/T-*.md` 与 `tasks/global-plan.md` 是否真实生成。
 
 ```
 openspec/changes/<change-name>/

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** |
+| Status | **Approved** — Owner 2026-12-06 批准实施，M1 进行中 |
 | Type | Structural（新增技能 frontmatter 字段 + 一条产物校验 + 目录来源收口；不改技能执行语义、不改 P79 判据） |
 | Author | AI Maintainer |
 | Created | 2026-12-06 |
@@ -67,11 +67,25 @@
 ---
 name: deepseek-share-to-md
 produces: report           # report | code | none
-artifact_target: artifacts # artifacts（默认）| reports | knowledge；仅 report 需要
+artifact_target: artifacts # artifacts | reports | project | repo | knowledge
 ---
 ```
 
 **缺省 `produces: none`**，即必须显式声明才接受校验——存量技能不会因缺字段集体变红。这一条是本次设计的承重点：它让"未声明"与"声明为无产物"显式区分，避免把迁移没做完当成缺陷。
+
+**`artifact_target` 取值（M1 实测修订）**：原设计只有 `artifacts|reports|knowledge` 三值，
+实施 M1 时发现覆盖不足，扩为五值：
+
+| 取值 | 落点 | 实例 |
+|---|---|---|
+| `artifacts` | `workspaces/_artifacts/<domain>/` | `deepseek-share-to-md`、`review` |
+| `reports` | `ai-system/reports/`（运维记录） | 巡检类技能（M2） |
+| `project` | `workspaces/<project_id>/openspec/…` 或 `contexts/…` | `task-splitter`、`handoff` |
+| `repo` | ai-system 仓内路径 | `wayfinder`（`.wayfinder/`） |
+| `knowledge` | Coding Memory | `memory-capture` |
+
+把 `handoff` 归到 `project` 是一次实测纠正：其 SKILL.md 明写 "workspace state — NOT a report
+(`workspaces/_artifacts/`)"，原分类按关键词误判为 `artifacts`。
 
 ### 3.2 三类校验
 
@@ -139,10 +153,34 @@ M4 之前必须满足：41 个技能的 `produces` 全部显式声明（无缺�
 
 | Reviewer | Decision | Date |
 |---|---|---|
-| — | 待裁定 | — |
+| User (AI Maintainer operator) | **Approved** — 四类保留；§2.3 五个边界按建议裁定；授权从 M1 开始实施 | 2026-12-06 |
 
 ---
 
 ## Implementation Record
 
-未开始。
+### M1 — 5 个已确认产物技能（2026-12-06，部分实施）
+
+- **授权**：Owner 2026-12-06「可以，从 M1 开始给 5 个确认产物技能加 produces」。
+- **起点 HEAD**：`ac52a53`。
+- **方法**：逐个读 SKILL.md 的出口条件后再加字段，**不批量改**——批量正是误判来源。
+
+**已声明（5）**：
+
+| 技能 | produces | artifact_target | 依据 |
+|---|---|---|---|
+| `deepseek-share-to-md` | `report` | `artifacts` | 场景 2 写 md + `attachments/`（2026-12-06 已接线 `artifacts.py`） |
+| `handoff` | `report` | `project` | 产物是 `workspaces/<project>/contexts/session-state.md`；SKILL.md 明确"NOT a report(_artifacts)" |
+| `review` | `report` | `artifacts` | Output 段四份报告（review / design / code / quality），原文未定路径 → 本次收敛到 `artifacts.py new review <描述>` |
+| `task-splitter` | `report` | `project` | 产物是 `openspec/changes/<change>/tasks/cards/T-*.md` + `global-plan.md` |
+| `wayfinder` | `report` | `repo` | 产物是 `.wayfinder/<effort>/map.md` + `tickets/*.md` |
+
+**M1 实测修订**：`artifact_target` 由三值扩为五值（见 §3.1）；`handoff` 的分类由 `artifacts` 纠正为 `project`。
+
+**验证**：
+
+- `python3 tools/artifacts.py new review demo` → 目录可建（服务层已于 2026-12-06 验证 9/9）；
+- `python3 tools/check.py`：PASS；
+- 未改任何技能的执行逻辑，只加 frontmatter 字段与产物段说明。
+
+**未做**：M2（P2 七个 `produces: code`）、M3（C 类显式 `none`）、M4（校验接入 check.py）。

@@ -31,7 +31,7 @@
 | Proposed | Skill 内容质量三维度规范吸收（darwin-skill H1：失败路径 / 约束明确性 / 操作边界） | 2026 | `proposals/P113-SKILL-CONTENT-QUALITY-DIMENSIONS.md` |
 | Implemented | 回复塑形维度吸收（i-have-adhd M1–M3：action-first / 多步编号 / 跨轮状态 / 具体估计 / 成果可见 / 平实错误 / 清理含糊词） | 2026 | `proposals/P114-OUTPUT-SHAPING-ABSORPTION.md` |
 | Implemented | AIC 可信调用链收口（最小能力目录 + 统一机器调用入口 + develop 接线；P1–P5 实施完成） | 2026 | `proposals/P115-TRUSTED-INVOCATION-SPINE.md` |
-| Proposed | Skill 产出契约（四分类 frontmatter + 无产物即失败；不扩工作流判据） | 2026 | `proposals/P116-SKILL-ARTIFACT-CONTRACT.md` |
+| Approved | Skill 产出契约（四分类 frontmatter + 无产物即失败；M1 进行中，不扩工作流判据） | 2026 | `proposals/P116-SKILL-ARTIFACT-CONTRACT.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |
