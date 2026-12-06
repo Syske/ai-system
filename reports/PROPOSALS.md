@@ -30,6 +30,7 @@
 | Implemented | check.py 可移植性分层（Lane A 仓库检查 / Lane B 运行时检查） | 2026 | `proposals/P112-CHECK-PORTABILITY-SCOPES.md` |
 | Proposed | Skill 内容质量三维度规范吸收（darwin-skill H1：失败路径 / 约束明确性 / 操作边界） | 2026 | `proposals/P113-SKILL-CONTENT-QUALITY-DIMENSIONS.md` |
 | Implemented | 回复塑形维度吸收（i-have-adhd M1–M3：action-first / 多步编号 / 跨轮状态 / 具体估计 / 成果可见 / 平实错误 / 清理含糊词） | 2026 | `proposals/P114-OUTPUT-SHAPING-ABSORPTION.md` |
+| Approved | AIC 可信调用链收口（最小能力目录 + 统一机器调用入口 + develop 接线；D5 前置完成后方可实施） | 2026 | `proposals/P115-TRUSTED-INVOCATION-SPINE.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |
