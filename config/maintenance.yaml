@@ -18,10 +18,92 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-11-10
-mode: weekly
-next_maintenance: '2026-11-17'   # weekly 节奏（本轮 11-10 为计划内周检，11-09 到期）
+last_run: 2026-11-20
+mode: on-demand
+next_maintenance: '2026-11-27'   # 11-17 周检已逾期，本次 on-demand 已跑全量门禁+一致性+报告，按 +7d 续期
 last_findings:
+- >-
+  on-demand 专项（2026-11-20，Mode=on-demand，Scope=projects/coolcollege-skills 技能与 extensions 关联/识别）：
+  资格考 5/5 PASS（run-binding 有效，metrics/maintenance-exam-20261120-182826-01835273.json）。门禁
+  **3 项红 5 处失败，全部源自 3 份未跟踪报告 reports/maintenance/CRS-*.md**：path-audit 1,200 refs 中
+  BROKEN 3（链接被解析成「文件:行号」）、reports/README.md 索引未登记该 3 份 + MAINTENANCE-2026-11-13.md、
+  desensitize 命中 D3 本地用户名 ×2（CRS-P1-DESIGN-REVIEW.md:13/14）与 D1 本机主机名 ×2
+  （MAINTENANCE-2026-11-13.md:117/119）；check.py 1,459 项 FAILED(failures=5)；quick-check 由连续 23 次
+  OK 单点回归为 ISSUES。其余持平：repo-lint 0-0-185（new 0）、extensions-lint 0-0、prompt 189,065 字符
+  prefix_stable 16/16、context GREEN。delta CHANGED（自 11-12 起 3 提交/11 文件），建议子集已跑。
+  指标 vs 11-12：Skills 40/Workflows 16/Templates 28 持平，RFC 14→15、Governance 69→71（均为新增未提交/新采纳）。
+  **结构性发现**：①`codeup-submit-mr`/`yapi-openapi` 在 extensions 与 projects/coolcollege-skills/skills
+  双实现且已分叉（全文件不同，extensions 侧多测试/issues/参考文档）→ 同名冲突会静默取先发现者，需定单一来源；
+  ②`aic skill` 的 local 源以 ai-system git 根为起点，**永远扫不到当前项目目录**（skill_scan.py:369-377 +
+  skill_launcher.py:211），与 skill-groups.yaml 注释口径不符，属 L2 设计项；③技能识别正确落地方式为
+  配置而非软链（skill_roots 登记 + agent 侧 resources.skills 绝对路径），软链有 2026-10-19 yapi-openapi
+  缺 SKILL.md 先例且违反 repo-ensure 拒绝仓内软链。一致性抽查 11 项：8 通过 / 3 失败（路径、状态卫生、
+  run-log 覆盖）；config/workflows 注册表未回胖，A1 未复发；review.md 十段维持季度 defer。
+  提案：107 索引 / 18 开放 / 4 open action items / 0 gate error / 4 WARN（即上述未登记报告）。
+  P71 五计数 0/0/0/0/0（Inbox 空）；分母 develop 63/review 26/bugfix 3/change-impact 5 = 97
+  （vs 11-13 的 36/17/0/5），水位 20260929-170742。
+  **待决策 3 项**：Q1 技能识别方案（推荐 A+B）/ Q2 双实现单一来源归 extensions / Q3 CRS 报告补索引+脱敏+补归属后提交。
+  未执行 maintain-delta --record（存在未修复 ERROR，保留既有基线）。
+  **18:55 后续（同一 run，用户裁定方案 A）**：已实施 3 处配置 —— `skill-groups.yaml` 新增 skill_root
+  `coolcollege`（指向 `projects/coolcollege-skills/skills`）+ `skill_group_coolcollege` 分组、`i18n/zh.yaml`
+  新增「酷学院技能」。实测扫描 64 个技能（core 40 / extensions 9 / coolcollege 14 / global 1），菜单可选 12 项
+  （2 个同名先到先得去重）。**新发现（中，未修）**：`_group_skills` 的 `assigned` 去重集合在 `type: list` 组内不生效，
+  「常用组合」出现 `codeup-submit-mr` 双行（ext + coolcollege），仅菜单可读性问题。用户另建议「删除
+  `projects/coolcollege-skills/skills` 并把技能放到 ai-workspace 下」——**未执行**：该目录属另一团队受管仓
+  （`repositories/coolcollege-skills.yaml`，79 个已跟踪文件）且是 `npx skills` 发布契约；裸 `skills/` 顶层目录
+  不是本工作区架构层且正是 agent 自动发现路径（`extensions/README.md:8-12` 即为规避它而改名）；14 个中 2 个已在
+  extensions、2 个与 tr5/hotfix-test-doc 同能力。自主维护诉求按 2026-10-19 先例走「吸收进 extensions」提案
+  （阻塞：9/14 声明 MCP 依赖、4 个能力重叠需先定合并）。
+  **最终裁定（2026-11-20，D-DECIDE）**：维持现状 —— 不搬迁、不挂载、不删改 `projects/coolcollege-skills/skills`；
+  亦不退役 `extensions` 仓。影响分析结论：挂载会带来 3 项阻断（depth-1 扫描使扩展技能归零、6+3 处写死路径失效、
+  `extension-rules.yaml` 与 pre-commit 随仓消失即门禁静默变绿）与 2 项保护丢失（密钥 .gitignore、内部技能进入团队
+  `npx skills` 分发面）。方案 A 已覆盖两个技能源，无需改造。后续巡检不再重开该议题。
+  **Q3 已处置（同 run，用户裁定；按指示未提交）**：3 份 `CRS-*.md` 从 `maintenance/` 归位到
+  `assessments/`（2 份，其一补 `ASSESSMENT` 词改名）与 `proposals/`（1 份）；绝对链接改仓库相对路径并去行号、
+  主机名改 `<machine-id>`；修 7 条因移动断裂的兄弟相对链；`reports/README.md` 补登 4 行索引。
+  门禁：`check.py` 9 error → **PASS 0 error / 2 warning**；`path-audit` BROKEN 3 → **0**；`proposal-audit` WARN 4 → **0**；
+  `quick-check` ISSUES → **OK(0)**。内容行数不变（320/239/443/138），仅链接与身份字段变更；4 份文件原无 run-log 归属，
+  已记明「归属缺失、仅归位脱敏」。**未 commit、未 push**（用户指示后续逐步推进）。
+  **收尾（2026-11-23，跨日）**：最终门禁 `check.py` PASS 0 error / 3 warning、`quick-check` OK(0)、
+  `path-audit` 0 broken、`repo-lint` 0-0-185(new 0)、`extensions-lint` 0-0、`language-gate` PASS 0.67。
+  3 条 WARN 均非本 run 引入：①`skill-sources/skill-source-2026-11-23-i-have-adhd`（11-23 另一会话新建、未登记索引，
+  不由本 run 代登记）②18 个 open proposals ③4 个 open action items（均为既存状态，非本 Scope）。
+  仍开：Q2 双实现来源未定、`_group_skills` 在 `list` 组内不去重的缺陷（建议项）、方案 B 未做。
+  **步骤 3 补齐（2026-11-23）**：`maintain-delta --record` 已执行（baseline head `726a7b76ad7d`，门禁转绿后补记）；
+  18 个开放提案逐项给出处置建议并收敛为 3 个方向级决策 —— ①减法族 P86（建议 close 为 P87 已替代）+ P84 并入
+  ②可批准小改动族 P83/P92/P95/P107/P108/P111/P113 ③择一或延后族 P68-vs-P93、P75/P67/P73/P85/P89/P94（P77 转评估，
+  其等待的 P71 数据已具备）。另记两条工具观察（未修）：`maintain-delta.py:81` 硬编码 mode=weekly 与实际 on-demand 不符；
+  `_group_skills` 去重不覆盖 list 组。
+- >-
+  on-demand 日志巡检专项（2026-11-12，Mode=on-demand，Scope=检查最近运行日志、发现高价值优化点和问题）：资格考
+  PASS 5/5（run-binding 有效，metrics/maintenance-exam-20261112-175126-4812ede2.json）。Step 1 五项门禁全绿
+  （quick-check OK/0 findings、repo-lint 0-0-185 新增 0、path 1131 refs 0 broken、prompt 189065 字符 prefix_stable
+  16/16、context ACTIVE 39.4% GREEN 仅作趋势观察）；delta CHANGED（2 提交/55 文件变化）建议子集已跑。
+  **发现 1 项高严重度红灯（未修）**：check.py repo scope 1448 项中
+  cli.tests.test_dev_setup_audit.test_baseline 断言 11 != 10，根因 cli/tests/test_dev_setup_audit.py:260
+  硬编码语料项目数；11-10 周检刚把 9 改成 10 并宣称恢复 0 error，两天内复发（11-03 W3 亦同类），
+  按命令 report only 未修，建议改结构性断言（D1）。一致性抽查 9 项：8 通过 / 1 部分（Run-Binding
+  状态文档与实现口径矛盾，见 D3）；config/workflows 17 yaml 无 inputs/outputs/next 回胖，A1 未复发。
+  **三条未固化的反复经验**（logs recycle 分诊，31 份新日志）：改完才跑门禁未先建基线（日志自述第三次同类问题）、
+  本地 check_tr5/validate_tr5 不校验 Confluence storage XHTML（线上发布失败而本地全绿）、新增产物未触发
+  既有结论复核 → 按 OPERATIONS 11 仅给建议，0 capture / 0 machine-config / 0 proposal 落地，待 D2 裁定。
+  提案：107 份 = 86 Implemented / 3 Approved / 18 Proposed（21 未闭合）+ 4 open action items，逐项处置见
+  报告第六节；11-10 报告已警示提案池失去分诊价值，数字未变。指标 vs 11-10 全项持平
+  （Skills 40/Workflows 16/RFC 14/Governance 69/Templates 28），变化为 63 文件内容修订而非资产增减。
+  P71 五计数 0/0/0/0/0（Inbox 空，无 discard 理由）；分母 develop 34/review 16/bugfix 0/change-impact 5 = 55
+  （vs 11-10 的 51，+4），水位 20260929-170742，快照写入 metrics/by-machine/<machine>/knowledge-runs.jsonl。
+  **待决策 3 项**：D1 结构性修基线（推荐是）/ D2 固化三条经验（推荐先做 1 条）/ D3 裁定 Run-Binding
+  状态口径（推荐独立复核后统一）。未执行 maintain-delta --record（存在未修复 ERROR，保留 11-10 基线）。
+  next_maintenance 保持 2026-11-17（on-demand 不重置周检节奏）。未提交、未 Push、未创建分支。
+  **18:05 后续（同一 run，用户授权 D1）**：已结构性修复 `cli/tests/test_dev_setup_audit.py`——删除
+  `len(results)==10` 数量硬编码，改为 `corpus_violations()` 校验三态封闭集合 + 必备参考项齐全 +
+  数量下限 + skip reason，原有 7 条逐项断言未改；新增 `TestCorpusStructure` 6 项回归。验证：模块 29/29 OK、
+  `test_desensitize` 9/9 OK、`check.py --scope repo` 33 项 **PASS 0 error / 2 warning**、
+  `--scope all` **PASS 0 error**（environment 4/4）、quick-check OK；`maintain-delta.py --record`
+  已执行（head=3f5c7ffad6b3，复检 NO_CHANGES）。首版报告 4 处机器标识命中脱敏门禁已改为
+  `<machine-id>` / `<user>`；新报告未登记 `reports/README.md` 索引的 1 条 WARN 已补登消除。
+  期间另一会话误登记 4 条 ISSUE 触发 3 个快照断言临时红灯，用户说明已安排处理，回退后复跑全绿，
+  本轮未处置。剩余待决策收敛为 D2（固化三条反复经验）/ D3（统一 Run-Binding 口径）。
 - >-
   DSH Web Plugin Extension 可行性审计专项（2026-11-06，on-demand，Scope=`deepseek-ai/deepseek-harness`
   @`fcc0ad46`/`0.2.2-rc.1` 源码级只读审计；结论 **CONDITIONAL PASS**）。**首考被拦 → 用户授权修复工具 → 重考 5/5**：
