@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** — D1–D5 已按推荐裁定；已正式登记；实施仍须通过 D5 前置并由 Project Owner 放行 |
+| Status | **Implemented**（2026-12-06）— P1–P5 已全部实施；D5 前置完成并获 Owner 放行；V4/V5 真实验证通过。范围仅 `develop`，其他工作流扩面另立提案 |
 | Type | Structural（新增最小能力目录 + 统一机器调用入口 + develop runtime 接线；不改 P79/P102 冻结契约，不新增状态系统） |
 | Author | AI Maintainer |
 | Created | 2026-12-06 |
@@ -464,4 +464,4 @@ python3 tools/aic-invoke.py --capability contract-eval --project <p> --change <c
 - `prompt-golden --check`：6/6（P5 未改提示词）；
 - `path-audit`：0 broken（新增文档块无断链）；
 - `test_completion_envelope` / `test_aic_invoke` / `test_capability_registry`：4 + 8 + 10 全通过；
-- 提交：见“记录 P5 提交 SHA”提交。
+- 提交：`242f7f7 docs(p115): 统一机器调用入口与能力目录说明 P5`。
