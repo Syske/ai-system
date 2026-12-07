@@ -11,6 +11,8 @@ description: >
   "review all skills", "check health", "find issues", "repository needs
   cleanup", or quarterly maintenance cycle starts.
   Does NOT modify assets without explicit user approval.
+produces: report
+artifact_target: reports
 ---
 
 # repository-maintainer

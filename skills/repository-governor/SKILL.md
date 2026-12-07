@@ -8,6 +8,8 @@ description: >
   repository", "check health", "find duplication", "suggest improvements",
   "run governance check", or "repository report". Does NOT modify Skills
   or content — only analyzes and reports.
+produces: report
+artifact_target: reports
 ---
 
 # repository-governor

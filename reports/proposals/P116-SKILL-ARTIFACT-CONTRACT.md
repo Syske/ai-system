@@ -248,3 +248,32 @@ M4 之前必须满足：41 个技能的 `produces` 全部显式声明（无缺�
 后者需要运行时承载（与 P115 的 machine envelope 同族），属独立议题，不在 M4 内。
 
 **验证**：`repo-lint` new 0；`check.py` PASS，0 error / 3 warning；`test_skill_artifacts_check` + `test_check_scopes` 33/33 OK。
+
+### M5 — P1 余量收口（2026-12-06 → 12-07）
+
+- **授权**：Owner 2026-12-06「开始」→「确认」→ 2026-12-07「三个都按你建议的判，加到 40 个」。
+- **起点 HEAD**：`d4cc303`。
+
+**逐个读出口条件后声明（11）**：
+
+| 技能 | produces | target | 依据 |
+|---|---|---|---|
+| `agent-debug-diagnosis` | report | project | 产物是 `.agent-insight/agent-debug-final.json`，路径由挂载方给出（SKILL.md:23/52-56） |
+| `contract-maintainer` | report | project | 脚本输出 `openspec/changes/<change>/contracts/interop_contract.yml` |
+| `spec-updater` | report | project | 写入 `specs/<service>/spec.md` + `switch_scenarios.yml` |
+| `propose-openspec` | report | project | 创建 `./openspec/changes/<name>/` 全套产物 |
+| `openspec-archive-change` | report | project | `mv openspec/changes/<name> → archive/YYYY-MM-DD-<name>` |
+| `memory-capture` | report | repo | 写 `governance/memory/drafts/…` 与 `governance/memory/<category>/coding-memory.md` |
+| `skill-author` | report | repo | 交付物是 `SKILL.md` + `references/`/`scripts/` |
+| `repository-governor` | report | reports | "Generates evolution reports"；落 `reports/` 与既有运维记录一致（Owner 裁定） |
+| `repository-maintainer` | report | reports | 巡检报告落 `reports/maintenance/MAINTENANCE-<date>.md`（Owner 裁定） |
+| `skill-benchmark-generator` | report | project | 产出 dataset items，交给项目侧数据集链路入库（Owner 裁定） |
+| `review-changes` | none | — | "Output Format" 是**呈现方式**（按 high/medium/low 分组），全文无落盘路径 |
+
+**分类纠正**：`review-changes` 由 P1 改为 C——草案阶段按"code review 会出报告"归类，实读发现它只规定怎么呈现发现，不规定写文件。
+
+**水位**：`declared 40/40`——M4 的前置条件（全部显式声明）达成。
+
+**验证**：`repo-lint` new 0；`check.py` PASS，0 error / 3 warning。
+
+**剩余边界（不变）**：`check.py` 只校验声明合规，不校验"本次运行是否真的产出了产物"；后者需运行时承载。

@@ -1,6 +1,8 @@
 ---
 name: skill-benchmark-generator
 description: 当需要针对某个具体 skill 一次性生成 routing 和 outcome 两类测试集时使用。默认必须同时补齐这两类测试集；它负责生成路由命中样本（routing）与效果评测样本（outcome），并将结果整理成可入库的数据项。不适用于评估模型通用能力或路由无关的通用查询。
+produces: report
+artifact_target: project
 ---
 
 # Skill Benchmark Generator
