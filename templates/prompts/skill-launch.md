@@ -16,6 +16,14 @@ You are about to execute a task using one or more specialized skills.
 4. Do not invent missing information; stop and ask when required input is
    unavailable.
 
+## Diagnostic Record
+
+On completion OR abort, WRITE a diagnostic record following the runtime diagnostic
+log template. A trailing `Runtime Log` block is authoritative (`run_id`,
+`diagnostic_path`); otherwise use `skill-session-<YYYYMMDD-HHMMSS>.md`.
+Keep the Run ID; never claim a machine-verified task completion; report the
+write failure explicitly if writing fails.
+
 ## Task
 
 {{task}}

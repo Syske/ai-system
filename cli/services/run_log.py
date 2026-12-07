@@ -202,10 +202,30 @@ def render_runtime_block(run):
         f"- Run ID: `{run.run_id}`\n"
         f"- Diagnostic path: `{run.diagnostic_path}`\n\n"
         "Write the per-run diagnostic Markdown to the exact path above before "
-        "declaring completion or stopping. Preserve the Run ID. If you cannot "
-        "write it, report the write failure explicitly. Do not invent machine "
-        "events or claim a machine-verified task completion.\n"
+        "declaring completion or stopping. Preserve the Run ID. Do not invent a "
+        "filename or timestamp. If you cannot write it, report the write failure "
+        "explicitly. Do not invent machine events or claim a machine-verified "
+        "task completion.\n"
     )
+
+
+_RUNTIME_BLOCK_RE = re.compile(r"(?m)^# Runtime Log[ \t]*$")
+
+
+def append_runtime_block(prompt, run):
+    """把权威 Runtime Log 块追加到 prompt 末尾，返回新字符串（不修改入参）。
+
+    纯函数：只在真实启动路径由 CLI 调用；PromptBuilder.build() 不经过这里，
+    因此 golden / --print-prompt / --answers 保持原样。重复调用不会叠加多个块，
+    始终以最后一次传入的 RunContext 为权威。
+    """
+    if not isinstance(prompt, str):
+        raise TypeError("prompt must be a string")
+    base = prompt.rstrip("\n")
+    match = _RUNTIME_BLOCK_RE.search(base)
+    if match:
+        base = base[: match.start()].rstrip("\n")
+    return base + "\n\n" + render_runtime_block(run).rstrip("\n") + "\n"
 
 
 def record_prompt_prepared(run, prompt, delivery_mode, now=None):
