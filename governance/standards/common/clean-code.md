@@ -33,6 +33,46 @@ Forbidden:
 
 ---
 
+# Existence Before Structure
+
+Before adding a module, dependency, option, config knob or abstraction, answer one
+question in writing: **does this need to exist?**
+
+Take the first option that fully works, in this order:
+
+1. It does not need to exist (nobody asked for it) — say so in one line and skip it.
+2. It already exists in this codebase — use it the way the surrounding code does.
+3. The standard library or a platform feature does it.
+4. An installed dependency does it — never add a dependency for a few lines.
+5. It fits in one line a reader understands at a glance.
+6. Only then: the minimum code that works.
+
+This is a check on **the solution**, never on the reading: trace the real flow and
+every place the change must reach first. The shortest working diff wins only once
+you know everything it touches.
+
+Never traded away for brevity: validation at trust boundaries, error handling that
+prevents data loss, security, accessibility.
+
+---
+
+# Deliberate Shortcuts
+
+A shortcut with a known limit is allowed — hiding it is not. Record it where the
+code lives, on one line:
+
+```
+// shortcut: <the limit>, <when to upgrade>
+```
+
+Example: `// shortcut: single-node lock, upgrade to distributed lock when instances > 1`.
+
+The `shortcut:` marker is a load-bearing signal for `tools/comment-lint.py`
+(`CQ-MEANINGFUL`), so the note is never deleted as dead commentary. A shortcut
+without its line is indistinguishable from an oversight.
+
+---
+
 # Class Design
 
 Every class must:

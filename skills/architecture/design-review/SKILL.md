@@ -128,6 +128,13 @@ Unnecessary layers
 
 Always recommend removing complexity first.
 
+**Existence check (before judging the shape)** — for every proposed module,
+dependency, option or abstraction, ask whether it needs to exist at all, then walk the
+rest of the ladder in `governance/standards/common/clean-code.md` §Existence Before Structure:
+already in this codebase → standard library / platform feature → installed dependency →
+one line → minimum that works. A design that adds structure without answering the
+existence question is incomplete, not "flexible".
+
 Assess module shape using the deep-module vocabulary (`vocabulary.md`):
 
 - Is each module **deep** (lots of behaviour behind a small interface), or

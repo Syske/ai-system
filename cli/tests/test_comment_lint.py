@@ -397,6 +397,11 @@ MEANINGFUL_CASES = {
         "// 审批中的单据不允许再次提交。",
         "// 状态机：CREATED → PAID → SHIPPED，不可逆。",
     ],
+    # clean-code.md §Deliberate Shortcuts：口径固定的捷径标记，本身即承重
+    "有意识的捷径": [
+        "// shortcut: 单节点锁，实例数 > 1 时换分布式锁",
+        "// shortcut: 只处理 utf-8，接入 GBK 上游时升级",
+    ],
 }
 
 # 泔水样本 —— 期望的规则 id（确定可删三类 + 不自动删两类）

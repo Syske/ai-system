@@ -61,6 +61,12 @@ Phases:
 2. Design Review — architecture consistency, layer responsibilities, dependency direction, domain boundaries
    - Grilling Method: tree-walk design decisions, one decision per turn (`AI_OPERATING_RULES` §One Decision Per Turn), codebase-first
 3. Code Review — readability, naming, complexity, duplication, error handling, logging
+   - Necessity Verification: every new module / dependency / option / abstraction must
+     answer "does this need to exist?" before its shape is judged — check against the
+     ladder in `governance/standards/common/clean-code.md` §Existence Before Structure
+     (already in this codebase → stdlib / platform → installed dependency → one line →
+     minimum that works). A feature nobody asked for is a finding, not "flexibility".
+     Recorded deliberate shortcuts must carry `shortcut: <limit>, <when to upgrade>`.
    - False Completion Detection: verify every [x] in Task Card against actual implementation
    - Return-Granularity Verification (P49): return semantics of new/changed methods — failure branches distinguishable (boolean-collapse anti-pattern → enum / reason code with user-facing mapping)?
    - Implementation-Layer Reuse Verification (P49): new methods re-invent existing
