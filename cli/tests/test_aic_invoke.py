@@ -47,6 +47,7 @@ class RejectionTests(unittest.TestCase):
         with mock.patch.object(ai.machine_calls, "invoke_gate_runner") as gate:
             code, payload = _run(["--capability", "gate-set"])
         self.assertEqual(code, 2)
+        self.assertEqual(payload["status"], "rejected")
         self.assertEqual(payload["classification"], "missing-request")
         gate.assert_not_called()
 
@@ -54,9 +55,17 @@ class RejectionTests(unittest.TestCase):
         with mock.patch.object(ai.machine_calls, "invoke_contract_eval") as ev:
             code, payload = _run(["--capability", "contract-eval", "--project", "p"])
         self.assertEqual(code, 2)
+        self.assertEqual(payload["status"], "rejected")
         self.assertEqual(payload["classification"], "missing-arguments")
         self.assertIn("change", payload["diagnostics"]["missing"])
         ev.assert_not_called()
+
+    def test_skill_artifact_requires_skill(self):
+        """P116：缺 --skill 必须在 spawn 前拒绝，不得落到判定逻辑里猜。"""
+        code, payload = _run(["--capability", "skill-artifact"])
+        self.assertEqual(code, 2)
+        self.assertEqual(payload["status"], "rejected")
+        self.assertIn("skill", payload["diagnostics"]["missing"])
 
 
 class GateEnvelopeTests(unittest.TestCase):

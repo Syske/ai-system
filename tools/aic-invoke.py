@@ -34,6 +34,13 @@ _STATUS_BY_CLASSIFICATION = {
     "eval-evidence-corrupt": "execution-failed",
     "eval-evidence-mismatch": "execution-failed",
     "eval-evidence-ambiguous": "execution-failed",
+    "artifact-found": "completed",
+    "artifact-not-applicable": "completed",
+    "no-artifact-produced": "not-satisfied",
+    "no-change-produced": "not-satisfied",
+    "skill-unknown": "rejected",
+    "missing-artifact-path": "rejected",
+    "missing-workdir": "rejected",
 }
 _EXIT_BY_STATUS = {
     "completed": 0,
@@ -100,6 +107,21 @@ def _dispatch(capability, args):
             srcs=args.src,
         )
 
+    if capability == "skill-artifact":
+        if not args.skill:
+            return _reject(capability, "missing-arguments",
+                           {"reason": "skill-artifact requires --skill",
+                            "missing": ["skill"]})
+        from cli.services import artifacts as artifacts_service
+
+        outcome = artifacts_service.verify_skill_artifact(
+            args.skill, path=args.path, workdir=args.workdir)
+        classification = outcome["classification"]
+        exit_code = _EXIT_BY_STATUS.get(
+            _STATUS_BY_CLASSIFICATION.get(classification, "execution-failed"), 2)
+        return {"classification": classification, "exit_code": exit_code,
+                "diagnostics": outcome["diagnostics"]}
+
     return _reject(capability, "unknown-capability",
                    {"reason": "capability not implemented by this entrypoint"})
 
@@ -117,6 +139,9 @@ def _build_parser():
     parser.add_argument("--phase")
     parser.add_argument("--workspace")
     parser.add_argument("--src", action="append", default=[])
+    parser.add_argument("--skill", help="skill-artifact: skill name under skills/")
+    parser.add_argument("--path", help="skill-artifact: artifact path (dir or file)")
+    parser.add_argument("--workdir", help="skill-artifact: git working tree for produces=code")
     return parser
 
 
@@ -142,11 +167,17 @@ def main(argv=None):
                          {"reason": "status=%s" % entry.get("status")})
     else:
         raw = _dispatch(args.capability, args)
-        classification = raw.get("classification", "execution-failed")
-        status = _STATUS_BY_CLASSIFICATION.get(classification, "execution-failed")
-        evidence_ref = (raw.get("diagnostics") or {}).get("audit_path")
-        result = _envelope(args.capability, status, classification, result=raw,
-                           evidence_ref=evidence_ref)
+        if "status" in raw:
+            # _dispatch 内的提前拒绝已返回完整信封，不得再按 classification 二次
+            # 映射——否则 missing-arguments 会被兜底成 execution-failed，掩盖
+            # 「spawn 前拒绝」语义（P115 §映射：拒绝→rejected）。
+            result = raw
+        else:
+            classification = raw.get("classification", "execution-failed")
+            status = _STATUS_BY_CLASSIFICATION.get(classification, "execution-failed")
+            evidence_ref = (raw.get("diagnostics") or {}).get("audit_path")
+            result = _envelope(args.capability, status, classification, result=raw,
+                               evidence_ref=evidence_ref)
 
     print(json.dumps(result, ensure_ascii=False))
     return _EXIT_BY_STATUS.get(result["status"], 2)

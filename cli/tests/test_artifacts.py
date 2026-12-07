@@ -86,6 +86,7 @@ class NameValidationTests(unittest.TestCase):
 
 
 class CommandLineTests(unittest.TestCase):
+
     def _run(self, *argv):
         proc = subprocess.run([sys.executable, str(CLI)] + list(argv),
                               capture_output=True, timeout=120)
@@ -106,6 +107,90 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertEqual(out, "")
             self.assertIn("domain", err)
+
+
+def _add_skill(root, name, produces, target=None):
+    lines = ["name: %s" % name, "produces: %s" % produces]
+    if target:
+        lines.append("artifact_target: %s" % target)
+    path = Path(root) / "skills" / name / "SKILL.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("---\n%s\n---\n\n# %s\n" % ("\n".join(lines), name), encoding="utf-8")
+
+
+def _git(args, cwd):
+    import subprocess
+
+    subprocess.run(["git"] + args, cwd=str(cwd), check=True,
+                   capture_output=True, text=True)
+
+
+class VerifyTests(unittest.TestCase):
+    """「这次运行到底有没有产物」——闭合分类 + 不误报。"""
+
+    def test_report_with_empty_dir_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            _add_skill(root, "demo", "report", "artifacts")
+            session = Path(tmp) / "session"
+            session.mkdir()
+            out = artifacts.verify_skill_artifact("demo", path=str(session), root=root)
+        self.assertEqual("no-artifact-produced", out["classification"])
+
+    def test_report_with_content_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            _add_skill(root, "demo", "report", "artifacts")
+            session = Path(tmp) / "session"
+            session.mkdir()
+            (session / "report.md").write_text("# r\n", encoding="utf-8")
+            out = artifacts.verify_skill_artifact("demo", path=str(session), root=root)
+        self.assertEqual("artifact-found", out["classification"])
+
+    def test_report_without_path_is_input_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            _add_skill(root, "demo", "report", "reports")
+            out = artifacts.verify_skill_artifact("demo", root=root)
+        self.assertEqual("missing-artifact-path", out["classification"])
+
+    def test_code_with_clean_tree_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            _add_skill(root, "demo", "code")
+            wd = Path(tmp) / "work"
+            wd.mkdir()
+            _git(["init", "-q"], wd)
+            (wd / "a.txt").write_text("x\n", encoding="utf-8")
+            _git(["add", "."], wd)
+            _git(["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-qm", "init"], wd)
+            out = artifacts.verify_skill_artifact("demo", workdir=str(wd), root=root)
+        self.assertEqual("no-change-produced", out["classification"])
+
+    def test_code_with_changes_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            _add_skill(root, "demo", "code")
+            wd = Path(tmp) / "work"
+            wd.mkdir()
+            _git(["init", "-q"], wd)
+            (wd / "a.txt").write_text("x\n", encoding="utf-8")
+            (wd / "b.txt").write_text("y\n", encoding="utf-8")
+            out = artifacts.verify_skill_artifact("demo", workdir=str(wd), root=root)
+        self.assertEqual("artifact-found", out["classification"])
+
+    def test_none_is_not_applicable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            _add_skill(root, "demo", "none")
+            out = artifacts.verify_skill_artifact("demo", root=root)
+        self.assertEqual("artifact-not-applicable", out["classification"])
+
+    def test_unknown_skill_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_root(tmp)
+            out = artifacts.verify_skill_artifact("no-such-skill", root=root)
+        self.assertEqual("skill-unknown", out["classification"])
 
 
 if __name__ == "__main__":

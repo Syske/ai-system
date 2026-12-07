@@ -10,6 +10,9 @@ version: 1
 #
 # P2 起 entrypoint 统一指向 aic-invoke.py；旧 gate-invoke.py 保留为兼容入口，
 # 不再出现在文档化生产路径。result_shape 统一为 machine-envelope-v1。
+#
+# P116 起新增 skill-artifact：回答「这次技能运行到底有没有产物」，
+# 与 gate-set / contract-eval 并列，不在判定器内部扩张。
 
 capabilities:
   - id: gate-set
@@ -47,5 +50,23 @@ capabilities:
     canonical_sources:
       - workflows/develop.md
       - tools/contract-eval.py
+    deprecated_entries: []
+    certainty: machine
+
+  # P116 M4 的运行时那半：技能产出校验。判「这次运行有没有产物」，
+  # 不判「产物对不对」（质量属 review）。分类闭合集合见 cli/services/artifacts.py。
+  - id: skill-artifact
+    status: available
+    entrypoint: tools/aic-invoke.py
+    parameters:
+      required:
+        - skill
+      optional:
+        - path
+        - workdir
+    result_shape: machine-envelope-v1
+    canonical_sources:
+      - reports/proposals/P116-SKILL-ARTIFACT-CONTRACT.md
+      - cli/services/artifacts.py
     deprecated_entries: []
     certainty: machine

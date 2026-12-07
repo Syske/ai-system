@@ -75,3 +75,126 @@ def new_session(domain, descriptor=None, root=None, environment=None, create=Tru
     if create:
         target.mkdir(parents=True, exist_ok=True)
     return target
+
+
+# --------------------------------------------------------------------------
+# 产出校验（P116 M4 的运行时那半）：声明说"该有产物"，这里回答"这次到底有没有"
+# -------------------------------------------------------------------------
+
+
+def _skill_meta(skill, root):
+    """按技能名找 SKILL.md 并解析 frontmatter；找不到返回 None，无 frontmatter 返回 {}。"""
+    skills_dir = Path(root) / "skills"
+    if not skills_dir.is_dir():
+        return None
+    for candidate in sorted(skills_dir.rglob("SKILL.md")):
+        if candidate.parent.name != skill:
+            continue
+        text = candidate.read_text(encoding="utf-8", errors="replace")
+        if not text.startswith("---"):
+            return {}
+        end = text.find("\n---", 3)
+        if end < 0:
+            return {}
+        return load_yaml_text(text[3:end])
+    return None
+
+
+def load_yaml_text(block):
+    import yaml
+
+    try:
+        data = yaml.safe_load(block) or {}
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _empty_dir(path):
+    for child in path.rglob("*"):
+        if child.is_file() and child.stat().st_size > 0:
+            return False
+    return True
+
+
+def verify_skill_artifact(skill, path=None, workdir=None, root=None):
+    """校验一次技能运行是否产出了它声明的产物。
+
+    返回 `{classification, diagnostics}`——分类是**闭合集合**，由调用方映射状态：
+
+        artifact-found          产物存在且非空        → completed
+        artifact-not-applicable 声明为 none / 未声明  → completed
+        no-artifact-produced    report 类但无产物     → not-satisfied
+        no-change-produced      code 类但工作树干净   → not-satisfied
+        skill-unknown           技能不存在            → rejected
+        missing-artifact-path   report 类未给 --path  → rejected
+        missing-workdir         code 类未给 --workdir → rejected
+
+    只判"有没有"，不判"对不对"：产物质量属于 review，不属于本函数。
+    """
+    ai_root = Path(root) if root is not None else env_service.ai_system_root()
+    meta = _skill_meta(skill, ai_root)
+    if meta is None:
+        return {"classification": "skill-unknown",
+                "diagnostics": {"skill": skill, "reason": "no SKILL.md found"}}
+
+    produces = meta.get("produces")
+    target = meta.get("artifact_target")
+
+    if produces in (None, "none"):
+        return {"classification": "artifact-not-applicable",
+                "diagnostics": {"skill": skill, "produces": produces,
+                                "reason": "undeclared" if produces is None else "none"}}
+
+    if produces == "code":
+        if not workdir:
+            return {"classification": "missing-workdir",
+                    "diagnostics": {"skill": skill, "produces": "code",
+                                    "reason": "code skills need --workdir"}}
+        wd = Path(workdir)
+        if not wd.is_dir():
+            return {"classification": "missing-workdir",
+                    "diagnostics": {"skill": skill, "workdir": str(wd),
+                                    "reason": "not a directory"}}
+        import subprocess
+
+        proc = subprocess.run(["git", "-C", str(wd), "status", "--porcelain"],
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            return {"classification": "missing-workdir",
+                    "diagnostics": {"skill": skill, "workdir": str(wd),
+                                    "reason": "not a git working tree",
+                                    "detail": (proc.stderr or "")[-300:]}}
+        changed = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+        if not changed:
+            return {"classification": "no-change-produced",
+                    "diagnostics": {"skill": skill, "workdir": str(wd),
+                                    "reason": "git status is clean"}}
+        return {"classification": "artifact-found",
+                "diagnostics": {"skill": skill, "produces": "code",
+                                "changed_paths": len(changed)}}
+
+    # report
+    if not path:
+        return {"classification": "missing-artifact-path",
+                "diagnostics": {"skill": skill, "produces": "report",
+                                "artifact_target": target,
+                                "reason": "report skills need --path"}}
+    target_path = Path(path)
+    if not target_path.exists():
+        return {"classification": "no-artifact-produced",
+                "diagnostics": {"skill": skill, "path": str(target_path),
+                                "reason": "path does not exist"}}
+    if target_path.is_dir():
+        if _empty_dir(target_path):
+            return {"classification": "no-artifact-produced",
+                    "diagnostics": {"skill": skill, "path": str(target_path),
+                                    "reason": "directory holds no non-empty file"}}
+    elif target_path.stat().st_size == 0:
+        return {"classification": "no-artifact-produced",
+                "diagnostics": {"skill": skill, "path": str(target_path),
+                                "reason": "file is empty"}}
+
+    return {"classification": "artifact-found",
+            "diagnostics": {"skill": skill, "produces": "report",
+                            "artifact_target": target, "path": str(target_path)}}

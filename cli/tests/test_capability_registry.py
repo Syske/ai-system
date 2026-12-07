@@ -70,7 +70,7 @@ class RealRegistryTests(unittest.TestCase):
         data = cr.load_registry()
         self.assertEqual(data["version"], 1)
         ids = [entry["id"] for entry in data["capabilities"]]
-        self.assertEqual(ids, ["gate-set", "contract-eval"])
+        self.assertEqual(ids, ["gate-set", "contract-eval", "skill-artifact"])
 
     def test_gate_set_points_at_unified_entry(self):
         entry = cr.get_capability("gate-set")
@@ -88,6 +88,14 @@ class RealRegistryTests(unittest.TestCase):
             ["project", "change", "task", "workflow", "phase"],
         )
         self.assertIn("src", entry["parameters"]["optional"])
+
+    def test_skill_artifact_declares_required_inputs(self):
+        """P116：产出校验能力只要求 skill，落点参数按 produces 类型给。"""
+        entry = cr.get_capability("skill-artifact")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["parameters"]["required"], ["skill"])
+        self.assertIn("path", entry["parameters"]["optional"])
+        self.assertIn("workdir", entry["parameters"]["optional"])
 
     def test_unknown_capability_is_not_guessed(self):
         self.assertIsNone(cr.get_capability("not-a-capability"))

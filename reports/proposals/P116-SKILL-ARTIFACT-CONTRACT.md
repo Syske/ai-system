@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** — Owner 2026-12-06 批准实施，M1 进行中 |
+| Status | **Implemented**（2026-12-07）— M1–M5 声明面 40/40 完成；运行时校验（M6/P0）落地：`tools/artifacts.py verify` + `skill-artifact` capability。不改判据链、不扩工作流 |
 | Type | Structural（新增技能 frontmatter 字段 + 一条产物校验 + 目录来源收口；不改技能执行语义、不改 P79 判据） |
 | Author | AI Maintainer |
 | Created | 2026-12-06 |
@@ -276,4 +276,42 @@ M4 之前必须满足：41 个技能的 `produces` 全部显式声明（无缺�
 
 **验证**：`repo-lint` new 0；`check.py` PASS，0 error / 3 warning。
 
-**剩余边界（不变）**：`check.py` 只校验声明合规，不校验"本次运行是否真的产出了产物"；后者需运行时承载。
+**剩余边界（已由 M6 补齐）**：`check.py` 只校验声明合规，不校验"本次运行是否真的产出了产物"；
+后者由 M6 的 `tools/artifacts.py verify` 承载（2026-12-07）。
+
+### M6 — 运行时产出校验（2026-12-07，P0）
+
+补齐 M4/M5 反复声明的「运行时那半」：沿用 P115 的 machine envelope 回答
+「这一次运行到底有没有产物」，不新建状态系统、不进判据链。
+
+**落地（三个面）**：
+
+| 面 | 位置 | 内容 |
+|---|---|---|
+| 判定 | `cli/services/artifacts.py` → `verify_skill_artifact()` | 读技能 frontmatter 的 `produces`，返回闭合分类 `{classification, diagnostics}`；只判「有没有」，不判「对不对」（质量属 review） |
+| 命令 | `tools/artifacts.py verify <skill> [--path …\|--workdir …]` | exit `0`=有产物（或声明 none）· `1`=无产物 · `2`=输入错误；`--json` 输出分类 |
+| 能力 | `config/capability-registry.yaml` → `skill-artifact` | 第 3 条 capability，entrypoint 指向 `aic-invoke.py`，与 `gate-set` / `contract-eval` 并列 |
+
+**分类 → 状态**（`aic-invoke.py`）：`artifact-found` / `artifact-not-applicable`
+→ `completed`；`no-artifact-produced` / `no-change-produced` → `not-satisfied`；
+`skill-unknown` / `missing-artifact-path` / `missing-workdir` → `rejected`。
+
+**顺带修正（P115 入口）**：`aic-invoke.py` 的 `main()` 原先把 `_dispatch` 内
+`_reject()` 返回的完整信封当成判定结果二次映射，`missing-arguments` 等
+classification 不在映射表 → 兜底成 `execution-failed`，掩盖「spawn 前拒绝」。
+M6 令完整信封直接透传，`_reject` 一律 `rejected`（P115 §映射本意）；
+`test_aic_invoke.py` 三条拒绝用例补 `status == rejected` 断言固化。
+
+**验证**：
+
+- `tools/artifacts.py verify` 端到端 5 例：report 空目录→`no-artifact-produced`(1) ·
+  report 有产物→`artifact-found`(0) · code 干净工作树→`no-change-produced`(1) ·
+  none→`artifact-not-applicable`(0) · 未知技能→`skill-unknown`(2)；
+- `aic-invoke --capability skill-artifact`（缺产物）→ `not-satisfied` + `certainty=machine` + rc=1；
+  缺 `--skill` → `rejected` + rc=2；
+- 单测 `test_artifacts` / `test_aic_invoke` / `test_capability_registry` 共 36 项 OK；
+- `python3 tools/check.py`：**PASS，0 error / 3 warning**（3 warning 均为既有 open proposals）；
+  `skill-artifacts` 检查 `declared 40/40`。
+
+**边界（不变）**：仍不进入 `contract-eval._CRITERIA` / 工作流 `pass_criterion`；
+不判产物质量；不校验产物是否属于「本次任务」——由调用方给出 `--path` / `--workdir`。
