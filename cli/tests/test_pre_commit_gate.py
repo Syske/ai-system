@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -75,6 +76,18 @@ class TestRunChecks(unittest.TestCase):
         blocked, lines = run_checks(REPO_ROOT, [])
         self.assertFalse(blocked)
         self.assertEqual(lines, [])
+
+    def test_explicit_contract_files_cover_unstaged_edits(self):
+        with mock.patch("pre_commit_gate._run", return_value=(0, "")) as run:
+            blocked, lines = run_checks(
+                REPO_ROOT, ["workflows/develop.md"], [],
+                ["workflows/develop.md"], [],
+                contract_files=["workflows/develop.md"],
+            )
+        self.assertFalse(blocked)
+        self.assertEqual([], lines)
+        contract_call = run.call_args_list[1].args[1]
+        self.assertIn("workflows/develop.md", contract_call)
 
     @unittest.skipUnless(_git_repo_available(), "git work tree required")
     def test_clean_repo_not_blocked(self):

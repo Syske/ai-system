@@ -48,11 +48,14 @@ Scaffold a new command: **first assess whether the command is necessary** (layer
 8. **Validate**
 
    ```bash
+   python3 tools/check.py --profile=change
    python3 tools/check.py
-   python3 tools/repo-lint.py --repo-root .
    ```
 
-   check.py verifies `aic-` prefix, kebab-case, no `opsx-` remnants, menu referential integrity, i18n keys, prompt build, and wizard field resolution. Exit `0` before finishing.
+   This scaffold changes command/menu/i18n structure: run the fast `change`
+   profile for immediate feedback, then the default `full` profile for prompt
+   build, wizard resolution, tests, and complete integrity. Both must exit `0`
+   before finishing.
 
 **Output**
 
@@ -62,7 +65,7 @@ Scaffold a new command: **first assess whether the command is necessary** (layer
 - 用户确认结果（新建 / 扩展现有 / 取消）
 - 生成文件清单（cli/commands/aic-<name>.md）
 - 菜单 / i18n / hooks 注册待办
-- 校验结果（check.py / repo-lint.py）
+- 校验结果（check.py change / full）
 
 **Guardrails**
 
@@ -70,4 +73,4 @@ Scaffold a new command: **first assess whether the command is necessary** (layer
 - Scaffold is non-destructive: never overwrites existing command files.
 - Commands stay thin prompt-builders (OPERATIONS §1.10); logic belongs to tools or skills, not the command definition.
 - Structural changes to existing commands still require OPERATIONS §12 change management.
-- Run `python3 tools/check.py` and `python3 tools/repo-lint.py --repo-root .` before finishing; both must exit 0.
+- Run `python3 tools/check.py --profile=change` for fast feedback and `python3 tools/check.py` for full structural validation before finishing; both must exit 0.

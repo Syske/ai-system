@@ -233,8 +233,13 @@ def desensitize_check(files):
     return lines
 
 
-def run_checks(repo_root, files, memory_files=None, staged_all=None, code_files=None):
-    """Run all staged-file gates. Returns (blocked, lines)."""
+def run_checks(repo_root, files, memory_files=None, staged_all=None, code_files=None,
+               contract_files=None):
+    """Run all staged-file gates. Returns (blocked, lines).
+
+    contract_files lets the change profile check unstaged contract edits too;
+    None preserves the pre-commit behavior (staged Markdown/YAML only).
+    """
 
     blocked = False
     lines = []
@@ -256,8 +261,9 @@ def run_checks(repo_root, files, memory_files=None, staged_all=None, code_files=
             lines.append(NO_VERIFY_HINT)
 
         # 2. workflow ↔ runtime 契约一致性
-        staged = [p for p in staged_files(repo_root, None)
-                  if p.endswith((".md", ".yaml"))]
+        staged = ([p for p in staged_files(repo_root, None)
+                   if p.endswith((".md", ".yaml"))]
+                  if contract_files is None else contract_files)
         code, out = _run(
             repo_root,
             [sys.executable, "tools/check-contract.py",

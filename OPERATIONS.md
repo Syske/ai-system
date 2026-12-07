@@ -642,14 +642,21 @@ Checks:
 
 # 11. System Integrity Check (check.py)
 
-After any ai-system modification, run the integrity gate:
+`check.py` has two execution profiles over the same check registry. The
+profile controls cost and timing; P112 `--scope` continues to control the
+Repository / Environment dependency boundary.
 
-```text
-python3 tools/check.py
-```
+| Profile | When | Command | Execution |
+|----|----|----|----|
+| `change` | After an ordinary edit; before staging/committing | `python3 tools/check.py --profile=change` | Read-only; current changed/untracked files plus 15 fast static checks; no full tests, prompt build, wizard dry-run, or environment checks |
+| `full` (default) | Structural changes, merge/release, periodic operations | `python3 tools/check.py` | Complete P112 `all` gate, including tests, build/wizard smoke, and environment checks |
 
-It must exit `0` before committing/merging. It verifies the system still
-runs and the configuration is consistent:
+`change` must exit `0` before an ordinary commit. Structural changes and
+merge/release must also pass `full`; a `change` pass is not a substitute.
+Both profiles fail closed: exit `1` means fix before proceeding, exit `2`
+means invalid arguments (for example `change` with a non-repo scope).
+
+The full gate verifies:
 
 * All Python sources compile and CLI modules import
 * `config/menu.yaml` structure and referential integrity (sections, icons,
@@ -661,8 +668,9 @@ runs and the configuration is consistent:
   without a TTY (catches menu/config errors that would block `aic`)
 * `tools/repo-lint.py` runs with zero BLOCKER/ERROR
 
-Failure (exit `1`) means the system may be unrunnable after the change —
-fix before proceeding.
+The change profile reuses the pre-commit language/contract/security gates for
+the current change set and keeps only fast repository checks in `check.py`.
+It does not update maintenance state, baselines, or report indexes.
 
 ---
 
@@ -675,7 +683,7 @@ All structural changes MUST follow:
 3. Review
 4. Approve
 5. Implement
-6. Validate (repo-lint.py)
+6. Validate (`check.py --profile=change`, then full `check.py`)
 7. Report
 
 No direct structural changes allowed without review.

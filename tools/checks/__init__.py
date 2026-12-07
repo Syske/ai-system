@@ -1,5 +1,7 @@
 """Integrity check submodules aggregated into a single runnable gate."""
 
+import subprocess
+
 from .base import Checker, ROOT
 from .adr import check_adr
 from .bugfix_modes import check_bugfix_modes, check_bugfix_modes_providers
@@ -50,6 +52,69 @@ from .workflow import (
 SCOPES = ("repo", "environment", "all")
 # 兼容别名：`--lane=a|b|all` 曾对外发布，保留映射，不破坏既有调用。
 LEGACY_LANE_ALIASES = {"a": "repo", "b": "environment", "all": "all"}
+
+# 执行档位与 P112 依赖分类正交：full 保留全部检查，change 只做快速变更反馈。
+PROFILES = ("change", "full")
+CHANGE_CHECK_NAMES = (
+    "config_yaml",
+    "compile",
+    "imports",
+    "tuple_return_arity",
+    "tests_collected",
+    "commands",
+    "outputs_convention",
+    "path_audit",
+    "tools_readme",
+    "workflow_command_audit",
+    "protected_paths",
+    "adr",
+    "phase_contract",
+    "reports_scope",
+    "skill_artifacts",
+)
+
+
+def changed_files(root=ROOT):
+    """Return changed tracked files plus untracked files, relative to root.
+
+    change 档需要真实的 Git 工作树；无法取得变更集时返回 None，由调用方
+    fail-closed，而不是把“不知道改了什么”当成空变更通过。
+    """
+
+    commands = (
+        ["git", "diff", "--name-only", "-z", "--diff-filter=ACMR"],
+        ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"],
+        ["git", "ls-files", "--others", "--exclude-standard", "-z"],
+    )
+    files = set()
+    for command in commands:
+        result = subprocess.run(
+            command, cwd=root, capture_output=True, check=False,
+        )
+        if result.returncode != 0:
+            return None
+        files.update(
+            item for item in result.stdout.decode("utf-8", errors="replace").split("\0")
+            if item
+        )
+    return sorted(files)
+
+
+def _change_preflight(c, files):
+    """Reuse the pre-commit gates for the current change set (no writes)."""
+
+    from pre_commit_gate import CODE_RE, MEMORY_RE, ZONE_RE, run_checks
+
+    zone = [rel for rel in files if ZONE_RE.match(rel)]
+    memory = [rel for rel in files if MEMORY_RE.match(rel)]
+    code = [rel for rel in files if CODE_RE.match(rel)]
+    contracts = [rel for rel in files if rel.endswith((".md", ".yaml"))]
+    blocked, lines = run_checks(
+        ROOT, zone, memory, files, code, contract_files=contracts,
+    )
+    for line in lines:
+        c.error(f"change-preflight: {line}")
+    return blocked
 
 
 def _entries(workflows, commands):
@@ -127,17 +192,21 @@ def _entries(workflows, commands):
     ]
 
 
-def run_all(scope="all", entries=None):
-    """按 scope 执行（repo / environment / all；`--lane` 为兼容别名）。
+def run_all(scope="all", entries=None, profile="full"):
+    """按 scope 与 profile 执行；裸调用保持 full + all 的既有行为。
 
     `entries` 仅用于测试注入（默认按 `_entries()` 构建 34 条真实条目），
-    生产调用不传。
+    生产调用不传。change 档只接受 repo scope，并额外执行变更文件预检。
     """
 
     scope = LEGACY_LANE_ALIASES.get(scope, scope)
 
     if scope not in SCOPES:
         raise ValueError(f"unknown scope: {scope!r} (expected one of {SCOPES})")
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile: {profile!r} (expected one of {PROFILES})")
+    if profile == "change" and scope != "repo":
+        raise ValueError("change profile only supports --scope=repo")
 
     c = Checker()
 
@@ -145,6 +214,20 @@ def run_all(scope="all", entries=None):
 
     if entries is None:
         entries = _entries(workflows, commands)
+
+    if profile == "change":
+        files = changed_files()
+        if files is None:
+            c.error("change profile requires a readable Git working tree")
+            files = []
+        else:
+            _change_preflight(c, files)
+        entries = [(name, legs) for name, legs in entries
+                   if name in CHANGE_CHECK_NAMES]
+        print(f"[INFO] profile=change: changed_files={len(files)} "
+              f"static_items={len(entries)} (full tests deferred)")
+    else:
+        print("[INFO] profile=full: complete integrity gate")
 
     scopes = ("repo", "environment") if scope == "all" else (scope,)
 

@@ -77,11 +77,14 @@ ai-system/
 ## 常用命令
 
 ```shell
-# 系统完整性门禁 — 修改后必跑
+# 日常修改后的轻量变更反馈（只读，不跑全量单测）
+python3 tools/check.py --profile=change
+
+# 结构性改动、合并/发布、定期运维前的完整门禁（默认 full + all）
 python3 tools/check.py
 
-# 规范校验（命名 / 结构）
-python3 tools/repo-lint.py --repo-root .
+# 单文件规范校验（命名 / 结构，可选）
+python3 tools/repo-lint.py --repo-root . --files <file>
 
 # 路径引用审计
 python3 tools/path-audit.py
@@ -106,8 +109,9 @@ python3 tools/dependency-graph.py --repo-root .
 
 1. **阅读 `governance/repo-lint.md`** — 了解命名规则与校验流程。
 2. **遵循 `rfc/` 规范** — RFC-0001（架构）、RFC-0002（skill）、RFC-0003（workflow）、RFC-0004（playbook）。
-3. **运行 `python3 tools/repo-lint.py --repo-root .` 与 `python3 tools/check.py`** —
-   结构性改动前必须通过（BLOCKER / ERROR 清零）。
+3. **按变更类型选择检查档位** — 日常修改运行
+   `python3 tools/check.py --profile=change`；结构性改动、合并/发布前运行
+   `python3 tools/check.py`（full）。两档都必须 BLOCKER / ERROR 清零。
 4. **改动架构时更新 `reports/`** 中的架构状态。
 5. **保持工作区产物向后兼容**（`openspec/`、`.opencode/`、`.pi/`）——这些由平台管理，勿在此修改。
 

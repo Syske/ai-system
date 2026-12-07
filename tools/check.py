@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 r"""check.py — System integrity + runnability gate (thin entrypoint).
 
-Run after any ai-system modification:
+Choose an execution profile after an ai-system modification:
 
-    python tools/check.py                      # 等价 --scope=all（默认）
-    python tools/check.py --scope=repo         # Repository 检查
-    python tools/check.py --scope=environment  # Environment 检查
+    python tools/check.py --profile=change     # 日常变更反馈（默认 repo scope）
+    python tools/check.py                      # 等价 --profile=full --scope=all
+    python tools/check.py --profile=full --scope=repo
+    python tools/check.py --profile=full --scope=environment
+
+change 档复用现有检查注册表与 pre-commit 增量门禁，只读、不跑全量单测；
+full 档保留 P112 的完整 Repository / Environment 检查。
 
 P112：34 条检查按**依赖边界**分为两个 scope（依赖分类，不是执行阶段，也不是
 质量等级；`environment` 不代表重要性更低）：
@@ -60,6 +64,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="System integrity + runnability gate (P112 scopes).",
     )
+    parser.add_argument(
+        "--profile",
+        choices=("change", "full"),
+        default="full",
+        help="change = fast read-only change feedback; full = complete integrity "
+             "gate (default)",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--scope",
@@ -77,9 +88,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     scope = args.scope or {"a": "repo", "b": "environment"}.get(
-        args.lane, "all"
+        args.lane, "repo" if args.profile == "change" else "all"
     )
-    return run_all(scope=scope)
+    if args.profile == "change" and scope != "repo":
+        parser.error("--profile=change only supports --scope=repo")
+    return run_all(scope=scope, profile=args.profile)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ Automated governance tooling for the AI repository.
 
 | Tool | Purpose |
 |------|---------|
-| `check.py` | System integrity + runnability gate（**34 条检查**，P112 分 scope；每次改动后运行）—— **scope = 依赖分类，不是阶段/质量等级**：`--scope=repo`（Repository：依赖仓库可携带、可复现的内容，干净 clone 副本应 **0 error**）· `--scope=environment`（Environment：依赖仓库之外的运行环境、工作区资源或机器状态，依赖缺失时该腿 **SKIP(原因)**）· `--scope=all`（默认，与裸调用等价）· `--lane=a|b|all` 为兼容别名（a→repo，b→environment）；SKIP 不计 PASS 也不计 FAIL，每层统计与汇总行显式给出 executed/skipped。含 P72 受保护路径检测（`checks/protected_paths.py`：受保护路径缺失/被删=ERROR，仓库内出现运行时态=WARN） |
+| `check.py` | System integrity + runnability gate（**34 条检查**，P112 分 scope；`--profile=change` 为日常只读快档，裸调用为 full）—— **scope = 依赖分类，不是阶段/质量等级**：`--scope=repo`（Repository：依赖仓库可携带、可复现的内容，干净 clone 副本应 **0 error**）· `--scope=environment`（Environment：依赖仓库之外的运行环境、工作区资源或机器状态，依赖缺失时该腿 **SKIP(原因)**）· `--scope=all`（默认，与裸调用等价）· `--lane=a|b|all` 为兼容别名（a→repo，b→environment）；SKIP 不计 PASS 也不计 FAIL，每层统计与汇总行显式给出 executed/skipped。含 P72 受保护路径检测（`checks/protected_paths.py`：受保护路径缺失/被删=ERROR，仓库内出现运行时态=WARN） |
 | `pre_commit_gate.py` | Pre-commit gate Python 主体（.githooks/pre-commit 薄 shim exec 之）——staged 命中 templates/runtime/ + workflows/ 时跑语言检查（repo-lint --files）+ 契约一致性（check-contract）；staged memory 跑 memory 语言检查；所有 staged 文件跑 secret/injection；staged `cli/`、`tools/` Python 文件跑 Rule 2 新增行语言门禁；跨平台、可单测；exit 0=过 1=拦 |
 | `checks/comment_language.py` | Python 注释语言 Rule 2 的共享检测与 unified diff 新增行解析（供 `repo-lint.py` 全量 WARN 与 `pre_commit_gate.py` staged 增量拦截共用） |
 | `check-contract.py` | Pre-commit contract-consistency subset（workflow ↔ runtime outputs / frontmatter outputs.base）——薄入口，供 .githooks/pre-commit 在 staged 命中 workflows/ 或 templates/runtime/ 时快速拦截漂移（不含 unittest / repo-lint / path-audit）；exit 0=一致 1=漂移 |
@@ -86,13 +86,17 @@ frontmatter 的 `produces`（`cli/services/artifacts.py`）；只判「这次运
 Run order after a change:
 
 ```text
-python3 tools/repo-lint.py --repo-root .   # structural + language checks (Rule 1-3)
-python3 tools/path-audit.py
-python3 tools/check.py                     # integrity gate (re-runs repo-lint internally)
+python3 tools/check.py --profile=change     # ordinary edits: fast, read-only feedback
+python3 tools/check.py                     # structural / merge / release: full gate
 ```
 
-**Language checks are mandatory on every change** — `repo-lint.py`
-`check_language` (LANGUAGE_CONVENTION Rule 1-3) runs in the first step of
-this sequence, is re-run by `check.py` (`check_repo_lint`), and is also a
-standalone CI step. A change that introduces a language violation fails all
-three gates.
+`change` reuses the pre-commit language/contract/security gates for changed
+files and runs 15 fast repository checks from the same registry. It omits
+full tests, prompt build, wizard dry-run, and environment checks; it does not
+write maintenance state or baselines. Bare `check.py` remains the complete
+`full + all` gate for backward compatibility.
+
+**Language checks are mandatory on every change** — the `change` preflight
+reuses `repo-lint.py` on changed files; `full` re-runs the complete
+`check_repo_lint` item. A change that introduces a language violation fails
+the applicable gate.

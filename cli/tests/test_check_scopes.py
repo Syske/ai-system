@@ -16,12 +16,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
-from checks import SCOPES, _entries, run_all  # noqa: E402
+import check as check_entry  # noqa: E402
+import checks as checks_module  # noqa: E402
+from checks import CHANGE_CHECK_NAMES, PROFILES, SCOPES, _entries, run_all  # noqa: E402
 from checks.base import Checker  # noqa: E402
 from checks import misc  # noqa: E402
 from checks.issue_pointers import (  # noqa: E402
@@ -31,10 +34,10 @@ from checks.issue_pointers import (  # noqa: E402
 from checks.workflow import discover  # noqa: E402
 
 
-def _run(scope, entries):
+def _run(scope, entries, profile="full"):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        code = run_all(scope=scope, entries=entries)
+        code = run_all(scope=scope, entries=entries, profile=profile)
     return code, buf.getvalue()
 
 
@@ -70,6 +73,16 @@ class TestRegistry(unittest.TestCase):
 
     def test_scopes_constant(self):
         self.assertEqual(("repo", "environment", "all"), SCOPES)
+
+    def test_profiles_constant(self):
+        self.assertEqual(("change", "full"), PROFILES)
+
+    def test_change_profile_is_a_subset_without_heavy_checks(self):
+        names = {name for name, _ in self.entries}
+        self.assertTrue(set(CHANGE_CHECK_NAMES) <= names)
+        self.assertNotIn("cli_tests", CHANGE_CHECK_NAMES)
+        self.assertNotIn("build", CHANGE_CHECK_NAMES)
+        self.assertNotIn("wizard_dry_run", CHANGE_CHECK_NAMES)
 
 
 class TestScopeSelection(unittest.TestCase):
@@ -118,6 +131,50 @@ class TestScopeSelection(unittest.TestCase):
         entries, _ = self._entries()
         with self.assertRaises(ValueError):
             _run("z", entries)
+
+
+class TestProfileSelection(unittest.TestCase):
+
+    def _entries(self):
+        calls = []
+
+        def make(tag):
+            def fn(c):
+                calls.append(tag)
+            return fn
+
+        return [
+            (name, {"repo": make(name)})
+            for name in ("compile", "cli_tests", "build", "wizard_dry_run")
+        ], calls
+
+    def test_change_runs_preflight_and_only_fast_static_checks(self):
+        entries, calls = self._entries()
+        with mock.patch.object(checks_module, "changed_files", return_value=["a.py"]), \
+                mock.patch.object(checks_module, "_change_preflight") as preflight:
+            code, out = _run("repo", entries, profile="change")
+        self.assertEqual(0, code)
+        self.assertEqual(["compile"], calls)
+        preflight.assert_called_once()
+        self.assertIn("profile=change", out)
+        self.assertIn("full tests deferred", out)
+
+    def test_change_fails_closed_when_git_change_set_is_unavailable(self):
+        entries, calls = self._entries()
+        with mock.patch.object(checks_module, "changed_files", return_value=None), \
+                mock.patch.object(checks_module, "_change_preflight") as preflight:
+            code, out = _run("repo", entries, profile="change")
+        self.assertEqual(1, code)
+        self.assertIn("readable Git working tree", out)
+        preflight.assert_not_called()
+
+    def test_change_rejects_non_repo_scope(self):
+        with self.assertRaises(ValueError):
+            _run("all", self._entries()[0], profile="change")
+
+    def test_unknown_profile_is_rejected(self):
+        with self.assertRaises(ValueError):
+            _run("repo", self._entries()[0], profile="z")
 
 
 class TestSkipSemantics(unittest.TestCase):
@@ -289,6 +346,16 @@ class TestPathAuditScope(unittest.TestCase):
 
 class TestArgparseCompat(unittest.TestCase):
 
+    def test_bare_cli_keeps_full_all_default(self):
+        with mock.patch.object(check_entry, "run_all", return_value=0) as run:
+            self.assertEqual(0, check_entry.main([]))
+        run.assert_called_once_with(scope="all", profile="full")
+
+    def test_change_cli_defaults_to_repo_scope(self):
+        with mock.patch.object(check_entry, "run_all", return_value=0) as run:
+            self.assertEqual(0, check_entry.main(["--profile=change"]))
+        run.assert_called_once_with(scope="repo", profile="change")
+
     def _run_cli(self, *args):
         return subprocess.run(
             [sys.executable, str(REPO / "tools" / "check.py"), *args],
@@ -312,6 +379,15 @@ class TestArgparseCompat(unittest.TestCase):
         self.assertEqual(0, out.returncode)
         self.assertIn("--scope", out.stdout)
         self.assertIn("--lane", out.stdout)
+        self.assertIn("--profile", out.stdout)
+
+    def test_invalid_profile_exits_2(self):
+        out = self._run_cli("--profile=z")
+        self.assertEqual(2, out.returncode, out.stderr[-400:])
+
+    def test_change_profile_rejects_environment_scope(self):
+        out = self._run_cli("--profile=change", "--scope=environment")
+        self.assertEqual(2, out.returncode, out.stderr[-400:])
 
 
 if __name__ == "__main__":

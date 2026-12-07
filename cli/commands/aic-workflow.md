@@ -49,11 +49,14 @@ Scaffold a new workflow: **first assess whether the workflow is necessary** (lay
 7. **Validate**
 
    ```bash
+   python3 tools/check.py --profile=change
    python3 tools/check.py
-   python3 tools/repo-lint.py --repo-root .
    ```
 
-   check.py verifies the registry chain (config → workflow → runtime), 8-section presence, Next convention, and menu referential integrity. Exit `0` before finishing.
+   This scaffold changes workflow/registry/runtime structure: run the fast
+   `change` profile for immediate feedback, then the default `full` profile for
+   registry-chain, prompt-build, wizard, tests, and complete integrity checks.
+   Both must exit `0` before finishing.
 
 **Output**
 
@@ -64,7 +67,7 @@ Scaffold a new workflow: **first assess whether the workflow is necessary** (lay
 - 生成文件清单（workflows/<name>.md、config/workflows/<name>.yaml、templates/runtime/runtime-<name>.md）
 - 注册表登记结果
 - 菜单 / README 注册待办
-- 校验结果（check.py / repo-lint.py）
+- 校验结果（check.py change / full）
 
 **Guardrails**
 
@@ -72,4 +75,4 @@ Scaffold a new workflow: **first assess whether the workflow is necessary** (lay
 - Scaffold is non-destructive: never overwrites existing files or registry entries.
 - Workflow files must stay orchestration-only (RFC-0003); runtime owns lifecycle detail.
 - Structural changes to existing workflows still require OPERATIONS §12 change management.
-- Run `python3 tools/check.py` and `python3 tools/repo-lint.py --repo-root .` before finishing; both must exit 0.
+- Run `python3 tools/check.py --profile=change` for fast feedback and `python3 tools/check.py` for full structural validation before finishing; both must exit 0.
