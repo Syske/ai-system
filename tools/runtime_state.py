@@ -15,6 +15,9 @@
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import runtime_state
     runtime_state.LOG_DIR / runtime_state.METRICS_DIR
+
+CLI 侧应使用 runtime_state.workspace_root(root, environment) /
+log_dir(root, environment)，与 environment.paths() 保持同一路径来源。
 """
 
 import os
@@ -23,11 +26,34 @@ from pathlib import Path
 AIS = Path(__file__).resolve().parents[1]
 
 
-def workspace_root():
-    """工作区根：默认 = ai-system 的上层目录；可用环境变量覆盖（测试 / 异地布局）。"""
-    override = os.environ.get("AI_SYSTEM_WORKSPACE_ROOT")
-    return Path(override).resolve() if override else AIS.parent
+def workspace_root(root=None, environment=None):
+    """工作区根：无参数保持旧行为；传入 root 时复用 CLI 环境路径契约。
+
+    无参数：默认 = ai-system 的上层目录，可用 AI_SYSTEM_WORKSPACE_ROOT 覆盖。
+    有参数：通过 cli.services.environment.paths() 解析，避免 PromptBuilder、
+    CLI 启动层与 tools 各自推导 workspace 根。
+    """
+    if root is None:
+        override = os.environ.get("AI_SYSTEM_WORKSPACE_ROOT")
+        return Path(override).resolve() if override else AIS.parent
+
+    from cli.services.environment import DEFAULT_ENV, paths
+
+    env_name = environment or DEFAULT_ENV
+    return Path(
+        paths(Path(root).resolve(), env_name)["workspace_root"]
+    ).resolve()
 
 
-LOG_DIR = workspace_root() / "logs"
-METRICS_DIR = workspace_root() / "metrics"
+def log_dir(root=None, environment=None):
+    """运行日志目录；参数语义同 workspace_root()。"""
+    return workspace_root(root, environment) / "logs"
+
+
+def metrics_dir(root=None, environment=None):
+    """健康指标目录；参数语义同 workspace_root()。"""
+    return workspace_root(root, environment) / "metrics"
+
+
+LOG_DIR = log_dir()
+METRICS_DIR = metrics_dir()
