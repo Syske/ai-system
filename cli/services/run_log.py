@@ -1,10 +1,17 @@
-"""P102 运行日志最小修复（R1）：机器事件与诊断检查的纯逻辑层。
+"""P102 运行日志最小修复：机器事件、诊断检查与可信证据的纯逻辑层。
 
-本模块只提供运行身份、JSONL 事件、Runtime Log 文本块和 Markdown 完整性检查。
-R1 不接 CLI 主入口；真实启动接线属于后续 R3。
+本模块只提供运行身份、JSONL 事件、Runtime Log 文本块、Markdown 完整性检查，
+以及 provenance / evidence 的纯数据结构与序列化。R1、R2 与「能力 1+2」前置切片
+均不接 CLI 主入口；真实启动接线属于后续 R3。
 
-信任边界：所有事件由本模块的 AIC 代码路径产生，certainty 固定为 machine。
-provider 会话关闭不等于任务完成，因此这里不产生 completed / succeeded 事件。
+信任边界：
+- 所有事件由本模块的 AIC 代码路径产生，certainty 固定为 machine；
+- 顶层行 schema 沿用 P102 五字段 {type, ts, run_id, certainty, payload}，
+  provenance 放在 payload 内且由机器覆盖，不接受调用方自述伪造；
+- provider 会话关闭不等于任务完成，不产生 completed / succeeded / verdict；
+- evidence 只记录「某生产者提交了一份结构化证据」这一机器事实，
+  不证明证据内容为真，也不产出判定；判定权仍在 check.py / capability
+  registry 等机器层。本阶段无生产调用方。
 """
 
 import hashlib
@@ -24,6 +31,24 @@ EVENT_TYPES = (
     "agent_launch_failed",
     "agent_session_closed",
     "diagnostic_checked",
+    "evidence_recorded",
+)
+ACTOR_ROLES = ("orchestrator", "executor", "verifier", "user", "system")
+EVIDENCE_SCHEMA_VERSION = 1
+EVIDENCE_FORBIDDEN_KEYS = frozenset(
+    {
+        "verdict",
+        "passed",
+        "approved",
+        "conclusion",
+        "success",
+        "failed",
+        "status",
+        "decision",
+        "is_success",
+        "task_completed",
+        "machine_verified",
+    }
 )
 REQUIRED_SECTIONS = (
     "## 运行对象",
@@ -51,6 +76,9 @@ class RunContext:
     cwd: Path
     diagnostic_path: Path
     jsonl_path: Path
+    actor: str = "cli"
+    role: str = "orchestrator"
+    parent_run_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +94,31 @@ class DiagnosticCheck:
             "size_bytes": self.size_bytes,
             "missing_sections": list(self.missing_sections),
             "status": self.status,
+        }
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """验证者提交的结构化证据；只描述证据，不描述结论。"""
+
+    evidence_id: str
+    producer: str
+    producer_role: str
+    kind: str
+    content: dict
+    relates_to: str | None
+
+    def payload(self):
+        return {
+            "schema_version": EVIDENCE_SCHEMA_VERSION,
+            "evidence_id": self.evidence_id,
+            "producer": self.producer,
+            "producer_role": self.producer_role,
+            "kind": self.kind,
+            "relates_to": self.relates_to,
+            "content": self.content,
+            "source_certainty": "agent",
+            "produces_verdict": False,
         }
 
 
@@ -106,6 +159,37 @@ def _project_path_id(project_id):
     return project_id
 
 
+def _validate_provenance(actor, role, parent_run_id):
+    """provenance 是机器事实：校验取值，拒绝调用方自述非法身份。"""
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("actor must be a non-empty string")
+    if role not in ACTOR_ROLES:
+        raise ValueError(f"unsupported actor role: {role!r}")
+    if parent_run_id is not None:
+        if (
+            not isinstance(parent_run_id, str)
+            or not _PROJECT_ID_RE.fullmatch(parent_run_id)
+            or parent_run_id in (".", "..")
+        ):
+            raise ValueError("parent_run_id must be a valid run id or None")
+    return actor.strip(), role, parent_run_id
+
+
+def _reject_verdict_keys(value, path="content"):
+    """递归拒绝判定类字段：evidence 不得夹带 verdict / passed / status 等结论。"""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            name = str(key).lower().replace("-", "_").strip()
+            if name in EVIDENCE_FORBIDDEN_KEYS:
+                raise ValueError(
+                    f"evidence {path}.{key} carries a verdict-like field"
+                )
+            _reject_verdict_keys(item, f"{path}.{key}")
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            _reject_verdict_keys(item, f"{path}[{index}]")
+
+
 def _event_line(event_type, run_id, payload, now=None):
     if event_type not in EVENT_TYPES:
         raise ValueError(f"unsupported event type: {event_type!r}")
@@ -121,8 +205,20 @@ def _event_line(event_type, run_id, payload, now=None):
     return json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
-def _append_event(path, event_type, run_id, payload, now=None, create=False):
-    """单行追加；create=True 时独占创建，绝不覆盖既有运行记录。"""
+def _append_event(path, event_type, run_id, payload, now=None, create=False,
+                  run=None):
+    """单行追加；create=True 时独占创建，绝不覆盖既有运行记录。
+
+    run 提供时，机器权威地把 provenance 覆盖注入 payload。调用方即使自己写了
+    provenance 字段也会被覆盖——事实层不接受 agent / 调用方自述。
+    """
+    if run is not None:
+        payload = dict(payload)
+        payload["provenance"] = {
+            "actor": run.actor,
+            "role": run.role,
+            "parent_run_id": run.parent_run_id,
+        }
     line = _event_line(event_type, run_id, payload, now)
     mode = "x" if create else "a"
     with Path(path).open(mode, encoding="utf-8", newline="\n") as handle:
@@ -147,10 +243,12 @@ def _run_paths(workspace_root, ai_system_root, project_id, run_id):
 
 
 def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
-              cwd=None, now=None):
+              cwd=None, now=None, actor="cli", role="orchestrator",
+              parent_run_id=None):
     """分配身份并写入 run_started；不创建 Markdown，保证 missing 可观测。"""
     if project_id is not None and not isinstance(project_id, str):
         raise TypeError("project_id must be a string or None")
+    actor, role, parent_run_id = _validate_provenance(actor, role, parent_run_id)
 
     for _ in range(100):
         run_id = new_run_id(kind, name, now)
@@ -169,6 +267,9 @@ def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
             cwd=Path(cwd).resolve() if cwd is not None else workspace,
             diagnostic_path=diagnostic_path,
             jsonl_path=jsonl_path,
+            actor=actor,
+            role=role,
+            parent_run_id=parent_run_id,
         )
         jsonl_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
@@ -188,6 +289,7 @@ def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
                 payload,
                 now=now,
                 create=True,
+                run=context,
             )
         except FileExistsError:
             continue
@@ -238,7 +340,9 @@ def record_prompt_prepared(run, prompt, delivery_mode, now=None):
         "delivery_mode": delivery_mode,
         "diagnostic_path": str(run.diagnostic_path),
     }
-    _append_event(run.jsonl_path, "prompt_prepared", run.run_id, payload, now=now)
+    _append_event(
+        run.jsonl_path, "prompt_prepared", run.run_id, payload, now=now, run=run
+    )
 
 
 def record_agent_launched(run, command, launcher_pid=None, now=None):
@@ -249,7 +353,9 @@ def record_agent_launched(run, command, launcher_pid=None, now=None):
         "launcher_pid": launcher_pid,
         "launch_cwd": str(run.cwd),
     }
-    _append_event(run.jsonl_path, "agent_launched", run.run_id, payload, now=now)
+    _append_event(
+        run.jsonl_path, "agent_launched", run.run_id, payload, now=now, run=run
+    )
 
 
 def record_agent_launch_failed(run, command, error, now=None):
@@ -261,7 +367,7 @@ def record_agent_launch_failed(run, command, error, now=None):
         "error_message": str(error)[:500],
     }
     _append_event(
-        run.jsonl_path, "agent_launch_failed", run.run_id, payload, now=now
+        run.jsonl_path, "agent_launch_failed", run.run_id, payload, now=now, run=run
     )
 
 
@@ -278,7 +384,7 @@ def record_session_closed(run, exit_code, duration_ms, close_reason, now=None):
         "close_reason": close_reason,
     }
     _append_event(
-        run.jsonl_path, "agent_session_closed", run.run_id, payload, now=now
+        run.jsonl_path, "agent_session_closed", run.run_id, payload, now=now, run=run
     )
 
 
@@ -311,6 +417,51 @@ def record_diagnostic_checked(run, check, now=None):
     if not isinstance(check, DiagnosticCheck):
         raise TypeError("check must be a DiagnosticCheck")
     _append_event(
-        run.jsonl_path, "diagnostic_checked", run.run_id, check.payload(), now=now
+        run.jsonl_path, "diagnostic_checked", run.run_id, check.payload(),
+        now=now, run=run,
     )
     return check
+
+
+def make_evidence(producer, kind, content, producer_role="verifier",
+                  relates_to=None, evidence_id=None):
+    """构造结构化证据；递归拒绝判定类字段，绝不产出 verdict。
+
+    这是纯数据结构，不验证证据内容真伪、不代表机器已认可该证据。
+    角色只能是 ACTOR_ROLES 中的身份，防止自造「判定者」角色。
+    """
+    if not isinstance(producer, str) or not producer.strip():
+        raise ValueError("producer must be a non-empty string")
+    if not isinstance(kind, str) or not kind.strip():
+        raise ValueError("kind must be a non-empty string")
+    if not isinstance(content, dict):
+        raise TypeError("evidence content must be a dict")
+    if producer_role not in ACTOR_ROLES:
+        raise ValueError(f"unsupported producer role: {producer_role!r}")
+    if relates_to is not None and (
+        not isinstance(relates_to, str) or not relates_to.strip()
+    ):
+        raise ValueError("relates_to must be a non-empty string or None")
+    if evidence_id is None:
+        evidence_id = "ev-" + secrets.token_hex(8)
+    elif not isinstance(evidence_id, str) or not evidence_id.strip():
+        raise ValueError("evidence_id must be a non-empty string")
+    _reject_verdict_keys(content)
+    return Evidence(
+        evidence_id=evidence_id,
+        producer=producer.strip(),
+        producer_role=producer_role,
+        kind=kind.strip(),
+        content=content,
+        relates_to=relates_to,
+    )
+
+
+def record_evidence(run, evidence, now=None):
+    """记录「某生产者提交了这份证据」的机器事实；不验证真伪、不产出判定。"""
+    if not isinstance(evidence, Evidence):
+        raise TypeError("evidence must be an Evidence")
+    _append_event(
+        run.jsonl_path, "evidence_recorded", run.run_id, evidence.payload(),
+        now=now, run=run,
+    )
