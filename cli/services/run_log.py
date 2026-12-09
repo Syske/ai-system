@@ -31,6 +31,8 @@ EVENT_TYPES = (
     "agent_launched",
     "agent_launch_failed",
     "agent_session_closed",
+    "artifact_snapshot",
+    "tool_observed",
     "diagnostic_checked",
     "evidence_recorded",
 )
@@ -422,6 +424,62 @@ def record_agent_launch_failed(run, command, error, now=None):
     }
     _append_event(
         run.jsonl_path, "agent_launch_failed", run.run_id, payload, now=now, run=run
+    )
+
+
+def record_artifact_snapshot(run, phase, artifacts, now=None):
+    """记录一次产物快照（phase=before/after）。
+
+    每条产物只保留最小集：相对路径 path、字节数 size、sha256 摘要。
+    只描述机器看到的事实，不判断产物是否合格。
+    """
+    if phase not in ("before", "after"):
+        raise ValueError("phase must be before or after")
+    if not isinstance(artifacts, (list, tuple)):
+        raise TypeError("artifacts must be a list")
+    normalized = []
+    for item in artifacts:
+        if not isinstance(item, dict):
+            raise TypeError("artifact entry must be a dict")
+        path = item.get("path")
+        size = item.get("size")
+        digest = item.get("sha256")
+        if not isinstance(path, str) or not path:
+            raise ValueError("artifact path must be a non-empty string")
+        if not isinstance(size, int) or size < 0:
+            raise ValueError("artifact size must be a non-negative integer")
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in digest.lower())
+        ):
+            raise ValueError("artifact sha256 must be a 64-char hex digest")
+        normalized.append({"path": path, "size": size, "sha256": digest})
+    payload = {
+        "phase": phase,
+        "count": len(normalized),
+        "artifacts": normalized,
+    }
+    _append_event(
+        run.jsonl_path, "artifact_snapshot", run.run_id, payload, now=now, run=run
+    )
+
+
+def record_tool_observed(run, command, exit_code, duration_ms, now=None):
+    """记录一次工具/子进程观测：命令、退出码、耗时（毫秒）。"""
+    if not isinstance(command, str) or not command:
+        raise ValueError("command must be a non-empty string")
+    if exit_code is not None and not isinstance(exit_code, int):
+        raise TypeError("exit_code must be an integer or None")
+    if not isinstance(duration_ms, int) or duration_ms < 0:
+        raise ValueError("duration_ms must be a non-negative integer")
+    payload = {
+        "command": command,
+        "exit_code": exit_code,
+        "duration_ms": duration_ms,
+    }
+    _append_event(
+        run.jsonl_path, "tool_observed", run.run_id, payload, now=now, run=run
     )
 
 

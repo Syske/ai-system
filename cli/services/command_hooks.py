@@ -5,6 +5,7 @@ loop, so command-specific behavior does not live in wizard.py. Hooks receive
 the wizard (for roots/i18n/state access) and the collected field values.
 """
 
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -39,13 +40,80 @@ class CommandHooks:
 
 _COMMAND_HOOKS = {}
 
+# 进程接缝事件（P2-2）：_launch 在子进程前后发出，后续 PreToolUse 的挂载点。
+HOOK_EVENTS = ("pre_launch", "post_launch")
+
+_EVENT_HOOKS = {event: [] for event in HOOK_EVENTS}
+
 
 def register(name, hooks):
+    """注册 command 钩子或进程接缝钩子。
+
+    name 为 HOOK_EVENTS 之一时追加为事件监听器（可多个），否则沿用原来的
+    command 名 → hooks 映射（覆盖语义不变）。
+    """
+
+    if name in HOOK_EVENTS:
+
+        _EVENT_HOOKS[name].append(hooks)
+
+        return
+
     _COMMAND_HOOKS[name] = hooks
 
 
 def get_hooks(name):
     return _COMMAND_HOOKS.get(name)
+
+
+def emit(event, **context):
+    """同步触发事件钩子；钩子异常只告警，绝不吞掉子进程结果。
+
+    返回触发的钩子数量，便于测试和后续拦截层扩展。
+    """
+
+    if event not in HOOK_EVENTS:
+
+        raise ValueError(
+            f"unsupported hook event: {event!r}; expected {HOOK_EVENTS}"
+        )
+
+    fired = 0
+
+    for hook in tuple(_EVENT_HOOKS.get(event, ())):
+
+        fired += 1
+
+        try:
+
+            hook(context)
+
+        except Exception as exc:  # noqa: BLE001 - 钩子不得影响宿主结果
+
+            print(
+                f"[aic] WARN: {event} hook failed: {exc}",
+                file=sys.stderr
+            )
+
+    return fired
+
+
+def clear(event=None):
+    """清空事件钩子（测试隔离用）；不传则清空全部事件类型。"""
+
+    if event is None:
+
+        for listeners in _EVENT_HOOKS.values():
+
+            listeners.clear()
+
+        return
+
+    if event not in HOOK_EVENTS:
+
+        raise ValueError(f"unsupported hook event: {event!r}")
+
+    _EVENT_HOOKS[event].clear()
 
 
 class ScanHooks(CommandHooks):

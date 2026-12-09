@@ -31,10 +31,12 @@ workflow:
       name: "Specification"
       pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/design.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill propose-openspec --path workspaces/<project-id>/openspec/changes/<change-id>/"
+      skills: [propose-openspec]
     - id: "4"
       name: "Contracts"
       pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/contracts/"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill contract-maintainer --path workspaces/<project-id>/openspec/changes/<change-id>/contracts/"
+      skills: [contract-maintainer]
     - id: "5"
       name: "Business Scenarios"
       # Layout varies by change: a single scenarios.md or a scenarios/ directory.
@@ -43,10 +45,12 @@ workflow:
       name: "Task Planning"
       pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill task-splitter --path workspaces/<project-id>/openspec/changes/<change-id>/tasks/"
+      skills: [task-splitter]
     - id: "7"
       name: "Consistency Review"
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill spec-updater --path workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
+      skills: [spec-updater]
     - id: "8"
       name: "Development Readiness"
       # Readiness is a decision over the Phase 6/7 artifacts; it writes no file

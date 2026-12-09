@@ -20,10 +20,12 @@ workflow:
       name: "Design Review"
       pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/design-review.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/design-review.md"
+      skills: [review]
     - id: "3"
       name: "Code Review"
       pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/code-review.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/code-review.md"
+      skills: [review]
     - id: "4"
       name: "Standards Review"
       # The standards-compliance findings are folded into the Review Report
@@ -33,16 +35,19 @@ workflow:
       name: "Quality Review"
       pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/quality-review.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/quality-review.md"
+      skills: [review]
     - id: "6"
       name: "Review Summary"
       pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/review-report.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
+      skills: [review]
     - id: "7"
       name: "Task Card Verification"
       # The Review Result is appended to the Task Card; its presence is the
       # observable fact that the verification wrote back.
       pass_criterion: "cmd: grep -q 'Review Result' workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
+      skills: [review]
     - id: "8"
       name: "Validation Status Check"
       # The compile/unittest validation markers are recorded in the Review Report.

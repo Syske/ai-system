@@ -20,6 +20,9 @@ Gates (see the policy §8):
     C8  the `## Phases` body section is missing                       ERROR
     C9  Phase named Invoke/Execute without pass_criterion             WARN
     C10 Phase declares skills but no verify command                   ERROR
+    C11 A Review/Verify Phase accepting only the executor self-report
+        or session memory as evidence (no artifact / diff / command
+        output)                                                        WARN
 
 Every gate ships with a negative test in cli/tests/test_phase_contract.py —
 a gate that cannot be proven to fail may silently stop working.
@@ -62,6 +65,33 @@ _PHASE_REF = re.compile(
 # Keys a mode config may expose to an activation expression.
 _MODE_KEYS = {"approval_gate", "phases", "base", "branch", "mr", "doc",
               "commit", "extension", "target_branch"}
+
+# C11：把“执行者自述 / session 记忆”当作唯一证据的判定信号。
+# 评审文档使用的规范短语是 `executor self-report`；下面其它写法覆盖同一缺陷
+# 用不同措辞表达的情况。
+_SELF_REPORT = re.compile(
+    r"executor self[- ]report|self[- ]report|session memory|session 记忆"
+    r"|执行者自述|自述",
+    re.I,
+)
+_NEGATION = ("not evidence", "never", "不是证据", "isn't evidence", "no evidence")
+
+
+def _self_report_signal(text):
+    """Return the first non-negated self-report phrase in *text*, else None.
+
+    Lines that explicitly say a self-report is NOT evidence are the rule text
+    itself, so they must not count as a violation.
+    """
+    for line in text.splitlines():
+        m = _SELF_REPORT.search(line)
+        if not m:
+            continue
+        low = line.lower()
+        if any(neg in low for neg in _NEGATION):
+            continue
+        return m.group(0)
+    return None
 
 
 def _strip_condition_suffix(name):
@@ -309,6 +339,29 @@ def check_phase_contract(c, root=None):
                     f"but no verify command — a declared skill must be "
                     f"verified at the Phase exit (policy §8 C10)"
                 )
+
+            # ---- C11：review/verify 不得只采信执行者自述 ----
+            is_second_process = name in ("review", "verify") or bool(
+                re.search(r"Review|Verify", phase_name)
+            )
+            if is_second_process:
+                evidence = " ".join(
+                    entry.get(k, "") for k in ("pass_criterion", "verify")
+                )
+                for artifact in _declares_list(entry.get("declares", "")):
+                    ap = r / artifact
+                    if ap.exists() and ap.is_file():
+                        evidence += "\n" + _read(ap)
+                hit = _self_report_signal(evidence)
+                if hit:
+                    c.warn(
+                        f"{name}: phase '{pid}' ('{phase_name}') accepts "
+                        f"executor self-report / session memory as evidence "
+                        f"('{hit}') — a second-process review must cite an "
+                        f"artifact, the diff/SHA, or command output produced "
+                        f"by a separate process; self-report alone ⇒ "
+                        f"UNDETERMINED (policy §8 C11)"
+                    )
 
         # ---- C1 / C7: activation expressions ----
         for pid, entry in by_id.items():

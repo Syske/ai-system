@@ -21,18 +21,22 @@ workflow:
       name: "Specification Verification"
       pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/specification-verification.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/specification-verification.md"
+      skills: [review]
     - id: "3"
       name: "Contract Verification"
       pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/contract-verification.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/contract-verification.md"
+      skills: [review]
     - id: "4"
       name: "Behaviour Verification"
       pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/scenario-verification.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/scenario-verification.md"
+      skills: [review]
     - id: "5"
       name: "Test Verification"
       pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/test-verification.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/test-verification.md"
+      skills: [review]
     - id: "6"
       name: "Quality Verification"
       # No standalone quality-verification.md in the Outputs section; the findings land
@@ -45,6 +49,7 @@ workflow:
       name: "Final Assessment"
       pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/verification-report.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/verification-report.md"
+      skills: [review]
 ---
 # Workflow: Verify
 

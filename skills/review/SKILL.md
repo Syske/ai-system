@@ -106,6 +106,28 @@ compatibility) must carry an evidence level: `E1` 代码事实（文件:行）/ 
 未标等级的事实性 finding 视为 E4；证据不足时写 `⚠️ 待确认: {owner}/{deadline}`
 占位符，不得编造（见 governance/standards/common/evidence-levels.md）。
 
+### Adversarial Verification (isolation contract)
+
+The reviewer is a **second process**: it must try to falsify the implementation,
+not confirm it. Before recording any PASS, work through this checklist:
+
+- [ ] Every acceptance item is backed by evidence external to the executor —
+      an artifact, the diff / reviewed commit SHA, or command output produced by
+      a separate process.
+- [ ] **executor self-report is not evidence** — no claim is accepted from the
+      producing agent's narrative, chat summary, or session memory.
+- [ ] A counter-example was attempted (what input or edge would break it?) and
+      its result recorded, not assumed.
+- [ ] The reviewed commit SHA is recorded; a later head move makes the verdict
+      stale (see Branch-Level Review).
+
+### UNDETERMINED Conclusion
+
+When the external evidence needed to decide is missing (no artifact, no diff,
+no command output), the conclusion is `UNDETERMINED` — never `PASS`. Record what
+evidence is missing and who must supply it. A verdict resting on `executor
+self-report` alone is `UNDETERMINED` by definition.
+
 ---
 
 ## Output

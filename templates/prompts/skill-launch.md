@@ -28,10 +28,6 @@ write failure explicitly if writing fails.
 
 {{task}}
 
-## Agent
-
-{{agent}}
-
 ---
 
 Begin execution.

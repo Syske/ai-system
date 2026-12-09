@@ -277,12 +277,23 @@ Visual compaction in the rendered table is fine (omit a repeated `always`, show
 | C8 | The `## Phases` body section is missing | ERROR (check.py) / BLOCKER (workflow-command-audit) |
 | C9 | A Phase whose `name` contains `Invoke` or `Execute` has no `pass_criterion` | WARN |
 | C10 | A Phase declares `skills` but no `verify` command | ERROR |
+| C11 | A Review/Verify Phase whose evidence is only the executor self-report or session memory (no artifact / diff / command output) | WARN |
 
 C2's WARN tier makes "should have declared a verdict but didn't" a **countable
 number** instead of an invisible gap; the ERROR tier preserves the original
 strictness wherever a `.passed` reference would otherwise silently degrade.
 C9 covers the highest-risk subset of that debt: a Phase that literally invokes
 or executes something must say what proves it worked.
+
+C11 keeps the second-process isolation honest. A Review/Verify Phase whose
+evidence is only the **executor self-report** or session memory (no artifact,
+diff/SHA, or command output produced by a separate process) is a WARN, never a
+PASS: the reviewer must cite external evidence, and when only self-report exists
+the verdict is `UNDETERMINED`. The rule text lives in
+`templates/runtime/runtime-review.md` Phase 1 Input Whitelist and
+`skills/review/SKILL.md` Adversarial Verification; both use the canonical phrase
+`executor self-report`, which is exactly what `tools/checks/phase_contract.py`
+matches.
 
 ### 8.1 `pass_criterion` forms, `skills` and `verify`
 
@@ -353,3 +364,4 @@ python3 tools/check.py                              # gate item 16
 |---|---|---|
 | 2026-09-29 | Initial policy (P76 S1) | User (Approved S1 scope; ⑦⑧⑨ decided) |
 | 2026-12-09 | P0-5/P0-6: C9 (Invoke/Execute without criterion → WARN), C10 (`skills` without `verify` → ERROR), C2 split into WARN/ERROR tiers; `pass_criterion` forms and `skills`/`verify` documented; cross-file `dup_rules` WARN added | impl-checks |
+| 2026-12-09 | P2-1: C11 (Review/Verify Phase accepting only executor self-report / session memory as evidence → WARN); runtime-review Phase 1 Input Whitelist and skills/review adversarial + UNDETERMINED sections added | impl-gov |

@@ -20,6 +20,8 @@ Covers:
 - C7 activation not parseable (natural language, unknown mode key)
 - C9 a Phase named Invoke/Execute without pass_criterion (WARN)
 - C10 a Phase declaring `skills` without a `verify` command (ERROR)
+- C11 a Review/Verify Phase whose evidence is only the executor self-report /
+  session memory (WARN)
 - dup_rules cross-file rule duplication (WARN + whitelist)
 - real repository has zero findings
 
@@ -390,6 +392,60 @@ class TestC10SkillsNeedVerify(PhaseContractFixture):
         )
         c = self.run_gate()
         self.assertEqual(c.errors, [], c.errors)
+
+
+class TestC11SelfReportOnly(PhaseContractFixture):
+    """C11: a Review/Verify Phase must not accept only a self-report as evidence."""
+
+    def test_self_report_only_warns(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "Review Report"\n'
+            '      pass_criterion: "executor self-report accepted"\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(
+            any("§8 C11" in w and "'1'" in w for w in c.warnings), c.warnings
+        )
+        self.assertEqual(c.errors, [], c.errors)
+
+    def test_external_evidence_is_quiet(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "Review Report"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+            '      verify: "cmd: git diff --stat"\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+        c = self.run_gate()
+        self.assertFalse(any("§8 C11" in w for w in c.warnings), c.warnings)
+
+    def test_artifact_with_only_session_memory_warns(self):
+        (self.root / "report.md").write_text(
+            "Session memory: I ran the tests and they passed.\n",
+            encoding="utf-8",
+        )
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "Review Report"\n'
+            '      declares: ["report.md"]\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(
+            any("§8 C11" in w and "'1'" in w for w in c.warnings), c.warnings
+        )
+
+    def test_non_review_phase_is_not_checked(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "Implementation"\n'
+            '      pass_criterion: "executor self-report"\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+        c = self.run_gate()
+        self.assertFalse(any("§8 C11" in w for w in c.warnings), c.warnings)
 
 
 class DupRulesFixture(unittest.TestCase):

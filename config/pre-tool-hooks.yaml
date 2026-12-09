@@ -1,0 +1,14 @@
+# PreToolUse 事前拒绝层开关（P2-6）。
+#
+# 这是「调用前」守卫：在 skill-artifact 真正启动子进程之前做一次校验。默认
+# enabled: false —— 关闭时守卫完全不介入，行为与既有流程完全一致（不新增任何
+# 拒绝、不改 exit code、不改日志）。
+#
+# 开启后：若某个 phase 声明了 skills，但本次 run 的 run log 里没有对应的
+# agent_launched 事件（payload.skills 未覆盖），守卫在调用前拒绝并 exit 非 0。
+# 语义与 run-log.py（事后）同源，只是把「发现跳过」从出口提前到入口。
+version: 1
+enabled: false
+guard:
+  # phase 声明的 skill 必须在本次 run 的 agent_launched 事件里有记录，否则拒绝
+  skill_artifact_requires_launch: true

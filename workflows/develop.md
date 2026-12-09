@@ -44,6 +44,10 @@ workflow:
       # --workdir); `run-log.py check --skill implement` is the correct
       # machine fact for this phase.
       pass_criterion: "cmd: python3 ai-system/tools/aic-invoke.py --capability gate-set --request workspaces/<project-id>/temp/gate.json && python3 ai-system/tools/run-log.py check workspaces/<project-id>/runs --skill implement"
+      # P2-6 F1：phase 真正调用 implement skill，声明出来供 PreToolUse 守卫校验；
+      # verify 用 run-log check（code skill 不能走 skill-artifact --path，见上方注释）。
+      skills: [implement]
+      verify: "python3 ai-system/tools/run-log.py check workspaces/<project-id>/runs --skill implement"
     - id: "4"
       name: "Completion"
       # SSOT for "what satisfies this Phase" (P76 schema: criterion lives in

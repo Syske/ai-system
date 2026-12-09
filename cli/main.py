@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import os
 import sys
 import subprocess
@@ -91,6 +92,71 @@ def _start_launch_run(builder, name, context, kind="workflow"):
     )
 
 
+_SNAPSHOT_IGNORE_DIRS = frozenset(
+    {
+        ".git",
+        ".hg",
+        ".svn",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".venv",
+        "venv",
+        "node_modules",
+        "runs",
+        "logs",
+    }
+)
+
+_ARTIFACT_SNAPSHOT_LIMIT = 500
+
+
+def _artifact_snapshot(root, limit=_ARTIFACT_SNAPSHOT_LIMIT):
+    """生成产物最小快照：相对路径 + 字节数 + sha256。
+
+    跳过运行时目录/版本库/依赖缓存；按路径排序并设上限，保证真实 workspace
+    上也不会无界扫描。仅记录机器事实，不判断产物是否合格。
+    """
+
+    root = Path(root).resolve()
+
+    if not root.is_dir():
+        return []
+
+    artifacts = []
+
+    for dirpath, dirnames, filenames in os.walk(root):
+
+        dirnames[:] = sorted(
+            name
+            for name in dirnames
+            if name not in _SNAPSHOT_IGNORE_DIRS
+        )
+
+        for filename in sorted(filenames):
+
+            path = Path(dirpath) / filename
+
+            try:
+                stat = path.stat()
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            except OSError:
+                continue
+
+            artifacts.append(
+                {
+                    "path": str(path.relative_to(root)),
+                    "size": stat.st_size,
+                    "sha256": digest,
+                }
+            )
+
+            if len(artifacts) >= limit:
+                return artifacts
+
+    return artifacts
+
+
 def _launch(
     tool,
     cwd,
@@ -98,8 +164,8 @@ def _launch(
     name=None,
     ai_system_root=None
 ):
-    """启动外部 agent；run 缺失时就地建立，session_closed 一定写。"""
-    from cli.services import run_log
+    """启动外部 agent，并在进程接缝记录产物快照/退出码/工具观测。"""
+    from cli.services import command_hooks, run_log
 
     if run is None:
 
@@ -117,9 +183,23 @@ def _launch(
             cwd=workspace,
         )
 
+    artifact_root = Path(cwd).resolve()
+    artifacts_before = _artifact_snapshot(artifact_root)
+
+    run_log.record_artifact_snapshot(run, "before", artifacts_before)
+
+    command_hooks.emit(
+        "pre_launch",
+        tool=tool,
+        cwd=str(artifact_root),
+        run=run,
+        artifacts_before=artifacts_before,
+    )
+
     started = time.monotonic()
     code = None
     close_reason = "exited"
+    call_started = False
 
     try:
 
@@ -132,6 +212,8 @@ def _launch(
         print(
             f"Launching {tool} in {cwd} ..."
         )
+
+        call_started = True
 
         code = subprocess.call(
             tool,
@@ -160,10 +242,45 @@ def _launch(
 
     finally:
 
+        duration_ms = int((time.monotonic() - started) * 1000)
+        artifacts_after = _artifact_snapshot(artifact_root)
+
+        try:
+            run_log.record_artifact_snapshot(
+                run,
+                "after",
+                artifacts_after,
+            )
+        except Exception as exc:  # noqa: BLE001 - 快照失败不得阻断收尾
+            print(f"[aic] WARN: 写入产物快照失败: {exc}", file=sys.stderr)
+
+        if call_started:
+
+            try:
+                run_log.record_tool_observed(
+                    run,
+                    tool,
+                    code,
+                    duration_ms,
+                )
+            except Exception as exc:  # noqa: BLE001
+                print(f"[aic] WARN: 写入工具观测失败: {exc}", file=sys.stderr)
+
+        command_hooks.emit(
+            "post_launch",
+            tool=tool,
+            cwd=str(artifact_root),
+            run=run,
+            exit_code=code,
+            duration_ms=duration_ms,
+            artifacts_before=artifacts_before,
+            artifacts_after=artifacts_after,
+        )
+
         run_log.record_session_closed(
             run,
             exit_code=code,
-            duration_ms=int((time.monotonic() - started) * 1000),
+            duration_ms=duration_ms,
             close_reason=close_reason,
         )
 
@@ -388,6 +505,12 @@ def main():
     )
 
     args = parser.parse_args()
+
+    # P2-6 F1：在 CLI 启动路径注册 PreToolUse 守卫（幂等；受 config 的 enabled 控制，
+    # 默认 enabled:false → 不注册任何拦截行为，完全等价现状）。
+    from cli.services import pre_tool_hooks
+
+    pre_tool_hooks.install()
 
     # 答案回放优先：无副作用、无环境自检噪声，输出即提示词本身（测试/CI 用）
     if args.answers:
