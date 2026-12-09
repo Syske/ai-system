@@ -3,10 +3,20 @@
 ## Purpose
 
 Persist a per-run diagnostic record for every command / workflow completion, so
-any past run can be traced and audited after the session ends. Fields mirror the
-Completion Report (AI_OPERATING_RULES §Completion) + Reflection checklist
-(REFLECTION_RULES) exactly — this is the Completion Report's durable on-disk copy,
-not a second, divergent schema.
+any past run can be traced and audited after the session ends.
+
+**本处为唯一来源（single source）**：Completion Report 的字段集只在本文件的
+§Field Template 定义。`governance/AI_OPERATING_RULES.md` §Completion 与
+`governance/contracts/AI_DEVELOPMENT_CONTRACT.md` §12 只保留指针，不再重复列字段；
+任何其它文档若另列一套字段，即为缺陷。
+
+**命名口径亦仅此处定义**：每份诊断记录的文件名固定为
+`<command|workflow>-<YYYYMMDD-HHMMSS>.md`（见 §Where Writes Land），写入
+`<workspace>/logs/`（仓库外）。其它模板/文档（如 `templates/prompts/*.md`）只保留
+指向本节的指针，不再各自复述文件名规则；任何地方另立一套命名即为缺陷。
+
+The field set = Completion Report fields + Reflection checklist (REFLECTION_RULES) —
+this is the Completion Report's durable on-disk copy, not a second, divergent schema.
 
 ## Where Writes Land
 
@@ -26,6 +36,8 @@ the directory out of every repo makes repo operations structurally unable to tou
 - Plain-text Markdown; greppable / diffable / searchable. No external dependency.
 
 ## Field Template
+
+Field names below are authoritative and defined only here (see Purpose).
 
 ```markdown
 # <command|workflow> 运行诊断 — <timestamp>

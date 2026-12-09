@@ -1,5 +1,7 @@
 # Reflection Rules
 
+> **Reference only (P1-6, moved out of always-load).** Load on demand: at workflow completion when a reflection is due. Pointer: re-entry point is the `### On Demand (reference only)` section of `loaders/standards-loader.md`; this file's content is unchanged.
+
 Version: 1.0
 
 ---

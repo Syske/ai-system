@@ -112,7 +112,7 @@ Summarize: what was captured (or updated / skipped as duplicate), and why.
 Inbox path:
 
 - Six mandatory fields present on every candidate
-- `Source` is a real, checkable reference — not reconstructed
+- `Source` is a real, checkable reference — not reconstructed (manual-only — human judgement; evidence: the cited URL/path inside the draft entry under governance/memory/drafts/)
 - The file is under `governance/memory/drafts/`
 - No Inbox path referenced from any tracked asset
 
@@ -122,4 +122,4 @@ Both paths:
 - No duplicate Lesson across files (memory.py warns)
 - English (memory.py enforces for ai-system scope)
 - Index updated to match new entries
-- Rules, reports, and in-progress task tracking NOT written into memory (boundary check)
+- Rules, reports, and in-progress task tracking NOT written into memory (boundary check) (manual-only — human judgement; evidence: memory.py boundary-check output plus a scan of the draft files)

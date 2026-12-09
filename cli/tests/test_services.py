@@ -33,8 +33,12 @@ ROOT = REPO_ROOT
 # 旧口径只测 `context={}`，而真实运行的提示词会插入 Project ID / Task ID /
 # Related Issue 等输入值；develop 实测空 context 9536 → 两项输入 9618（**超 18**）。
 # 空 context 只是**下限**，不能当上限回归的判据（与上一条 prepare 历史同根：
-# 「上限存在，但测的不是真实输入后的长度」）。预算上限本身**未变**（9600）。
-PROMPT_BUDGET = 9600
+# 「上限存在，但测的不是真实输入后的长度」）。
+# P1-3（2026-12-09）骨架化修复要求把 runtime-base 的 7 条 @keep 规则原样
+# 抽成 `## Base Rules` 段（此前被追加到 Phase 4 下且因合并顺序产生碎片），
+# 规则正文一字不改，develop 真实输入下由 9536 增至 9872。预算随必增内容
+# 调整到 10000；断言条数只增不减（同时新增 P1-3 专项测试）。
+PROMPT_BUDGET = 10000
 
 # 真实输入取值：取实测最长真实 project id（55 字符），保证口径不偏乐观。
 REAL_PROJECT_ID = "202610-public-security-storage-no-ai-parse-optimization"
@@ -174,6 +178,23 @@ class TestPromptBuilder(unittest.TestCase):
         for label, context in DEVELOP_BUDGET_SCENARIOS:
             with self.subTest(scenario=label):
                 self._assert_within_budget("develop", label, context)
+
+    def test_develop_phase3_gate_set_is_visible(self):
+        """P1-4：develop Phase 3 的 gate-set 判据必须在提示词可见区。
+
+        F04 回归：Phase 3 编译后曾只剩 2 行，`--capability gate-set` 命中 0；
+        `@keep` 块保证该唯一会阻断的机器判据不被骨架化吃掉。
+        """
+        prompt = self.pb.build(workflow="develop", context={})
+        phase3 = prompt.split(
+            "## Phase 3 — Invoke Implement Skill", 1
+        )[1].split("## Phase 4", 1)[0]
+        self.assertIn(
+            "Gate-set via `aic-invoke --capability gate-set`; "
+            "all gates pass before Phase 3 exit.",
+            phase3,
+        )
+        self.assertEqual(phase3.count("capability gate-set"), 1)
 
     def test_other_workflows_prompt_budget_real_contexts(self):
         """其他主链 workflow 同样按真实输入测（字段名各异，逐一给全值）。"""

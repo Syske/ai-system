@@ -119,8 +119,22 @@ workflow:
 | `id` | yes | Phase number. Decimals allowed (`4.5`). Must equal the Runtime heading's number. |
 | `name` | yes | Phase name. Must equal the Runtime heading's name. |
 | `activation` | no | Defaults to `always`. Otherwise `WHEN <expression>` (§4). |
-| `pass_criterion` | no | The Phase's pass/fail verdict definition. **Required** if any other Phase references `phase("<this id>").passed`. |
+| `pass_criterion` | no | The Phase's pass/fail verdict definition (§8.1). **Required** (ERROR) if another Phase references `phase("<this id>").passed`; otherwise its absence is a WARN. |
+| `skills` | no | Defaults to `[]`. Skills this Phase invokes, inline list (`[implement, review]`). Declaring a skill obliges a `verify` command (C10). |
+| `verify` | no | The command that proves the declared `skills` produced their artifacts (§8.1). Required whenever `skills` is non-empty. |
 | `declares` | no | Defaults to `[]`. File-type artifacts this Phase is **directly responsible** for producing (§5). |
+
+`pass_criterion` has exactly two legal shapes — a machine-checkable verdict,
+not a prose restatement:
+
+- `artifact_exists: <path>` — the artifact must exist after the Phase runs.
+- `cmd: <command>` — the command must exit 0.
+
+A Phase that declares `skills` must also declare `verify`, e.g.
+`verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill <name> --path <path>"`.
+Legacy free-text criteria (e.g. `"Verification Status = PASS …"`) are still
+accepted by the gates pending the P0-1 migration; new or edited criteria MUST
+use one of the two shapes above.
 
 > Frontmatter is excluded from the 100-line body limit
 > (`tools/checks/workflow.py::check_workflow_size` strips it), so a large
@@ -172,7 +186,9 @@ conditions are how the current prose ambiguity arose.
   genuinely has no pass/fail verdict, that is a **contract gap** — fix the
   Phase's criterion, not the reference.
 
-Gate **C2** rejects `.passed` references without `pass_criterion`.
+Gate **C2** has two tiers: a `.passed` reference to a Phase without
+`pass_criterion` is an **ERROR**; a Phase without `pass_criterion` that no one
+references is a **WARN** (machine-checkability debt, not a broken contract).
 
 ---
 
@@ -252,13 +268,42 @@ Visual compaction in the rendered table is fine (omit a repeated `always`, show
 | ID | Check | Level |
 |---|---|---|
 | C1 | An `activation` references a `phase("<id>")` that does not exist | ERROR |
-| C2 | `phase("<id>").passed` where `<id>` has no `pass_criterion` | ERROR |
+| C2 | A Phase has no `pass_criterion` | WARN — but **ERROR** when a `phase("<id>").passed` reference depends on it |
 | C3 | A Phase `declares` an artifact not present in the workflow `## Outputs` | ERROR |
 | C4 | A workflow `## Outputs` entry declared by no Phase | *not reported* |
 | C5 | The `phases[].id` set differs from the Runtime's `# Phase <id>` heading set | ERROR |
 | C6 | Duplicate `id`, or empty `name` | ERROR |
 | C7 | `activation` is not parseable per §4.1 (natural language, unknown `mode.*` key) | ERROR |
 | C8 | The `## Phases` body section is missing | ERROR (check.py) / BLOCKER (workflow-command-audit) |
+| C9 | A Phase whose `name` contains `Invoke` or `Execute` has no `pass_criterion` | WARN |
+| C10 | A Phase declares `skills` but no `verify` command | ERROR |
+
+C2's WARN tier makes "should have declared a verdict but didn't" a **countable
+number** instead of an invisible gap; the ERROR tier preserves the original
+strictness wherever a `.passed` reference would otherwise silently degrade.
+C9 covers the highest-risk subset of that debt: a Phase that literally invokes
+or executes something must say what proves it worked.
+
+### 8.1 `pass_criterion` forms, `skills` and `verify`
+
+`pass_criterion` accepts two machine-checkable shapes (§3):
+
+| Form | Example | Meaning |
+|---|---|---|
+| `artifact_exists: <path>` | `artifact_exists: <report path>` | The artifact exists after the Phase ran. |
+| `cmd: <command>` | `cmd: python3 tools/check.py --profile change` | The command exits 0. |
+
+`skills` (inline list, e.g. `skills: [implement, review]`) names the Skills the
+Phase invokes. A Phase that declares `skills` MUST declare `verify` — the
+command that proves those Skills produced their artifacts (C10), e.g.:
+
+```yaml
+      skills: [implement]
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill implement --path <path>"
+```
+
+Without `verify`, "the skill ran" is unfalsifiable: the declared skill may have
+been skipped entirely while the Phase still reports success.
 
 **Every gate ships with a negative test** — a fixture that violates it and
 asserts the gate fires. A gate that cannot be proven to fail is a gate that may
@@ -286,6 +331,9 @@ in 2026-09 alone: `proposal-audit` globbing `P*.md` instead of `rglob`,
    cross-references in other Phases, in Skills, and in generated code comments
    (e.g. `Phase 4.6` is referenced by `tools/checks/bugfix_modes.py` and
    `tools/branch-parser-scaffold.py`).
+7. Declare `skills` only together with `verify` — the command that proves the
+   invoked Skill produced its artifact (C10). New `pass_criterion` values use
+   `artifact_exists: …` or `cmd: …` (§8.1).
 
 ---
 
@@ -293,6 +341,7 @@ in 2026-09 alone: `proposal-audit` globbing `P*.md` instead of `rglob`,
 
 ```bash
 python3 -m unittest cli.tests.test_phase_contract   # negative tests + real repo
+python3 -m pytest cli/tests -q                      # full check suite
 python3 tools/check.py                              # gate item 16
 ```
 
@@ -303,3 +352,4 @@ python3 tools/check.py                              # gate item 16
 | Date | Change | Reviewer |
 |---|---|---|
 | 2026-09-29 | Initial policy (P76 S1) | User (Approved S1 scope; ⑦⑧⑨ decided) |
+| 2026-12-09 | P0-5/P0-6: C9 (Invoke/Execute without criterion → WARN), C10 (`skills` without `verify` → ERROR), C2 split into WARN/ERROR tiers; `pass_criterion` forms and `skills`/`verify` documented; cross-file `dup_rules` WARN added | impl-checks |

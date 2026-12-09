@@ -216,5 +216,100 @@ class TestDiagnosticChecking(RunLogTestBase):
         self.assertEqual(payload["exists"], False)
 
 
+class TestRunLogCheckCommand(RunLogTestBase):
+    """P0-3: tools/run-log.py check 把「声明了 skill 但没有事件」变成退出码 1。"""
+
+    def _check(self, run, *extra):
+        import subprocess
+
+        return subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "tools" / "run-log.py"),
+                "check",
+                str(run.jsonl_path),
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO_ROOT),
+        )
+
+    def test_missing_skill_event_exits_1(self):
+        run = self.start()
+        run_log.record_agent_launched(run, "fake-agent")
+        result = self._check(run, "--skill", "release-env-matrix")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("release-env-matrix", result.stdout)
+
+    def test_complete_skill_events_exit_0(self):
+        run = self.start()
+        run_log.record_agent_launched(
+            run, "fake-agent", skills=["release-env-matrix"]
+        )
+        result = self._check(run, "--skill", "release-env-matrix")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_read_events_accepts_run_directory(self):
+        run = self.start()
+        events = run_log.read_events(run.jsonl_path.parent)
+        self.assertEqual(events[0]["type"], "run_started")
+
+    def test_launch_interrupt_still_writes_session_closed(self):
+        """异常路径（Ctrl-C）也必须落 agent_session_closed。"""
+        from cli.main import _launch
+
+        with mock.patch(
+            "cli.main.subprocess.call", side_effect=KeyboardInterrupt
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                _launch(
+                    "fake-agent",
+                    self.workspace,
+                    name="demo",
+                    ai_system_root=self.ai_root,
+                )
+
+        path = next((self.workspace / "runs").glob("*.jsonl"))
+        events = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(events[-1]["type"], "agent_session_closed")
+        self.assertEqual(events[-1]["payload"]["close_reason"], "interrupted")
+        self.assertIsNone(events[-1]["payload"]["exit_code"])
+
+    def test_launch_oserror_records_launch_failed_close_reason(self):
+        """O4：子进程启动失败（OSError）必须记 launch-failed，不能混用 exited。"""
+        from cli.main import _launch
+
+        with mock.patch(
+            "cli.main.subprocess.call", side_effect=OSError("cannot execute")
+        ):
+            with self.assertRaises(OSError):
+                _launch(
+                    "missing-agent",
+                    self.workspace,
+                    name="demo",
+                    ai_system_root=self.ai_root,
+                )
+
+        path = next((self.workspace / "runs").glob("*.jsonl"))
+        events = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertTrue(
+            any(e["type"] == "agent_launch_failed" for e in events)
+        )
+        self.assertEqual(events[-1]["type"], "agent_session_closed")
+        self.assertEqual(
+            events[-1]["payload"]["close_reason"], "launch-failed"
+        )
+        self.assertIsNone(events[-1]["payload"]["exit_code"])
+
+
 if __name__ == "__main__":
     unittest.main()

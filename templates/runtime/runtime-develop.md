@@ -194,7 +194,7 @@ Wait for confirmation. Request it in the system language (config/menu.yaml → l
 
 Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`. <!-- @keep -->
 
-Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignment (goal / plan / done-so-far) before continuing; if output degrades or scope drifts, stop and checkpoint first. <!-- @keep -->
+Mid-task checkpoint: every ~3 steps append to <workspace>/logs/<run>.jsonl: {"event":"checkpoint","goal":"..","plan":"..","done":"..","drift":".."}; checkpoint before continuing on drift. <!-- @keep -->
 
 After approval, persist the plan to:
 
@@ -222,6 +222,8 @@ Review and Verify compare the approved plan against the actual implementation.
 ## Phase 3 — Invoke Implement Skill
 
 Execute Implement Skill (skills/implement/SKILL.md).
+
+Gate-set via `aic-invoke --capability gate-set`; all gates pass before Phase 3 exit. <!-- @keep -->
 
 The Implement Skill executes the full 10-stage lifecycle:
 
@@ -398,8 +400,8 @@ Post-Implementation Confirmation (P50, conditional — before the final commit):
   - reuse-decision execution (per plan reuse scan; any bypass flagged)
   - deviations vs the confirmed plan (plan-level deviations surface as L2 stop-confirm)
   - gate completion (Runner `decision` / `exit` / per-gate `execution_status`) + unit test results
-- Confirmation requested in the system language (config/menu.yaml → locale).
-  Outcome recorded in the per-run diagnostic log. <!-- @keep -->
+
+- Language: confirm in system locale (config/menu.yaml); outcome logged. <!-- @keep -->
 
 Required:
 

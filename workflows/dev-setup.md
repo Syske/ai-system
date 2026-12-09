@@ -32,6 +32,7 @@ workflow:
       name: "Build Workspace Context"
     - id: "10"
       name: "Persist"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/workspace.yaml"
 ---
 # Workflow: Dev Setup
 

@@ -37,16 +37,18 @@ Implement exactly one task.
 Phase execution contract is defined by the workflow configuration.
 The configured Phase contract MUST match the Runtime Phase structure.
 
+## Phase Exemptions
+
+Phase 2/4=`PLAN_CRITERION`/`COMPLETION_CRITERION` in `tools/contract-eval.py`; non-two-form.
+
 ## Preconditions
 
 - Dev Setup completed (Project Context and Workspace Context available)
 - Task Card exists and is not completed
 - Specification and Contracts exist for the task
 
-Never improvise around a missing precondition. Missing Dev Setup (no `contexts/`,
-or no dev-setup run in `.aic-state.yaml`) → run `dev-setup` first (it is the
-previous main-chain stage), then continue. Never fabricate Project/Workspace
-Context; never skip the stage, even when the request said "develop".
+Never improvise around a missing precondition: missing Dev Setup → run
+`dev-setup` first, never fabricate context, never skip the stage.
 
 ## Inputs
 
@@ -101,42 +103,45 @@ Change levels: governance/AI_OPERATING_RULES.md (Change Control).
 
 ## Runtime Skeleton
 
-Phase headings of the runtime (read the referenced file when executing a phase):
+Phase headings (full text in the referenced file):
+
+## Base Rules (apply to every phase)
+- Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+- Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here.
+- During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place.
+- Hard gate: phase `verify` exit≠0 ⇒ no completion; phase `run-log.py check` missing/non-0 ⇒ no completion.
+- Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there, after the node's obligations are met — at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
+- Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — failure or non-zero exit never changes the task's exit code, Completion Report, or Gate outcome; continue regardless.
+- `agent.idle` is a client lifecycle event, not an AIC notification; never map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
 
 ## Phase 1 — Resolve Development Context
-  Load:
-    - Task
-    write them into the Phase 2 plan, and wait for user confirmation.
-    unless the confirmed plan depends on it.
-    never silently pick a side.
-  Compact execution rule (skeleton-visible): user suggestions involving technical-effect claims or implementation judgments require evaluation before suggestion-driven modification — explicit adopt/reject/defer with evidence, rationale, impact, verification; pure direction/preference choices follow D-DECIDE; a preference plus a technical-effect claim evaluates that claim under D-EFFECT; never implement on the suggestion's authority alone; if already modified, inspect diff and rollback impact before restoring (full semantics: §User Suggestions above).
+- Load:
+  - Task
+- If the plan is missing and design gaps are found during investigation: STOP, write them into the Phase 2 plan, and wait for user confirmation.
+- Defer SDK / third-party API field verification to implementation-time compile checks — do not unzip jars or research APIs during investigation unless the confirmed plan depends on it.
+- Contrast with F: routine self-checks (P49 / method-granularity / reuse verification) auto-pass; **contradictions always surface to the user** — never silently pick a side.
+- Compact execution rule (skeleton-visible): user suggestions involving technical-effect claims or implementation judgments require evaluation before suggestion-driven modification — explicit adopt/reject/defer with evidence, rationale, impact, verification; pure direction/preference choices follow D-DECIDE; a preference plus a technical-effect claim evaluates that claim under D-EFFECT; never implement on the suggestion's authority alone; if already modified, inspect diff and rollback impact before restoring (full semantics: §User Suggestions above).
 ## Phase 2 — Planning
-  Output:
-    - Objective
-  Wait for confirmation. Request it in the system language (config/menu.yaml → locale), including the method-granularity design summary; self-check that summary against the P49 checklists (return granularity / non-necessary entities) before presenting.
-  Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`.
-  Mid-task checkpoint: after every ~3 implementation steps, briefly verify alignment (goal / plan / done-so-far) before continuing; if output degrades or scope drifts, stop and checkpoint first.
+- Output:
+  - Objective
+- Wait for confirmation. Request it in the system language (config/menu.yaml → locale), including the method-granularity design summary; self-check that summary against the P49 checklists (return granularity / non-necessary entities) before presenting.
+- Notification point (decision.required): before waiting for the user, run `ai-notify decision.required "<change-id>" "development plan awaiting confirmation"`.
+- Mid-task checkpoint: every ~3 steps append to <workspace>/logs/<run>.jsonl: {"event":"checkpoint","goal":"..","plan":"..","done":"..","drift":".."}; checkpoint before continuing on drift.
 ## Phase 3 — Invoke Implement Skill
-  Execute Implement Skill (skills/implement/SKILL.md).
-    Outcome recorded in the per-run diagnostic log.
+- Execute Implement Skill (skills/implement/SKILL.md).
+- Gate-set via `aic-invoke --capability gate-set`; all gates pass before Phase 3 exit.
+- Language: confirm in system locale (config/menu.yaml); outcome logged.
 ## Phase 4 — Completion
-  Before reporting completion, run the P79 judgment — never self-assess:
-  - Run `ai-system/tools/aic-invoke.py --capability contract-eval` exactly as this Phase's full section specifies; take every argument from this run's artifacts and never invent ids or paths.
-  - Judge from the exit code and machine record only: not run, failed, missing evidence, or `undetermined` must never be reported as `completed`.
-  - Record the exact command and the resulting verdict in the Completion Report; no recorded verdict = not run.
-  - Verdict semantics stay single-sourced in P79 Result Contract V1 (`reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`); never restate or reinterpret them.
-  Verify:
-    - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
-  Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`.
-  Only lines marked `
-  Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
-  Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here.
-  During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place.
-  Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there, after the node's obligations are met — at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
-  Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — failure or non-zero exit never changes the task's exit code, Completion Report, or Gate outcome; continue regardless.
-  `agent.idle` is a client lifecycle event, not an AIC notification; never map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
+- Before reporting completion, run the P79 judgment — never self-assess:
+- Run `ai-system/tools/aic-invoke.py --capability contract-eval` exactly as this Phase's full section specifies; take every argument from this run's artifacts and never invent ids or paths.
+- Judge from the exit code and machine record only: not run, failed, missing evidence, or `undetermined` must never be reported as `completed`.
+- Record the exact command and the resulting verdict in the Completion Report; no recorded verdict = not run.
+- Verdict semantics stay single-sourced in P79 Result Contract V1 (`reports/proposals/P79-CONTRACT-EVALUATOR-V1.md`); never restate or reinterpret them.
+- Verify:
+  - Task Card updated (Completion Definition + Code Quality Checks + Acceptance Criteria all [x])
+- Notification point (task.completed): after the Completion Report is generated, run `ai-notify task.completed "<change-id>" "<one-line change summary>"`.
 
-Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-develop.md (read a phase's section there when executing it; the Phase Contract above lists which phases run)
+Full runtime template: templates/runtime/runtime-develop.md (read a phase's section there when executing it)
 
 ## Phase Contract
 
@@ -146,18 +151,25 @@ Execution map. `Activation` defaults to `always`; a `WHEN` condition gates condi
 |---|---|---|---|---|
 | 1 | Resolve Development Context | always | — | — |
 | 2 | Planning | always | — | Plan for <task> exists (workspaces/<project>/openspec/changes/<change>/tasks/plans/<task>-plan.md) |
-| 3 | Invoke Implement Skill | always | — | develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop) |
+| 3 | Invoke Implement Skill | always | — | cmd: python3 ai-system/tools/aic-invoke.py --capability gate-set --request workspaces/<project-id>/temp/gate.json && python3 ai-system/tools/run-log.py check workspaces/<project-id>/runs --skill implement |
 | 4 | Completion | always | — | Completion evidence for <task> is complete: Completion Report exists (workspaces/<project>/openspec/changes/<change>/completion-reports/<task>-completion-report.md) AND Task Card has no unchecked Code Work item (workspaces/<project>/openspec/changes/<change>/tasks/cards/<task>.md) AND develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop) |
 
 
 
 ## Language Discipline (LANGUAGE_CONVENTION)
 
-- AI flow control (reasoning, steps, gates, prompts) stays English in every reply.
-- English-discipline zone files — `templates/runtime/*.md`, `workflows/*.md`, `governance/*.md` — MUST be written in English. CJK is allowed only as: inline-code literals (field names / product terms), English-dominant mixed lines, and user-facing table cells.
-- User-facing text (reports, interactive prompts, wizard labels, diagnostic logs) follows the system locale — currently zh.
-- Gate: `python3 tools/repo-lint.py` Rule 4 flags Chinese flow-control prose in the English-discipline zone — self-check zone files before presenting.
+English flow control and English-discipline zone files; user-facing text follows config/menu.yaml locale; repo-lint Rule 4 gates it.
 
+## Standards
+
+6 always-load standards; this is a pointer index, not rule text — read each full file before applying it.
+
+- `governance/AI_OPERATING_RULES.md`
+- `governance/SOURCE_OF_TRUTH.md`
+- `governance/CONTEXT_LOADING.md`
+- `governance/standards/common/ai-coding-rules.md`
+- `governance/standards/common/output-discipline.md`
+- `governance/standards/common/artifact-hygiene.md`
 
 ---
 

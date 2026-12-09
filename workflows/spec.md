@@ -14,22 +14,44 @@ workflow:
   phases:
     - id: "1"
       name: "Requirement Discovery"
+      # Phase 1 is analysis-only: it writes no new artifact, so its completion
+      # fact is "the Prepare inputs it consumes actually exist".
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md"
     - id: "2"
       name: "Architecture Analysis"
+      # Reuses Prepare's Impact Report; only gaps are analysed.
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/prepare/impact-report.md"
     - id: "2.5"
       name: "Design Decision Pressure Test (Optional)"
+      # Explicit exemption (P0-1): this phase is optional and produces no file.
+      # The `|| true` makes the skip observable instead of inventing a
+      # deliverable; see "## Phase 2.5 — explicit exemption" in the body.
+      pass_criterion: "cmd: test -d workspaces/<project-id>/openspec/changes/<change-id>/design-decisions || true"
     - id: "3"
       name: "Specification"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/design.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill propose-openspec --path workspaces/<project-id>/openspec/changes/<change-id>/"
     - id: "4"
       name: "Contracts"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/contracts/"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill contract-maintainer --path workspaces/<project-id>/openspec/changes/<change-id>/contracts/"
     - id: "5"
       name: "Business Scenarios"
+      # Layout varies by change: a single scenarios.md or a scenarios/ directory.
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/scenarios.md || test -d workspaces/<project-id>/openspec/changes/<change-id>/scenarios"
     - id: "6"
       name: "Task Planning"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill task-splitter --path workspaces/<project-id>/openspec/changes/<change-id>/tasks/"
     - id: "7"
       name: "Consistency Review"
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill spec-updater --path workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
     - id: "8"
       name: "Development Readiness"
+      # Readiness is a decision over the Phase 6/7 artifacts; it writes no file
+      # of its own, so the criterion is the observable input pair.
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md && test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
 ---
 # Workflow: Spec
 
@@ -45,6 +67,15 @@ Create specification artifacts for the next task.
 
 Phase execution contract is defined by the workflow configuration.
 The configured Phase contract MUST match the Runtime Phase structure.
+
+## Phase Exemptions
+
+Phase 2.5 (Design Decision Pressure Test) is optional and produces no file:
+the pressure-test record lives in the conversation, not in the change
+directory. Its machine criterion is therefore the explicit exemption
+`test -d .../design-decisions || true` — it always holds, and the reason is
+recorded here rather than inventing an artifact for a phase that writes none.
+Do not read that criterion as evidence that the pressure test ran.
 
 ## Preconditions
 

@@ -46,3 +46,56 @@ not_protected:
   - <workspace>/workspaces
   - <workspace>/temp
   - <workspace>/outputs
+
+# 已确认删除（P72）—— 用户批准的「精确路径」删除审计白名单
+#
+# 背景：受保护路径（classes 内）的 git 删除默认判 error。用户已批准的删除若无
+# 审计通道，会把「用户明确删除」误报成违规。本区块提供**逐条精确登记**的白名单：
+# 只有当 git 中删除的仓库相对路径与某条记录的 path **字符串完全相等**时，门禁才
+# 改报一条 [INFO] 放行提示（含 path 与 approved_by，不静默、不阻断）；任何未登记
+# 的受保护路径删除仍报 error。
+#
+# 硬约束（防止白名单退化成批量豁免的口子）：
+#   1) 精确路径匹配，禁止前缀匹配 / glob / 目录级豁免——一条记录只放行一个文件；
+#   2) 每条必须含五要素，缺任一字段 → 该条被门禁**忽略并告警**，对应删除仍按 error；
+#   3) 未登记删除继续 error；4) 改名（rename）不是「确认删除」，仍 error。
+#
+# 字段：path=仓库相对 POSIX 路径（相对 ai-system 仓库根，无占位符/无通配）；
+#       date=批准日期 YYYY-MM-DD；reason=删除理由；approved_by=批准人；
+#       approval_ref=可追溯的批准凭据（会话/消息或决议编号）。
+confirmed_deletions:
+  version: 1
+  note: >-
+    用户已批准的 6 个占位标准文件删除（P72 受保护路径治理清理）。逐条精确登记，
+    仅放行这 6 个文件的删除；任何其它受保护路径删除仍按未授权处理（error）。
+  entries:
+    - path: <repo>/governance/standards/api/rest.md
+      date: "2026-12-09"
+      reason: 占位标准文档（REST/API 语言标准）随标准体系收敛移除，无任何引用方
+      approved_by: user
+      approval_ref: 用户批准的 P72 占位标准清理清单（t19）
+    - path: <repo>/governance/standards/database/sql.md
+      date: "2026-12-09"
+      reason: 占位标准文档（数据库/SQL 语言标准）随标准体系收敛移除，无任何引用方
+      approved_by: user
+      approval_ref: 用户批准的 P72 占位标准清理清单（t19）
+    - path: <repo>/governance/standards/go/go-style.md
+      date: "2026-12-09"
+      reason: 占位标准文档（Go 语言风格标准）随标准体系收敛移除，无任何引用方
+      approved_by: user
+      approval_ref: 用户批准的 P72 占位标准清理清单（t19）
+    - path: <repo>/governance/standards/java/mybatis.md
+      date: "2026-12-09"
+      reason: 占位标准文档（Java MyBatis 标准）随标准体系收敛移除，无任何引用方
+      approved_by: user
+      approval_ref: 用户批准的 P72 占位标准清理清单（t19）
+    - path: <repo>/governance/standards/mq/rocketmq.md
+      date: "2026-12-09"
+      reason: 占位标准文档（消息队列 RocketMQ 标准）随标准体系收敛移除，无任何引用方
+      approved_by: user
+      approval_ref: 用户批准的 P72 占位标准清理清单（t19）
+    - path: <repo>/governance/standards/python/pep8.md
+      date: "2026-12-09"
+      reason: 占位标准文档（Python PEP8 风格标准）随标准体系收敛移除，无任何引用方
+      approved_by: user
+      approval_ref: 用户批准的 P72 占位标准清理清单（t19）

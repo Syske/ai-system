@@ -11,7 +11,8 @@
 - provider 会话关闭不等于任务完成，不产生 completed / succeeded / verdict；
 - evidence 只记录「某生产者提交了一份结构化证据」这一机器事实，
   不证明证据内容为真，也不产出判定；判定权仍在 check.py / capability
-  registry 等机器层。本阶段无生产调用方。
+  registry 等机器层。P0-3 起由 cli/main.py 的 _launch 与 prompt_builder
+  的真实路径调用，并由 tools/run-log.py check 对外提供失败信号。
 """
 
 import hashlib
@@ -345,17 +346,70 @@ def record_prompt_prepared(run, prompt, delivery_mode, now=None):
     )
 
 
-def record_agent_launched(run, command, launcher_pid=None, now=None):
+def record_agent_launched(run, command, launcher_pid=None, now=None,
+                          skills=None):
     if not isinstance(command, str) or not command:
         raise ValueError("launcher command must be a non-empty string")
+    if skills is not None and (
+        not isinstance(skills, (list, tuple))
+        or not all(isinstance(s, str) and s for s in skills)
+    ):
+        raise TypeError("skills must be a list of non-empty strings")
     payload = {
         "launcher_command": command,
         "launcher_pid": launcher_pid,
         "launch_cwd": str(run.cwd),
+        # P0-3：记录本轮真正注入的 skill，供 tools/run-log.py check 比对。
+        "skills": list(skills or []),
     }
     _append_event(
         run.jsonl_path, "agent_launched", run.run_id, payload, now=now, run=run
     )
+
+
+def read_events(path):
+    """读取 run 事件：path 可为单个 .jsonl 文件或包含 .jsonl 的目录。"""
+    target = Path(path)
+    if target.is_dir():
+        files = sorted(target.rglob("*.jsonl"))
+    elif target.is_file():
+        files = [target]
+    else:
+        raise FileNotFoundError(f"run log path does not exist: {target}")
+    if not files:
+        raise FileNotFoundError(f"no .jsonl event files under: {target}")
+
+    events = []
+    for file in files:
+        text = file.read_text(encoding="utf-8", errors="replace")
+        for line_no, line in enumerate(text.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"{file}:{line_no}: invalid JSON event: {exc}"
+                ) from exc
+            if not isinstance(event, dict):
+                raise ValueError(f"{file}:{line_no}: event must be an object")
+            events.append(event)
+    return events
+
+
+def recorded_skills(events):
+    """汇总 agent_launched 事件里的 skills（跨事件取并集、保持顺序）。"""
+    skills = []
+    for event in events:
+        if event.get("type") != "agent_launched":
+            continue
+        payload = event.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        for skill in payload.get("skills") or []:
+            if isinstance(skill, str) and skill and skill not in skills:
+                skills.append(skill)
+    return skills
 
 
 def record_agent_launch_failed(run, command, error, now=None):
@@ -372,8 +426,16 @@ def record_agent_launch_failed(run, command, error, now=None):
 
 
 def record_session_closed(run, exit_code, duration_ms, close_reason, now=None):
-    if close_reason not in ("exited", "interrupted"):
-        raise ValueError("close_reason must be exited or interrupted")
+    """记录 agent 会话关闭事件。
+
+    close_reason 取值：exited（正常退出）/ interrupted（用户中断）/
+    launch-failed（子进程启动失败，OSError 路径）。provider 会话关闭不代表
+    任务完成，本事件不产生 completed/verdict。
+    """
+    if close_reason not in ("exited", "interrupted", "launch-failed"):
+        raise ValueError(
+            "close_reason must be exited, interrupted or launch-failed"
+        )
     if exit_code is not None and not isinstance(exit_code, int):
         raise TypeError("exit_code must be an integer or None")
     if not isinstance(duration_ms, int) or duration_ms < 0:

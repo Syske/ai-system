@@ -16,10 +16,14 @@ workflow:
       name: "Release Scope Analysis"
     - id: "2"
       name: "Database Change Analysis"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/release/sql-checklist.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/release/sql-checklist.md"
     - id: "3"
       name: "Data Migration Analysis"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/release/data-migration-plan.md"
     - id: "4"
       name: "Configuration Analysis"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/release/configuration-checklist.md"
     - id: "5"
       name: "Dependency Validation"
     - id: "6"
@@ -28,8 +32,11 @@ workflow:
       name: "Deployment Preparation"
     - id: "8"
       name: "Risk Assessment"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/release/risk-report.md"
     - id: "9"
       name: "Release Readiness"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/release/release-checklist.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/release/release-checklist.md"
 ---
 # Workflow: Release
 

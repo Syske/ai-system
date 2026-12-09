@@ -1,5 +1,7 @@
 # AI-User Responsibility Contract
 
+> **Resident set: reference only (S1–S5, P1-6).** Not always-loaded; load on demand when a decision right, escalation, or interaction-protocol question arises. Pointer: this document remains the single source for AI/user division of labor and decision rights (ADR-0009); behavior rules live in `governance/AI_OPERATING_RULES.md`.
+
 Version: 1.1
 
 This contract defines the division of responsibilities and decision rights

@@ -54,17 +54,19 @@ Purpose
 
 * governance/CONTEXT_LOADING.md
 
-* governance/REPOSITORY_FIRST.md
-
-* governance/REFLECTION_RULES.md
-
-* governance/LANGUAGE_CONVENTION.md
-
 * governance/standards/common/ai-coding-rules.md
 
 * governance/standards/common/output-discipline.md
 
 * governance/standards/common/artifact-hygiene.md
+
+### On Demand (reference only)
+
+The three files below left the always-load set in P1-6. They remain single sources but are loaded on demand instead of every turn.
+
+* `governance/REPOSITORY_FIRST.md` — load before creating a new asset, or when a search-before-create question arises.
+* `governance/REFLECTION_RULES.md` — load at workflow completion when a reflection is due.
+* `governance/LANGUAGE_CONVENTION.md` — load when authoring user-facing (system-language) text or touching the language rules.
 
 ### For runtime-develop
 
@@ -102,13 +104,9 @@ refactoring (`runtime-bugfix.md` "Avoid unrelated refactoring").
 
 ### Python Project
 
-* governance/standards/python/pep8.md
-
 * governance/standards/common/documentation.md
 
 ### Go Project
-
-* governance/standards/go/go-style.md
 
 * governance/standards/common/documentation.md
 
@@ -120,23 +118,21 @@ refactoring (`runtime-bugfix.md` "Avoid unrelated refactoring").
 
 ### MyBatis
 
-* governance/standards/java/mybatis.md
+> Extension placeholder removed (2026-12-09): no dedicated MyBatis standard yet — the Java standards above apply.
 
 ### Domain Standards
 
 ### MQ Related Task
 
-* governance/standards/mq/rocketmq.md
+> Extension placeholder removed (2026-12-09): no dedicated MQ standard yet — project-memory MQ rules apply.
 
 ### REST API Task
 
-* governance/standards/api/rest.md
+> Extension placeholder removed (2026-12-09): no dedicated REST API standard yet — fall back to `governance/standards/common/documentation.md`.
 
 ### Database Task
 
-* governance/standards/java/mybatis.md
-
-* governance/standards/database/sql.md
+> Extension placeholder removed (2026-12-09): no dedicated database standard yet — the Java standards above apply.
 
 ### Cool College Project
 
@@ -209,8 +205,6 @@ Loaded Standards
 * documentation.md
 
 * spring.md
-
-* rocketmq.md
 
 * testing.md
 

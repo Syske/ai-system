@@ -24,7 +24,7 @@ Governance is an independent layer, separate from Runtimes and Skills.
 
 - **Single Source of Truth**: If a rule changes, only one file changes
 - **Separation of Concerns**: Runtimes orchestrate, Governance constrains
-- **Extensibility**: New standards (e.g., `governance/standards/go/go-style.md`) can be added without modifying Runtimes
+- **Extensibility**: New standards (e.g., `governance/standards/java/spring.md`) can be added without modifying Runtimes
 - **No Duplication**: Multiple Runtimes sharing the same rule reference the same file
 
 ## Why Governance is NOT in Runtime

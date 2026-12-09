@@ -11,12 +11,15 @@ Gates (see the policy §8):
 
     C1  activation references a phase("id") that does not exist        ERROR
     C2  phase("id").passed where <id> has no pass_criterion            ERROR
+        any Phase without pass_criterion (not referenced by .passed)   WARN
     C3  a Phase declares an artifact absent from workflow ## Outputs   ERROR
     C4  a workflow ## Outputs entry declared by no Phase               not reported
     C5  phases[].id set != the Runtime's Phase heading set             ERROR
     C6  duplicate id, or empty name                                   ERROR
     C7  activation not parseable (natural language, unknown mode key)  ERROR
     C8  the `## Phases` body section is missing                       ERROR
+    C9  Phase named Invoke/Execute without pass_criterion             WARN
+    C10 Phase declares skills but no verify command                   ERROR
 
 Every gate ships with a negative test in cli/tests/test_phase_contract.py —
 a gate that cannot be proven to fail may silently stop working.
@@ -261,7 +264,53 @@ def check_phase_contract(c, root=None):
                     f"validation: {rt_rel}"
                 )
 
-        # ---- C1 / C2 / C7: activation expressions ----
+        # ---- C2 / C9 / C10：判据是否存在、声明的 skill 是否可验证 ----
+        # 从所有 activation（含不可解析的）收集 `.passed` 引用：被引用者仍走
+        # C2 的 ERROR 语义；无人引用的 Phase 降为 WARN，但不再静默。
+        passed_refs = {}
+        for pid, entry in by_id.items():
+            for m in _STATE_SUFFIX.finditer(entry.get("activation", "")):
+                if m.group("state") == "passed":
+                    passed_refs.setdefault(m.group("pid"), []).append(pid)
+
+        for pid, entry in by_id.items():
+            phase_name = entry.get("name", "").strip()
+            has_criterion = bool(entry.get("pass_criterion", "").strip())
+
+            if pid in passed_refs and not has_criterion:
+                # C2（ERROR 档）：passed 不等于 completed。
+                referrers = ", ".join(f"'{p}'" for p in passed_refs[pid])
+                c.error(
+                    f"{name}: phase {referrers} activation requires "
+                    f"phase(\"{pid}\").passed but '{pid}' declares no "
+                    f"pass_criterion — passed is not a synonym for completed "
+                    f"(policy §4.2)"
+                )
+            elif not has_criterion:
+                # C2（WARN 档）：无人引用但缺判据仍是契约缺口，转成可计数项。
+                c.warn(
+                    f"{name}: phase '{pid}' declares no pass_criterion — "
+                    f"its completion is not machine-checkable (policy §8 C2)"
+                )
+
+            if not has_criterion and re.search(r"Invoke|Execute", phase_name):
+                # C9：名字承诺了 invoke/execute，却没有对应的通过判据。
+                c.warn(
+                    f"{name}: phase '{pid}' ('{phase_name}') invokes or "
+                    f"executes work but declares no pass_criterion — the "
+                    f"invocation has no pass/fail verdict (policy §8 C9)"
+                )
+
+            declared_skills = _declares_list(entry.get("skills", ""))
+            if declared_skills and not entry.get("verify", "").strip():
+                # C10：声明了 skill 就必须带可机器执行的 verify 命令。
+                c.error(
+                    f"{name}: phase '{pid}' declares skills {declared_skills} "
+                    f"but no verify command — a declared skill must be "
+                    f"verified at the Phase exit (policy §8 C10)"
+                )
+
+        # ---- C1 / C7: activation expressions ----
         for pid, entry in by_id.items():
             activation = entry.get("activation", "").strip()
             if not activation or activation == "always":
@@ -302,14 +351,6 @@ def check_phase_contract(c, root=None):
                             f"phase(\"{ref}\") which is not declared"
                         )
                         continue
-                    if am.group("state") == "passed":
-                        if not by_id[ref].get("pass_criterion", "").strip():
-                            c.error(
-                                f"{name}: phase '{pid}' activation requires "
-                                f"phase(\"{ref}\").passed but '{ref}' declares "
-                                f"no pass_criterion — passed is not a synonym "
-                                f"for completed (policy §4.2)"
-                            )
 
         # ---- C3: declares ⊆ workflow outputs (C4 intentionally unchecked) ----
         outputs = _workflow_outputs(body)

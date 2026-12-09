@@ -1,5 +1,7 @@
 # Language Convention
 
+> **Reference only (P1-6, moved out of always-load).** Load on demand: when authoring user-facing (system-language) text or touching the language rules. Pointer: re-entry point is the `### On Demand (reference only)` section of `loaders/standards-loader.md`; this file's content is unchanged.
+
 Version: 1.2
 
 ---

@@ -1,5 +1,7 @@
 # Directory Responsibility Guide
 
+> **Resident set: reference only (S1–S5, P1-6).** Not always-loaded; load on demand when deciding where a new asset belongs. Pointer: this document remains the single source for per-directory responsibilities; the authoritative architecture contract lives in `governance/contracts/AI_DEVELOPMENT_CONTRACT.md`.
+
 > Maintainer: Architecture Maintainer
 > Version: v3 (2026-08-01)
 > Principle: single responsibility per directory; authoritative architecture diagram lives in `governance/contracts/AI_DEVELOPMENT_CONTRACT.md`.

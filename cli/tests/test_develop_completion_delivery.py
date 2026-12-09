@@ -76,7 +76,7 @@ class TestCriterionColumn(unittest.TestCase):
         cls.builder = PromptBuilder()
         cls.prompts = {
             wf: cls.builder.build(wf, {})
-            for wf in ("develop", "bugfix", "review", "release")
+            for wf in ("develop", "bugfix", "review", "release", "code-review")
         }
 
     def test_develop_criterion_rendered_verbatim(self):
@@ -94,8 +94,10 @@ class TestCriterionColumn(unittest.TestCase):
                 self.assertEqual(cells[pid], "—", f"phase {pid} 无判据却出现文本")
 
     def test_workflow_without_criterion_renders_dash_only(self):
-        cells = _criterion_cells(self.prompts["review"])
-        self.assertTrue(cells, "review 的 Phase Contract 表应存在")
+        # code-review 是真实存在、6 个 phase 均未声明 pass_criterion 的 workflow，
+        # 用它验证「无判据 → —」的渲染，而不是依赖某个 workflow 恰好暂无判据。
+        cells = _criterion_cells(self.prompts["code-review"])
+        self.assertTrue(cells, "code-review 的 Phase Contract 表应存在")
         self.assertEqual(set(cells.values()), {"—"}, cells)
 
     def test_no_fabricated_criterion_across_all_workflows(self):

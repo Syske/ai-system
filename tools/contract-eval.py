@@ -39,6 +39,7 @@ criterion set* to the three shapes the develop Phase Contract actually needs:
 | `card-complete` | the Task Card has no unchecked Code Work item | `card-incomplete` / `card-undetermined` |
 | `gate-set-clean` | the Registry gate set passes for the task's source roots | `gate-blocked` / `gate-not-executed` |
 | `completion-evidence` | **conjunction** of the three above — the task-completion question | the failing leg's evidence |
+| `unverifiable-cmd` | a `cmd:` criterion that cannot be evaluated statically | `criterion-unverifiable` (verdict `undetermined`, never `criterion-invalid`) |
 
 What did NOT change (P79 frozen surface, zero modification): the Result /
 Execution / Runner / Template-Interpreter contracts, the three-state verdict,
@@ -46,6 +47,16 @@ the audit JSONL record, and the criterion SSOT (frontmatter, never the caller).
 The recognised set stays a **closed set of verbatim texts** — the V1 pattern
 (`KNOWN_CRITERION` + verbatim comparison + "mismatch is criterion-invalid, never
 a fallback") is preserved; only its cardinality grew from 1 to 4 entries.
+
+`cmd:` criteria (P0-1/P0-2 declarations such as develop Phase 3's
+`gate-set-clean ∧ skill-run-recorded(implement)` conjunction) are recognised
+**syntactically** by their `cmd:` prefix, not added to the verbatim map: the
+command is opaque to this evaluator, so it must not be judged `criterion-invalid`.
+Instead it resolves to the `unverifiable-cmd` shape and returns `undetermined`
+with the dedicated `criterion-unverifiable` evidence type. That third state is
+the honest answer ("a human/runner must execute it"), not a false pass and not
+a false rejection. The closed verbatim map is unchanged for the statically
+evaluable shapes.
 
 `completion-evidence` deliberately re-runs the gate set rather than reading a
 previous `gate-set-clean` verdict: AIC cannot yet read prior verdicts (that is
@@ -123,12 +134,28 @@ _CRITERIA = {
     COMPLETION_CRITERION: ("completion-evidence", None),
 }
 
+# `cmd:` 判据由执行方（runner / 人）跑，静态评估器无法求值；这里只按前缀
+# 识别形态，绝不把它误判为 criterion-invalid（见模块 docstring）。
+CMD_PREFIX = "cmd:"
+
+
+def _criterion_spec(text):
+    """判据文本 → (形态, 种类)；未识别返回 None。"""
+    spec = _CRITERIA.get(text)
+    if spec is not None:
+        return spec
+    if text.startswith(CMD_PREFIX):
+        # kind 存放原始命令文本，供 evidence 原样带出，便于人工复跑。
+        return ("unverifiable-cmd", text)
+    return None
+
 GATE_SET = "develop"
 
 # 闭合集合。消费方可按这些类型聚合；本元组之外的类型永不作为 evidence 产出。
 EVIDENCE_TYPES = (
     "criterion-missing",
     "criterion-invalid",
+    "criterion-unverifiable",
     "input-missing",
     "task-card-missing",
     "report-missing",
@@ -221,7 +248,7 @@ def resolve_criterion(root, workflow, phase):
                 "undetermined",
                 [_ev("criterion-missing", workflow=workflow, phase=phase)],
             )
-        spec = _CRITERIA.get(text)
+        spec = _criterion_spec(text)
         if spec is None:
             return None, None, _result(
                 "undetermined",
@@ -420,6 +447,15 @@ def evaluate(shape, kind, ws, project, change, task, srcs=None):
     """
 
     card, report, plan = expected_paths(ws, project, change, task)
+
+    # `cmd:` 判据不可静态求值：三态里唯一诚实的是 undetermined，并给出
+    # 专有 evidence 类型，让消费方能把「求不了」与「判据错误」区分开。
+    if shape == "unverifiable-cmd":
+        return _result(
+            "undetermined",
+            [_ev("criterion-unverifiable", criterion=kind)],
+        )
+
     if not card.is_file():
         return _result("undetermined",
                        [_ev("task-card-missing", path=_rel(ws, card))])

@@ -6,9 +6,15 @@ r"""prompt-metrics.py — 提示词体积与缓存友好性实测（Q2：R1/R2 �
 - 前缀稳定性：同工作流不同输入下静态前缀/动态后缀占比 —— token 缓存命中友好性
 - 结果写入 <workspace>/metrics/prompt-{date}.json（仓库外·运行时数据），供 maintain-report 引用
 
+`--stack`（P1-1 / F01）：对单个 workflow 输出「固定上下文栈」三段——编译后的提示词、
+always-load 常驻规则集合（按 loaders/standards-loader.md 的清单逐文件）、runtime 全文——
+各自的字符数 / 行数 / token 估算与合计。只读、不写 metrics，用于把「每轮真实固定输入」
+从 10% 的预算覆盖率提升到 100% 可见。
+
 Usage:
     python tools/prompt-metrics.py                    # 测 + 记录 <workspace>/metrics/prompt-{date}.json
     python tools/prompt-metrics.py --json             # 紧凑 JSON 输出
+    python tools/prompt-metrics.py --stack --workflow develop   # 固定栈三段可见化
 """
 
 import argparse
@@ -86,11 +92,55 @@ def measure(workflows, commands):
     }
 
 
+def _print_stack(stack):
+    """把 compute_context_stack() 的三段结果渲染成人类可读的四行（含合计）。"""
+    seg = stack["segments"]
+    print(
+        f"Context stack for workflow '{stack['workflow']}' "
+        f"— report-only visibility (F01/F12)"
+    )
+
+    def row(label, s, indent="  "):
+        print(
+            f"{indent}{label:<36} chars={s['chars']:>7}  lines={s['lines']:>5}"
+            f"  tok(chars/4)={s['tokens_chars4']:>6}  tok(cjk)={s['tokens_cjk']:>6}"
+        )
+
+    row("[1] compiled prompt", seg["compiled_prompt"])
+    al = seg["always_load"]
+    row(f"[2] always-load ({len(al['files'])} files)", al)
+    for f in al["files"]:
+        print(f"        - {f['path']:<52} chars={f['chars']:>7}  lines={f['lines']:>5}")
+    row("[3] runtime full", seg["runtime_full"])
+    print("  " + "-" * 78)
+    row("TOTAL", stack["total"])
+    print(f"Token caliber: {stack['token_caliber']}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--json", action="store_true", help="JSON 输出")
     parser.add_argument("--date", default=None, help="记录日期（默认今天）")
+    parser.add_argument(
+        "--stack", action="store_true",
+        help="输出单 workflow 的固定上下文栈三段（编译提示词/always-load/runtime 全文），只读",
+    )
+    parser.add_argument(
+        "--workflow", default="develop",
+        help="--stack 的目标 workflow（默认 develop）",
+    )
     args = parser.parse_args()
+
+    if args.stack:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from checks.context_stack import compute_context_stack
+
+        stack = compute_context_stack(args.workflow)
+        if args.json:
+            print(json.dumps(stack, ensure_ascii=False))
+            return 0
+        _print_stack(stack)
+        return 0
 
     import yaml
 

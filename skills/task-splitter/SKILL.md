@@ -123,7 +123,7 @@ Task Card 采用 `templates/prompts/tasks-template.md` 的字段结构与代码�
 
 1. `openspec/changes/<活跃变更名>/specs/` 目录存在且包含至少一个服务子目录。
 2. `openspec/changes/<活跃变更名>/contracts/interop_contract.yml` 文件存在且格式有效。
-3. 若 1/2 缺失，提示用户先运行 `spec-updater` 完成需求录入和 `contract-maintainer` 契约生成。
+3. 若 1/2 缺失，提示用户先运行 `spec-updater` 完成需求录入和 `contract-maintainer` 契约生成。（manual-only，人工判断；证据：openspec/changes/<活跃变更名>/specs/ 与 contracts/interop_contract.yml 的检查结果）
 4. 若 `tasks/cards/` 目录不存在，自动创建。
 
 ## 与 AGENTS.md 的关系

@@ -14,20 +14,37 @@ workflow:
   phases:
     - id: "1"
       name: "Verification Preparation"
+      # Preparation loads the Task Card / spec / contracts it will verify; the
+      # Task Card is the observable input.
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
     - id: "2"
       name: "Specification Verification"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/specification-verification.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/specification-verification.md"
     - id: "3"
       name: "Contract Verification"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/contract-verification.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/contract-verification.md"
     - id: "4"
       name: "Behaviour Verification"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/scenario-verification.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/scenario-verification.md"
     - id: "5"
       name: "Test Verification"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/test-verification.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/test-verification.md"
     - id: "6"
       name: "Quality Verification"
+      # No standalone quality-verification.md in the Outputs section; the findings land
+      # in verification-report.md.
+      pass_criterion: "cmd: grep -qi 'quality' workspaces/<project-id>/verify/<task-id>/verification-report.md"
     - id: "7"
       name: "Validation Status Check"
+      pass_criterion: "cmd: grep -qi 'compile' workspaces/<project-id>/verify/<task-id>/verification-report.md"
     - id: "8"
       name: "Final Assessment"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/verification-report.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/verification-report.md"
 ---
 # Workflow: Verify
 

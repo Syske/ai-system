@@ -63,9 +63,9 @@ artifact_target: project
 
 ## 验收标准
 
-- 用户能针对单个 skill 一键补齐两类 benchmark
-- 生成结果能直接进入项目的数据集管理链路
-- 最终可以清楚说明"哪些是 routing benchmark，哪些是 outcome benchmark"
+- 用户能针对单个 skill 一键补齐两类 benchmark（manual-only，人工判断；证据：benchmark 生成结果路径）
+- 生成结果能直接进入项目的数据集管理链路（manual-only，人工判断；证据：数据集管理链路中的入库记录）
+- 最终可以清楚说明"哪些是 routing benchmark，哪些是 outcome benchmark"（manual-only，人工判断；证据：生成结果中的分类标注）
 
 ---
 

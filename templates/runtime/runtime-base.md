@@ -275,6 +275,8 @@ Warnings
 
 Errors
 
+Hard gate: phase `verify` exit≠0 ⇒ no completion; phase `run-log.py check` missing/non-0 ⇒ no completion. <!-- @keep -->
+
 Next Recommended Action
 
 ---

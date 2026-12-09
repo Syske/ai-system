@@ -1,6 +1,8 @@
 import argparse
+import os
 import sys
 import subprocess
+import time
 from pathlib import Path
 
 from cli.services.agent_detect import resolve_launch_command
@@ -64,25 +66,105 @@ def _offer_env_init():
         print("跳过（可稍后运行: python tools/setup.py --env-init）")
 
 
+def _run_project_id(context):
+    """从 wizard context 取运行归属（Workspace ID 优先，兼容旧 Project ID）。"""
+    if not isinstance(context, dict):
+        return None
+    for key in ("Workspace ID", "Project ID"):
+        value = context.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _start_launch_run(builder, name, context, kind="workflow"):
+    """在启动外部 agent 前建立本次 run（P0-3 运行期接线）。"""
+    from cli.services import run_log
+
+    return run_log.start_run(
+        kind,
+        name,
+        workspace_root=builder.root.parent,
+        ai_system_root=builder.root,
+        project_id=_run_project_id(context),
+        cwd=builder.root.parent,
+    )
+
+
 def _launch(
     tool,
-    cwd
+    cwd,
+    run=None,
+    name=None,
+    ai_system_root=None
 ):
+    """启动外部 agent；run 缺失时就地建立，session_closed 一定写。"""
+    from cli.services import run_log
 
-    print(
-        f"Launching {tool} in {cwd} ..."
-    )
+    if run is None:
 
-    code = subprocess.call(
-        tool,
-        cwd=str(cwd),
-        shell=True
-    )
+        workspace = Path(cwd).resolve()
+        ai_root = (
+            Path(ai_system_root).resolve()
+            if ai_system_root is not None
+            else workspace / "ai-system"
+        )
+        run = run_log.start_run(
+            "command",
+            name or "launch",
+            workspace_root=workspace,
+            ai_system_root=ai_root,
+            cwd=workspace,
+        )
 
-    if code != 0:
+    started = time.monotonic()
+    code = None
+    close_reason = "exited"
+
+    try:
+
+        run_log.record_agent_launched(
+            run,
+            tool,
+            launcher_pid=os.getpid(),
+        )
 
         print(
-            f"{tool} exited with code {code}."
+            f"Launching {tool} in {cwd} ..."
+        )
+
+        code = subprocess.call(
+            tool,
+            cwd=str(cwd),
+            shell=True
+        )
+
+        if code != 0:
+
+            print(
+                f"{tool} exited with code {code}."
+            )
+
+        return code
+
+    except KeyboardInterrupt:
+
+        close_reason = "interrupted"
+        raise
+
+    except OSError as exc:
+
+        close_reason = "launch-failed"
+        run_log.record_agent_launch_failed(run, tool, exc)
+        raise
+
+    finally:
+
+        run_log.record_session_closed(
+            run,
+            exit_code=code,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            close_reason=close_reason,
         )
 
 
@@ -353,12 +435,22 @@ def main():
             args.environment
         )
 
+        run = _start_launch_run(
+            builder,
+            args.workflow,
+            None,
+            kind="command",
+        )
+
         _launch(
             resolve_launch_command(
                 wizard.config,
                 agent,
             ),
-            builder.root.parent
+            builder.root.parent,
+            run=run,
+            name=args.workflow,
+            ai_system_root=builder.root,
         )
 
         print(
@@ -368,6 +460,8 @@ def main():
         return
 
     if not args.workflow:
+
+        run = None
 
         while True:
 
@@ -427,12 +521,52 @@ def main():
                     agent,
                 )
 
+                if not args.print_prompt and launch:
+
+                    run = _start_launch_run(
+                        builder,
+                        name,
+                        context,
+                        kind="command",
+                    )
+
             else:
 
-                prompt = builder.build(
-                    name,
-                    context
-                )
+                if not args.print_prompt and launch:
+
+                    run = _start_launch_run(
+                        builder,
+                        name,
+                        context,
+                    )
+
+                try:
+
+                    prompt = builder.build(
+                        name,
+                        context,
+                        run=run
+                    )
+
+                except BaseException as exc:
+
+                    if run is not None:
+
+                        from cli.services import run_log
+
+                        run_log.record_agent_launch_failed(
+                            run,
+                            "prompt_builder",
+                            exc,
+                        )
+                        run_log.record_session_closed(
+                            run,
+                            exit_code=None,
+                            duration_ms=0,
+                            close_reason="exited",
+                        )
+
+                    raise
 
             break
 
@@ -458,7 +592,7 @@ def main():
                 try:
 
                     chain_prompts.append(
-                        builder.build(cmd, context)
+                        builder.build(cmd, context, run=run)
                     )
 
                 except Exception as exc:
@@ -534,7 +668,10 @@ def main():
 
             _launch(
                 launch,
-                builder.root.parent
+                builder.root.parent,
+                run=run,
+                name=name,
+                ai_system_root=builder.root,
             )
 
         return

@@ -89,8 +89,8 @@ workspaces/<project_id>/contexts/session-state.md
 
 ## Validation
 
-- Every P0 item (task/done/decisions/leftovers/contract) is present
+- Every P0 item (task/done/decisions/leftovers/contract) is present (manual-only — human judgement; evidence: the handoff summary file)
 - No raw tool output, no exploration logs, no repeated diagnostics
-- Summary is self-contained: a fresh agent could continue from it
+- Summary is self-contained: a fresh agent could continue from it (manual-only — human judgement; evidence: the handoff summary file)
 - Session state persisted to `workspaces/<project_id>/contexts/session-state.md`
   (unless user opted out)

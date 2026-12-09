@@ -76,4 +76,4 @@ the `aic-propose` command; can also be invoked directly.
 
 - All `applyRequires` artifacts created with `status: done`
 - Artifact files follow the schema `template`; no `context`/`rules` leaked
-  into artifact content
+  into artifact content (manual-only — human judgement; evidence: the generated openspec/changes/<name>/ artifact files)

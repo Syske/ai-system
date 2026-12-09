@@ -1,5 +1,7 @@
 # Code Graph Tools (MCP) — Token Efficiency Standard
 
+> **Resident set: reference only (S1–S5, P1-6).** Not always-loaded; load on demand when exploring code via the graph. Pointer: this document remains the single source for code-graph tool usage; `skills/debug-issue` and `skills/explore-codebase` reference it in one line.
+
 **Single source** for graph-tool usage rules. Skills that read the code graph **reference** this
 standard in one line; they do not restate the rules (that restatement was the source of the
 duplication this standard removes).

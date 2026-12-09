@@ -64,6 +64,19 @@ Diagnose and fix software defects.
 Phase execution contract is defined by the workflow configuration.
 The configured Phase contract MUST match the Runtime Phase structure.
 
+## Phase Exemptions
+
+Phase 6 (Regression Verification)'s `pass_criterion` is the legacy prose
+`Verification Status = PASS (runtime-verify Phase 7/8 criteria)`. It is exempt from the
+`artifact_exists:` / `cmd:` two-form rule because it has no statically evaluable fact to
+name: this phase **is** the verification stage (the main-chain `verify` workflow is not
+re-entered afterwards) and its Regression Report is written under the dynamic
+`workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/` base. The PASS/FAIL judgment is made
+at run time by the runtime Phase 6 rule — any configured verification failing, or a
+mandatory one not being run, means Phase 6 is NOT passed and Phase 6.7 does not activate
+(see `templates/runtime/runtime-bugfix.md` Phase 6). It is not turned into an always-true
+`cmd: ... || true`, which would fake a gate.
+
 ## Preconditions
 
 - Dev Setup completed (Project Context and Workspace Context available)

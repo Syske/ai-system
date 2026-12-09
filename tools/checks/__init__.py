@@ -6,6 +6,9 @@ from .base import Checker, ROOT
 from .adr import check_adr
 from .bugfix_modes import check_bugfix_modes, check_bugfix_modes_providers
 from .desensitize import check_desensitize
+from .dup_rules import check_dup_rules
+from .context_stack import check_context_stack
+from .run_logs import check_run_logs
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -71,6 +74,9 @@ CHANGE_CHECK_NAMES = (
     "phase_contract",
     "reports_scope",
     "skill_artifacts",
+    "dup_rules",
+    "context_stack",
+    "run_logs",
 )
 
 
@@ -118,7 +124,7 @@ def _change_preflight(c, files):
 
 
 def _entries(workflows, commands):
-    """34 条检查的 scope 归属表（P112：Repository / Environment）。
+    """37 条检查的 scope 归属表（P112：Repository / Environment）。
 
     每条 = ``(名称, {scope: 执行函数})``。单腿条目只登记 ``"repo"``；混合检查按
     **子职责**拆成 repo/environment 两腿（cli_tests / path_audit / bugfix_modes /
@@ -180,6 +186,9 @@ def _entries(workflows, commands):
         ),
         ("phase_contract", {"repo": lambda c: check_phase_contract(c)}),
         ("reports_scope", {"repo": lambda c: check_reports_scope(c)}),
+        ("dup_rules", {"repo": lambda c: check_dup_rules(c)}),
+        ("context_stack", {"repo": lambda c: check_context_stack(c)}),
+        ("run_logs", {"repo": lambda c: check_run_logs(c)}),
         (
             "issue_pointers",
             {
@@ -195,7 +204,7 @@ def _entries(workflows, commands):
 def run_all(scope="all", entries=None, profile="full"):
     """按 scope 与 profile 执行；裸调用保持 full + all 的既有行为。
 
-    `entries` 仅用于测试注入（默认按 `_entries()` 构建 34 条真实条目），
+    `entries` 仅用于测试注入（默认按 `_entries()` 构建 37 条真实条目），
     生产调用不传。change 档只接受 repo scope，并额外执行变更文件预检。
     """
 

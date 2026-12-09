@@ -1,5 +1,20 @@
 version: 1
 
+# 主链 workflow 的 always-load 常驻标准（P1-2 / F05）。
+# 6 条路径为 standards-loader 的 Always Load 清单（P1-6 起；REPOSITORY_FIRST /
+# REFLECTION_RULES / LANGUAGE_CONVENTION 已移入 On Demand reference-only）；
+# prompt_builder 会在
+# 主链提示词中渲染 `## Standards` 段：≤300 字符摘要 + 每条完整路径指针，
+# 不内联全文，Agent 需要时按路径读原文。新增/删除常驻标准只改这里。
+standards:
+  always_load:
+    - governance/AI_OPERATING_RULES.md
+    - governance/SOURCE_OF_TRUTH.md
+    - governance/CONTEXT_LOADING.md
+    - governance/standards/common/ai-coding-rules.md
+    - governance/standards/common/output-discipline.md
+    - governance/standards/common/artifact-hygiene.md
+
 # 开发主链各阶段可用的可选外部技能。
 #
 # - 默认全空（无外部能力）；追加条目即可扩展，置空即关闭。

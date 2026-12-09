@@ -127,9 +127,9 @@ python3 scripts/deepseek_share_to_md.py <链接> -o out.md --no-inline          
 
 - [ ] frontmatter 包含 title / source / exported_at / message_count
 - [ ] 每条消息有角色标题，REQUEST/RESPONSE 顺序与原文一致
-- [ ] 思考过程位于折叠块内不打断正文阅读
-- [ ] 消息正文的代码块、表格、引用未被破坏
-- [ ] 搜索来源引用完整保留
+- [ ] 思考过程位于折叠块内不打断正文阅读（manual-only，人工判断；证据：导出的 md 文件 workspaces/_artifacts/deepseek-share-to-md/<date>-<session>/<file>.md）
+- [ ] 消息正文的代码块、表格、引用未被破坏（manual-only，人工判断；证据：同上导出的 md 文件）
+- [ ] 搜索来源引用完整保留（manual-only，人工判断；证据：同上导出的 md 文件中的 SEARCH 折叠块）
 - [ ] 附件已保存到本地，文本内容已内嵌（或按策略存为链接）
 - [ ] md 中不含依赖 DeepSeek 远程 URL 的图片/文件引用（本地路径或内嵌）
 - [ ] 文件编码为 UTF-8，标题无非法文件名字符

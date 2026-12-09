@@ -34,6 +34,7 @@ def _frontmatter_phases(wf_path):
     phases = []
     in_block = False
     current = None
+    list_key = None
     for line in m.group(1).splitlines():
         if re.match(r"^\s{2}phases:\s*$", line):
             in_block = True
@@ -45,11 +46,25 @@ def _frontmatter_phases(wf_path):
             if current:
                 phases.append(current)
             current = {head.group(1): unquote(head.group(2))}
+            list_key = None
             continue
         sub = re.match(r"^\s{6}(\w+):\s*(.*?)\s*$", line)
         if sub and current is not None:
-            current[sub.group(1)] = unquote(sub.group(2))
+            key = sub.group(1)
+            raw = sub.group(2)
+            if key == "skills":
+                # skills 支持行内 [a, b] 或后续 8 空格缩进的块列表
+                current[key] = _skill_list(raw)
+                list_key = key if not raw.strip() else None
+            else:
+                current[key] = unquote(raw)
+                list_key = None
             continue
+        if list_key and current is not None:
+            item = re.match(r"^\s{8}-\s+(.*?)\s*$", line)
+            if item:
+                current[list_key].append(unquote(item.group(1)))
+                continue
         if line.strip() and not line.startswith("      "):
             if current:
                 phases.append(current)
@@ -58,6 +73,16 @@ def _frontmatter_phases(wf_path):
     if current:
         phases.append(current)
     return phases
+
+
+def _skill_list(raw):
+    """Phase 的 `skills` 字段：行内 `[a, b]` 或块列表（由调用方逐项 append）。"""
+    s = raw.strip()
+    if not s:
+        return []
+    if s.startswith("[") and s.endswith("]"):
+        s = s[1:-1]
+    return [x.strip().strip("\"'`") for x in s.split(",") if x.strip()]
 
 
 def _declares_list(raw):
@@ -116,7 +141,8 @@ class PromptBuilder:
     def build(
         self,
         workflow: str,
-        context: dict
+        context: dict,
+        run=None
     ) -> str:
 
         registry = load_yaml(
@@ -130,7 +156,8 @@ class PromptBuilder:
             return self._build_workflow(
                 workflows[workflow],
                 workflow,
-                context
+                context,
+                run=run
             )
 
         command_path = (
@@ -165,7 +192,8 @@ class PromptBuilder:
         self,
         config_path,
         workflow_name: str,
-        context: dict
+        context: dict,
+        run=None
     ) -> str:
 
         config = load_yaml(
@@ -186,6 +214,12 @@ class PromptBuilder:
         declared = self._workflow_fields(
             workflow_md
         )
+
+        # P0-3：把该 workflow 各 phase 声明的 skills 记入本次 run 的
+        # agent_launched 事件，供 tools/run-log.py check 与真实运行比对。
+        # develop 等阶段没有 high-priority 外部能力，仅靠
+        # _capabilities_section 会漏记 implement 等核心 skill。
+        self._record_phase_skills(config["workflow"], run)
 
         template = read_text(
             self.template
@@ -210,9 +244,9 @@ class PromptBuilder:
                         config["workflow"]
                     ),
                 "external_capabilities":
-                    self._capabilities_section(workflow_name),
+                    self._capabilities_section(workflow_name, run=run),
                 "language_discipline":
-                    self._language_discipline_section(),
+                    self._standards_and_language_section(workflow_name),
                 "inputs":
                     self._inputs(context, declared),
                 "ai_system_root":
@@ -223,6 +257,49 @@ class PromptBuilder:
         )
 
         return self._resolve_root_placeholders(prompt)
+
+    def _record_phase_skills(self, workflow_rel: str, run) -> None:
+        """把 workflow frontmatter 里各 phase 声明的 skills 去重后落事件。
+
+        `run` 为 None 时是纯渲染，不写任何东西。没有声明 skills 的
+        workflow 不产生事件，保持与 `_capabilities_section` 一致的降级行为。
+        """
+        if run is None:
+            return
+
+        wf_path = self.root / workflow_rel
+
+        if not wf_path.exists():
+            return
+
+        import re
+
+        skills = []
+
+        for entry in _frontmatter_phases(wf_path):
+            for skill in entry.get("skills", []) or []:
+                if skill and skill not in skills:
+                    skills.append(skill)
+            # pass_criterion / verify 里显式声明的 `--skill <name>` 也是该
+            # phase 绑定的 skill（如 develop Phase 3 的 implement）。
+            for field in ("pass_criterion", "verify"):
+                for skill in re.findall(
+                    r"--skill\s+([A-Za-z0-9_-]+)",
+                    entry.get(field, "") or "",
+                ):
+                    if skill and skill not in skills:
+                        skills.append(skill)
+
+        if not skills:
+            return
+
+        from cli.services import run_log
+
+        run_log.record_agent_launched(
+            run,
+            command=f"prompt_builder:{Path(workflow_rel).stem}",
+            skills=skills,
+        )
 
     def _phase_contract_section(self, workflow_rel: str) -> str:
         """Render the Phase Contract table from the workflow frontmatter.
@@ -287,14 +364,27 @@ class PromptBuilder:
 
         return "\n".join(lines)
 
-    def _language_discipline_section(self) -> str:
+    def _language_discipline_section(self, compact: bool = False) -> str:
         """Language discipline reminder (LANGUAGE_CONVENTION) injected into every
         workflow prompt. AI flow control and English-discipline-zone files
         (templates/runtime/, workflows/, governance/) must be English; CJK only as
         inline-code literals / term references / user-facing cells. User-facing
         text follows the system locale (config/menu.yaml → locale, default zh).
         repo-lint Rule 4 is the static gate backing this up.
+
+        `compact=True`（仅当同一提示词还要注入 `## Standards` 时使用）保留
+        同一条约束但收敛到一行，避免主链提示词超出既有预算护栏；非主链
+        工作流仍使用完整版本。
         """
+
+        if compact:
+            return (
+                "## Language Discipline (LANGUAGE_CONVENTION)\n"
+                "\n"
+                "English flow control and English-discipline zone files; "
+                "user-facing text follows config/menu.yaml locale; "
+                "repo-lint Rule 4 gates it.\n"
+            )
 
         return (
             "## Language Discipline (LANGUAGE_CONVENTION)\n"
@@ -312,9 +402,60 @@ class PromptBuilder:
             "presenting.\n"
         )
 
+    def _standards_and_language_section(self, workflow_name: str) -> str:
+        """Standards pointer index (main-chain only) + language discipline.
+
+        两者合并注入：有 Standards 时语言段用紧凑版，保证主链提示词净增量
+        仅几字符；非主链无 Standards 时语言段保持原文。
+        """
+        standards = self._standards_section(workflow_name)
+        return (
+            self._language_discipline_section(compact=bool(standards))
+            + standards
+        )
+
+    def _standards_section(self, workflow_name: str) -> str:
+        """Render the always-load standards pointer index (P1-2 / F05).
+
+        主链 workflow 的 `## Standards` 段只给 ≤300 字符摘要 + 6 条完整路径
+        指针，不内联常驻集全文；Agent 按路径读原文。清单 SSOT 为
+        config/main-chain-capabilities.yaml 的 `standards.always_load`，只有
+        该阶段在 `capabilities` 中登记为开发主链时才注入。非主链/无清单返回
+        空串（command 路径不调用本方法）。
+        """
+        data = load_yaml(
+            self.root / "config" / "main-chain-capabilities.yaml"
+        ) or {}
+
+        capabilities = data.get("capabilities") or {}
+
+        if workflow_name not in capabilities:
+            return ""
+
+        standards = data.get("standards") or {}
+        paths = [
+            p for p in (standards.get("always_load") or [])
+            if isinstance(p, str) and p.strip()
+        ]
+
+        if not paths:
+            return ""
+
+        summary = (
+            f"{len(paths)} always-load standards; this is a pointer index, "
+            "not rule text — read each full file before applying it."
+        )
+
+        lines = ["", "## Standards", "", summary, ""]
+
+        lines.extend(f"- `{p}`" for p in paths)
+
+        return "\n".join(lines)
+
     def _capabilities_section(
         self,
-        workflow_name: str
+        workflow_name: str,
+        run=None
     ) -> str:
         """Build the external-capabilities note for a main-chain stage (config-driven).
 
@@ -333,6 +474,11 @@ class PromptBuilder:
         its paths resolve — a missing extensions/ repo must NOT leak a dangling
         relative path into the generated prompt (machine/environment-level fact,
         not a capability).
+
+        When a RunContext is supplied, the injected high-priority skill names
+        are recorded as an `agent_launched` event so `tools/run-log.py check`
+        can compare them with the Phase declaration (P0-3). Pure rendering
+        (`run=None`) writes nothing.
         """
 
         from cli.services import main_chain_caps
@@ -369,6 +515,20 @@ class PromptBuilder:
 
         high = [r for r in resolved if r.get("priority") == "high"]
         normal = [r for r in resolved if r.get("priority") != "high"]
+
+        # P0-3：把本轮真正注入的 High-Priority skill 记入本次 run 的机器事件，
+        # 供 tools/run-log.py check 与 phase 声明比对（run=None 时纯渲染不落盘）。
+        if high and run is not None:
+            from cli.services import run_log
+
+            skills = [r["skill"] for r in high if r["skill"]]
+            if skills:
+                run_log.record_agent_launched(
+                    run,
+                    command=f"prompt_builder:{workflow_name}",
+                    skills=skills,
+                )
+
         lines = []
         if high:
             lines += [
@@ -679,14 +839,79 @@ class PromptBuilder:
 
         return "\n".join(lines)
 
-    def _merge_runtime_base(self, runtime_md: str, runtime_path: str) -> str:
-        """Resolve `Extends:` refs and append the base content for skeletoning.
+    @staticmethod
+    def _keep_rule_text(lines, idx: int, marker: str) -> str:
+        """把带 @keep 标记的逻辑句/列表项完整拼回，避免只取末行产生孤儿从句。
+
+        模板中的 @keep 常写在多行句子的最后一行（如 `...STOP,\n  write them
+        into ... <!-- @keep -->`）；旧逻辑只保留标记行，前置从句被丢掉。
+        这里向前回溯同一段落/列表项的续行，按句界合并为一条完整规则。
+        """
+        text = lines[idx].split(marker)[0].rstrip().strip()
+        if text.startswith("- "):
+            text = text[2:].strip()
+        parts = [text]
+        j = idx - 1
+        while j >= 0:
+            prev = lines[j]
+            ps = prev.strip()
+            if not ps or ps.startswith(("#", "|", "```")) or marker in prev:
+                break
+            if ps.startswith("- "):
+                parts.insert(0, ps[2:].strip())
+                break
+            parts.insert(0, ps)
+            # 顶格行通常是段落起点：收下即停，避免吞掉上一段。
+            if prev and not prev[0].isspace():
+                break
+            j -= 1
+        return " ".join(part for part in parts if part)
+
+    @staticmethod
+    def _clip_sentence(text: str, limit: int = 160) -> str:
+        """按句界截断（默认 160 字符），而非 120 字符硬切。
+
+        `@skeleton-skip` 标记的整行不截断（避免句界检测误切专有名词/路径）；
+        找不到句界时依次退到逗号/分号/空白，最后才硬切。
+        """
+        import re
+
+        marker = "@skeleton-skip"
+        if marker in text:
+            return text.replace(marker, "").strip()
+        text = text.strip()
+        if len(text) <= limit:
+            return text
+        window = text[:limit]
+        cuts = [
+            m.end()
+            for m in re.finditer(r"[。！？；]|[.!?;](?=\s|$)", window)
+        ]
+        if cuts:
+            return text[:cuts[-1]].strip()
+        for pattern in (r"[，,、]\s*", r"\s+"):
+            cuts = [m.end() for m in re.finditer(pattern, window)]
+            if cuts:
+                return text[:cuts[-1]].strip()
+        return window.strip()
+
+    def _merge_runtime_base(
+        self,
+        runtime_md: str,
+        runtime_path: str,
+        *,
+        full_base: bool = True,
+    ) -> str:
+        """Resolve `Extends:` refs, merging base content for skeletoning.
 
         P45 缺陷修复 R1 (2026-09-01): `Extends: - runtime-base.md` 之前只是
         文档声明,无加载器合并 → 骨架化只处理 runtime-<name>.md 自身, base 的
         `@keep` 级机制（P45 语言门禁、On Complete 约束）对 AI 不可见。
-        将 base 全文追加为骨架化输入后, base 的 `@keep` 行会像本文件一样
-        幸存并进入 prompt（非 @keep 内容仍被骨架逻辑丢弃, 不增体积）。
+
+        P1-3 F11：骨架化路径不再把 base 全文 `merged +=` 追加到末尾（否则
+        base 的 7 条 @keep 规则全部落到最后一个 Phase 标题下）。改为只抽取
+        base 的 @keep 规则，组成 `## Base Rules (apply to every phase)` 段，
+        插在第一个 Phase 之前。全量模式（AIC_FULL_RUNTIME=1）仍合并全文。
         """
         lines = runtime_md.splitlines()
         extends_block = False
@@ -703,13 +928,42 @@ class PromptBuilder:
                     refs.append(s[1:].strip())
         if not refs:
             return runtime_md
-        merged = runtime_md
+        marker = "<!-- @keep -->"
+        if full_base:
+            merged = runtime_md
+            for ref in refs:
+                p = self.root / "templates" / "runtime" / ref
+                if p.exists() and p.name != Path(runtime_path).name:
+                    merged += "\n\n<!-- extends: " + ref + " -->\n"
+                    merged += p.read_text(encoding="utf-8")
+            return merged
+        rules = []
         for ref in refs:
             p = self.root / "templates" / "runtime" / ref
-            if p.exists() and p.name != Path(runtime_path).name:
-                merged += "\n\n<!-- extends: " + ref + " -->\n"
-                merged += p.read_text(encoding="utf-8")
-        return merged
+            if not p.exists() or p.name == Path(runtime_path).name:
+                continue
+            base_lines = p.read_text(encoding="utf-8").splitlines()
+            for idx, line in enumerate(base_lines):
+                if not line.rstrip().endswith(marker):
+                    continue
+                rule = self._keep_rule_text(base_lines, idx, marker)
+                if rule and rule not in rules:
+                    rules.append(rule)
+        if not rules:
+            return runtime_md
+        import re
+
+        section = ["## Base Rules (apply to every phase)", ""]
+        section.extend(f"- {rule}" for rule in rules)
+        section.append("")
+        body = runtime_md.splitlines()
+        insert_at = len(body)
+        for i, line in enumerate(body):
+            if re.match(r"^#{1,2} Phase\b", line.strip()):
+                insert_at = i
+                break
+        merged = body[:insert_at] + section + body[insert_at:]
+        return "\n".join(merged)
 
     def _skeletonize_runtime(
         self,
@@ -734,12 +988,15 @@ class PromptBuilder:
 
         import os
 
-        # P45 缺陷修复 R1: 先解析 Extends 引用、合并 base 内容（基类的
-        # @keep 机制约束与 On Complete 步骤才能进入骨架/提示词）。
-        runtime_md = self._merge_runtime_base(runtime_md, runtime_path)
-
         if os.environ.get("AIC_FULL_RUNTIME") == "1":
-            return runtime_md
+            # 全量模式仍合并 base 全文（agent 无文件读取能力时需完整指令）。
+            return self._merge_runtime_base(runtime_md, runtime_path)
+
+        # P45 R1 + P1-3 F11: 只抽取 base 的 @keep 规则，作为独立
+        # `## Base Rules` 段插在第一个 Phase 之前（不再整段追加到末尾）。
+        runtime_md = self._merge_runtime_base(
+            runtime_md, runtime_path, full_base=False
+        )
 
         import re
         lines = runtime_md.splitlines()
@@ -747,6 +1004,7 @@ class PromptBuilder:
         current_phase = None
         last_phase = None
         intro_seen = False
+        in_base_rules = False
 
         # Behavior constraints tagged `<!-- @keep -->` survive skeletoning:
         # they are interaction rules (clarify one-question-at-a-time,
@@ -761,14 +1019,36 @@ class PromptBuilder:
 
             s = line.strip()
 
-            if keep_marker in line:
+            if s == "## Base Rules (apply to every phase)":
 
-                kept = line.split(keep_marker)[0].rstrip()
+                if skeleton and skeleton[-1] != "":
+                    skeleton.append("")
+                skeleton.append(s)
+                in_base_rules = True
+                current_phase = None
+                last_phase = None
+                continue
+
+            if in_base_rules:
+
+                if s.startswith("#"):
+                    in_base_rules = False
+                    if skeleton and skeleton[-1] != "":
+                        skeleton.append("")
+                elif s:
+                    skeleton.append(s)
+                    continue
+
+            # 仅把“整行就是以 @keep 结尾”的规则视为骨架规则；正文中
+            # 用反引号提及标记的说明行（runtime-base.md 首段）不算规则。
+            if line.rstrip().endswith(keep_marker):
+
+                kept = self._keep_rule_text(lines, idx, keep_marker)
 
                 if kept:
 
                     if last_phase:
-                        skeleton.append(f"  {kept}")
+                        skeleton.append(f"- {kept}")
                     else:
                         skeleton.append(f"- {kept}")
 
@@ -793,8 +1073,9 @@ class PromptBuilder:
             if current_phase and s and not s.startswith(("#", "-", "|", "`")):
 
                 # 引言行（Collect:/Generate:/Identify: 等，后跟列表项）单独取
-                # 会丢失宾语；尝试合并首个列表项，否则取原文。
-                snippet = f"  {s[:120]}"
+                # 会丢失宾语；尝试合并首个列表项，否则取原文。P1-3 F03/F06：
+                # 统一输出为列表项；正文按句界 160 字符截断（旧版 120 硬切）。
+                snippet = f"- {self._clip_sentence(s)}"
 
                 # `lines.index(line)` 取的是**首次出现**位置；同一行文本在模板中
                 # 重复时取到错误后续行（2026-09-21 外部盲检 T5）。
@@ -803,7 +1084,7 @@ class PromptBuilder:
                     ns = nxt.strip()
 
                     if ns.startswith("-") and ns[1:].strip():
-                        snippet += f"\n    {ns[:120]}"
+                        snippet += f"\n  - {self._clip_sentence(ns[1:].strip())}"
                         break
 
                     if ns and not ns.startswith(("-", "#", "|", "`", ":")):
@@ -817,17 +1098,15 @@ class PromptBuilder:
             f""
         )
         skeleton.append(
-            f"Full runtime template: {self.root / runtime_path} "
-            "(read a phase's section there when executing it; the Phase "
-            "Contract above lists which phases run)"
+            f"Full runtime template: {runtime_path} "
+            "(read a phase's section there when executing it)"
         )
 
         body = "\n".join(skeleton)
 
         return (
             "## Runtime Skeleton\n\n"
-            "Phase headings of the runtime (read the referenced file "
-            "when executing a phase):\n\n"
+            "Phase headings (full text in the referenced file):\n\n"
             + body
         )
 

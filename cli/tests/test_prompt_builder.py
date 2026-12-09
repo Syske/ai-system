@@ -236,7 +236,7 @@ class TestFieldContract(unittest.TestCase):
         # 引言行（Collect:）合并首个列表项，避免只剩动词
         prompt = self.builder.build("prepare", {})
         self.assertIn("## Runtime Skeleton", prompt)
-        self.assertIn("Collect:\n    - User Requirements", prompt)
+        self.assertIn("Collect:\n  - User Requirements", prompt)
 
     def test_command_path_unaffected_by_runtime_dedupe(self):
         # command 无 ## Runtime 节，去重与骨架逻辑不触碰 command 路径
@@ -259,6 +259,101 @@ class TestFieldContract(unittest.TestCase):
         )
         self.assertIn(
             "Before presenting, the Runtime runs the language gate",
+            prompt,
+        )
+
+    def test_skeleton_merges_multiline_keep_rules_at_sentence_boundary(self):
+        """P1-3 F03：跨行 @keep 规则必须合并成完整句子，不产生孤儿从句。"""
+        prompt = self.builder.build("develop", {})
+        self.assertIn(
+            "- If the plan is missing and design gaps are found during investigation: "
+            "STOP, write them into the Phase 2 plan, and wait for user confirmation.",
+            prompt,
+        )
+        self.assertIn(
+            "- Defer SDK / third-party API field verification to implementation-time "
+            "compile checks — do not unzip jars or research APIs during "
+            "investigation unless the confirmed plan depends on it.",
+            prompt,
+        )
+        self.assertNotIn("\n  write them into the Phase 2 plan", prompt)
+        self.assertNotIn("\n  unless the confirmed plan depends on it", prompt)
+        self.assertNotIn("\n  never silently pick a side", prompt)
+
+    def test_base_rules_are_one_section_before_first_phase(self):
+        """P1-3 F06：base @keep 规则独立成段，插在第一个 Phase 之前。"""
+        prompt = self.builder.build("develop", {})
+        base_idx = prompt.find("## Base Rules (apply to every phase)")
+        first_phase = prompt.find("\n## Phase 1")
+        self.assertNotEqual(base_idx, -1)
+        self.assertLess(base_idx, first_phase)
+        base_block = prompt[base_idx:first_phase]
+        self.assertEqual(base_block.count("\n- "), 7)
+        self.assertIn("phase `verify` exit≠0 ⇒ no completion", base_block)
+        self.assertNotIn(
+            "Only lines marked",
+            base_block,
+            "runtime-base.md 的元注释不得被当成规则",
+        )
+        # Phase 4 之后不再重复 base 规则
+        phase4_idx = prompt.find("## Phase 4")
+        self.assertGreater(phase4_idx, first_phase)
+        tail = prompt[phase4_idx:]
+        self.assertNotIn("Before presenting, the Runtime runs the language gate", tail)
+
+    def test_clip_sentence_uses_sentence_boundary_and_skip_marker(self):
+        """P1-3 F11：120 硬截断改句界 160；@skeleton-skip 不得误切。"""
+        text = (
+            "First complete sentence stays whole. Second sentence begins here and "
+            "continues with enough detail that a one-hundred-twenty character limit "
+            "would cut it in the middle of a clause; third sentence follows."
+        )
+        clipped = self.builder._clip_sentence(text)
+        self.assertLessEqual(len(clipped), 160)
+        self.assertTrue(clipped.endswith("."), clipped)
+        self.assertNotIn("@skeleton-skip", clipped)
+        skipped = self.builder._clip_sentence("Keep this entire line <!-- @skeleton-skip --> " + "x" * 200)
+        self.assertGreater(len(skipped), 160)
+        self.assertNotIn("@skeleton-skip", skipped)
+
+    def test_sentence_boundary_clip_replaces_120_hard_cut_in_prompt(self):
+        """P1-3 F03：>120 字符的 phase 首句在新骨架中按句界完整出现。
+
+        生产模板现有 phase 首句均 <=120，故用临时 runtime fixture 复现旧
+        `s[:120]` 会在词/括号中切断的场景。
+        """
+        import tempfile
+
+        sentence = (
+            "Keep the whole requirement readable instead of cutting "
+            "`workspaces/<project>/openspec` in the middle of a parenthetical "
+            "the operator still needs."
+        )
+        self.assertGreater(len(sentence), 120)
+        self.assertLessEqual(len(sentence), 160)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runtime_dir = root / "templates" / "runtime"
+            runtime_dir.mkdir(parents=True)
+            body = "# Phase 1 — Demo\n\n" + sentence + "\n"
+            (runtime_dir / "runtime-demo.md").write_text(body, encoding="utf-8")
+            builder = PromptBuilder(root=str(root))
+            skeleton = builder._skeletonize_runtime(
+                "templates/runtime/runtime-demo.md", body
+            )
+        # 旧实现只有 `sentence[:120]`（无尾部），完整句出现即证明未硬切。
+        self.assertIn("the operator still needs.", skeleton)
+        self.assertIn(sentence, skeleton)
+
+    def test_previously_truncated_half_sentence_is_complete(self):
+        """P1-3 回归：旧 120 截断会切断的半句，在新提示词中完整出现。"""
+        prompt = self.builder.build("develop", {})
+        self.assertIn(
+            "contradictions always surface to the user",
+            prompt,
+        )
+        self.assertIn(
+            "never silently pick a side.",
             prompt,
         )
 
@@ -555,6 +650,120 @@ class TestCapabilitiesPriority(unittest.TestCase):
         self.assertIn("hallucination guard", section)
         self.assertIn("Optional External Capabilities", section)
         self.assertIn("normal-desc", section)
+
+    def test_high_priority_records_skill_event_readable_by_check(self):
+        """P0-3: 注入 High-Priority skill 时写 agent_launched，check 能读到。"""
+        import json
+        import subprocess
+
+        from cli.services import run_log
+
+        td, root = self._mk_root()
+        try:
+            run = run_log.start_run(
+                "workflow",
+                "release",
+                workspace_root=root,
+                ai_system_root=root / "ai-system",
+            )
+            PromptBuilder(root=str(root))._capabilities_section(
+                "release", run=run
+            )
+
+            events = [
+                json.loads(line)
+                for line in run.jsonl_path.read_text(
+                    encoding="utf-8"
+                ).splitlines()
+                if line.strip()
+            ]
+            launched = [
+                event for event in events if event["type"] == "agent_launched"
+            ]
+            self.assertEqual(len(launched), 1)
+            self.assertEqual(
+                launched[0]["payload"]["skills"], ["release-env-matrix"]
+            )
+
+            wf = root / "workflows" / "release.md"
+            wf.parent.mkdir(parents=True)
+            wf.write_text(
+                "---\n"
+                "workflow:\n"
+                "  phases:\n"
+                "    - id: \"1\"\n"
+                "      name: Release\n"
+                "      skills: [release-env-matrix]\n"
+                "---\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "tools" / "run-log.py"),
+                    "check",
+                    str(run.jsonl_path),
+                    "--workflow",
+                    str(wf),
+                ],
+                capture_output=True,
+                text=True,
+                cwd=str(REPO_ROOT),
+            )
+            self.assertEqual(
+                result.returncode, 0, result.stdout + result.stderr
+            )
+        finally:
+            td.cleanup()
+
+
+class TestStandardsInjection(unittest.TestCase):
+    """P1-2 / F05：always-load 标准以显式 ## Standards 段进入主链提示词。"""
+
+    MAIN_CHAIN = ("develop", "review", "spec", "release")
+
+    def setUp(self):
+        from cli.utils.yaml import load_yaml
+
+        self.builder = PromptBuilder()
+        self.config = load_yaml(
+            REPO_ROOT / "config" / "main-chain-capabilities.yaml"
+        )
+
+    def test_config_lists_six_always_load_paths(self):
+        paths = (self.config.get("standards") or {}).get("always_load")
+        self.assertEqual(len(paths), 6)
+        self.assertIn("governance/AI_OPERATING_RULES.md", paths)
+        self.assertIn(
+            "governance/standards/common/artifact-hygiene.md", paths
+        )
+        for demoted in ("governance/REPOSITORY_FIRST.md",
+                        "governance/REFLECTION_RULES.md",
+                        "governance/LANGUAGE_CONVENTION.md"):
+            self.assertNotIn(demoted, paths)
+
+    def test_four_main_chain_prompts_contain_standards(self):
+        paths = (self.config.get("standards") or {})["always_load"]
+        for workflow in self.MAIN_CHAIN:
+            with self.subTest(workflow=workflow):
+                prompt = self.builder.build(workflow, {})
+                self.assertIn("## Standards", prompt)
+                for path in paths:
+                    self.assertIn(f"- `{path}`", prompt)
+                self.assertNotIn(
+                    "## Standards", self.builder.build("code-review", {})
+                )
+
+    def test_standards_section_is_summary_plus_path_pointers(self):
+        prompt = self.builder.build("develop", {})
+        start = prompt.index("## Standards") + len("## Standards")
+        end = prompt.index("- `", start)
+        summary = prompt[start:end].strip()
+        self.assertLessEqual(len(summary), 300, summary)
+        self.assertIn("pointer index", summary)
+        # 只有路径指针，不内联标准全文
+        self.assertNotIn("## Purpose", prompt[end:end + 400])
 
 
 if __name__ == "__main__":

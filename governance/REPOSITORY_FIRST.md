@@ -1,5 +1,7 @@
 # Repository First
 
+> **Reference only (P1-6, moved out of always-load).** Load on demand: before creating a new asset, or when a search-before-create question arises. Pointer: re-entry point is the `### On Demand (reference only)` section of `loaders/standards-loader.md`; this file's content is unchanged.
+
 Version: 1.0
 
 ---

@@ -23,13 +23,27 @@ workflow:
     - id: "2"
       name: "Planning"
       # The approved plan is persisted before Phase 3 (see runtime Phase 2).
+      # Registry-keyed criterion (Option B, t26): this text is byte-identical to
+      # `PLAN_CRITERION` in `tools/contract-eval.py` `_CRITERIA`
+      # ("artifact-exists", "plan"). contract-eval resolves it by exact lookup,
+      # so it is NOT re-prefixed with artifact_exists:/cmd:; see "## Phase Exemptions".
       pass_criterion: "Plan for <task> exists (workspaces/<project>/openspec/changes/<change>/tasks/plans/<task>-plan.md)"
     - id: "3"
       name: "Invoke Implement Skill"
-      # The Phase's machine-checkable output is the code-quality evidence: the
-      # Registry gate set must pass for every resolved source root. `src` is
-      # supplied by the caller (Context layer), never widened to the worktree root.
-      pass_criterion: "develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop)"
+      # P0-1 conjunction: the phase is done only when BOTH observable facts hold.
+      #   1. gate-set-clean — the Registry gate set passes for every resolved
+      #      source root (`src` comes from Context, never the worktree root).
+      #   2. skill-run-recorded(implement) — the run log for this run carries an
+      #      `agent_launched` event that includes the `implement` skill, checked
+      #      by `tools/run-log.py check` (P0-3). A model that merely says it ran
+      #      the skill does not satisfy this leg.
+      # `&&` is the documented conjunction form for `cmd:` criteria.
+      # The second leg names `implement` explicitly instead of relying on the
+      # workflow's `skills` field: `implement` produces code, so a
+      # `skill-artifact --path` probe would be rejected (code skills need
+      # --workdir); `run-log.py check --skill implement` is the correct
+      # machine fact for this phase.
+      pass_criterion: "cmd: python3 ai-system/tools/aic-invoke.py --capability gate-set --request workspaces/<project-id>/temp/gate.json && python3 ai-system/tools/run-log.py check workspaces/<project-id>/runs --skill implement"
     - id: "4"
       name: "Completion"
       # SSOT for "what satisfies this Phase" (P76 schema: criterion lives in
@@ -52,6 +66,10 @@ workflow:
       # Strict match on purpose: loose matching (`*<task>*report*.md`) would
       # violate the Deterministic criterion. A non-conforming filename yields
       # a false negative — disclosed in P79 §9.2, not worked around here.
+      # Registry-keyed criterion (Option B, t26): this text is byte-identical to
+      # `COMPLETION_CRITERION` in `tools/contract-eval.py` `_CRITERIA`
+      # ("completion-evidence", None) — evaluated by contract-eval, not re-prefixed
+      # with artifact_exists:/cmd:; see "## Phase Exemptions".
       pass_criterion: "Completion evidence for <task> is complete: Completion Report exists (workspaces/<project>/openspec/changes/<change>/completion-reports/<task>-completion-report.md) AND Task Card has no unchecked Code Work item (workspaces/<project>/openspec/changes/<change>/tasks/cards/<task>.md) AND develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop)"
 ---
 # Workflow: Develop
@@ -69,16 +87,18 @@ Implement exactly one task.
 Phase execution contract is defined by the workflow configuration.
 The configured Phase contract MUST match the Runtime Phase structure.
 
+## Phase Exemptions
+
+Phase 2/4=`PLAN_CRITERION`/`COMPLETION_CRITERION` in `tools/contract-eval.py`; non-two-form.
+
 ## Preconditions
 
 - Dev Setup completed (Project Context and Workspace Context available)
 - Task Card exists and is not completed
 - Specification and Contracts exist for the task
 
-Never improvise around a missing precondition. Missing Dev Setup (no `contexts/`,
-or no dev-setup run in `.aic-state.yaml`) → run `dev-setup` first (it is the
-previous main-chain stage), then continue. Never fabricate Project/Workspace
-Context; never skip the stage, even when the request said "develop".
+Never improvise around a missing precondition: missing Dev Setup → run
+`dev-setup` first, never fabricate context, never skip the stage.
 
 ## Inputs
 

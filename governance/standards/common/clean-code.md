@@ -1,5 +1,7 @@
 # Clean Code Standard
 
+> **Resident set: reference only (S1–S5, P1-6).** Not always-loaded; load on demand when writing or reviewing code. Pointer: this document remains the single source for clean-code requirements; the always-loaded binding file is `governance/standards/common/ai-coding-rules.md`.
+
 ## Goal
 
 Generated code must prioritize:

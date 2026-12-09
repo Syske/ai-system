@@ -19,9 +19,9 @@ produces: code
 
 ## Validation
 
-1. Verify tests compile and pass
-2. Confirm tests actually test the target logic (not mocks of mocks)
-3. Check for unnecessary mocking or overspecification
+1. Verify tests compile and pass (manual-only — human judgement; evidence: the test run log)
+2. Confirm tests actually test the target logic (not mocks of mocks) (manual-only — human judgement; evidence: the test files under src/test/)
+3. Check for unnecessary mocking or overspecification (manual-only — human judgement; evidence: review of the test files under src/test/)
 
 ## Output
 

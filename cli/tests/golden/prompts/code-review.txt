@@ -127,34 +127,36 @@ Stop:
 
 ## Runtime Skeleton
 
-Phase headings of the runtime (read the referenced file when executing a phase):
+Phase headings (full text in the referenced file):
+
+## Base Rules (apply to every phase)
+- Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+- Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here.
+- During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place.
+- Hard gate: phase `verify` exit≠0 ⇒ no completion; phase `run-log.py check` missing/non-0 ⇒ no completion.
+- Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there, after the node's obligations are met — at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
+- Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — failure or non-zero exit never changes the task's exit code, Completion Report, or Gate outcome; continue regardless.
+- `agent.idle` is a client lifecycle event, not an AIC notification; never map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
 
 ## Phase 1 — Target Resolution
-  Parse:
-    - Projects (multi-select list from projects/)
+- Parse:
+  - Projects (multi-select list from projects/)
 ## Phase 2 — Scope Definition
-  Collect:
-    - The changed/declared scope of each target
+- Collect:
+  - The changed/declared scope of each target
 ## Phase 3 — Code Review
-  Review:
-    - Readability
+- Review:
+  - Readability
 ## Phase 4 — Baseline Comparison
-  For every project, compare the target branch against its recorded base branch:
-    - Identify files and lines that differ between base branch and target branch
+- For every project, compare the target branch against its recorded base branch:
+  - Identify files and lines that differ between base branch and target branch
 ## Phase 5 — Finding Classification
-  Classify findings:
+- Classify findings:
 ## Phase 6 — Review Report
-  Generate:
-    - review-report.md
-  Only lines marked `
-  Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
-  Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here.
-  During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place.
-  Notifications (P103): when this runtime marks a notification point, run the exact `ai-notify` command given there, after the node's obligations are met — at most once per task per event (by node uniqueness and agent discipline — not a machine-enforced idempotency guarantee).
-  Contract single source: `tools/ai-notify/README.md` (events, exit codes, isolation rules); notifications are isolated side-effects — failure or non-zero exit never changes the task's exit code, Completion Report, or Gate outcome; continue regardless.
-  `agent.idle` is a client lifecycle event, not an AIC notification; never map notifications to Gate verdicts or claim machine-verified completion; missing a notification is a known, accepted limitation (non-mandatory trigger).
+- Generate:
+  - review-report.md
 
-Full runtime template: <AI_SYSTEM_ROOT>/templates/runtime/runtime-code-review.md (read a phase's section there when executing it; the Phase Contract above lists which phases run)
+Full runtime template: templates/runtime/runtime-code-review.md (read a phase's section there when executing it)
 
 ## Phase Contract
 

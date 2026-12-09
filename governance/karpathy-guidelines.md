@@ -1,5 +1,7 @@
 # Karpathy Guidelines
 
+> **Resident set: reference only (S1–S5, P1-6).** Not always-loaded; load on demand. Pointer: the binding rules for AI-generated code live in `governance/AI_OPERATING_RULES.md`; this file remains the reference/teaching source.
+
 Version: 1.0
 
 Status: **Reference only — NOT loaded**

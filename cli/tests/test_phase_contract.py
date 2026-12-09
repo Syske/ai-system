@@ -11,12 +11,16 @@ stop working — this repository has hit that class of defect three times in
 
 Covers:
 - C1 activation references an undeclared phase
-- C2 `phase("X").passed` where X has no pass_criterion
+- C2 `phase("X").passed` where X has no pass_criterion (ERROR)
+- C2 a Phase without pass_criterion that nobody references (WARN)
 - C3 a Phase declares an artifact absent from `## Outputs`
 - C4 a workflow Output declared by no Phase → NOT reported
 - C5 contract ids != runtime Phase heading ids (both directions)
 - C6 duplicate id / empty name
 - C7 activation not parseable (natural language, unknown mode key)
+- C9 a Phase named Invoke/Execute without pass_criterion (WARN)
+- C10 a Phase declaring `skills` without a `verify` command (ERROR)
+- dup_rules cross-file rule duplication (WARN + whitelist)
 - real repository has zero findings
 
 Run:
@@ -34,6 +38,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT))
 
 from checks.base import Checker  # noqa: E402
+from checks.dup_rules import check_dup_rules  # noqa: E402
 from checks.phase_contract import check_phase_contract  # noqa: E402
 
 RUNTIME_HEAD = """# Runtime: Demo
@@ -169,6 +174,10 @@ class TestC2PassedRequiresCriterion(PhaseContractFixture):
         c = self.run_gate()
         self.assertTrue(
             any("pass_criterion" in e for e in c.errors), c.errors
+        )
+        # 被 .passed 引用的 phase 不得降级成 C2 的 WARN 档。
+        self.assertFalse(
+            any("'1'" in w and "§8 C2" in w for w in c.warnings), c.warnings
         )
 
     def test_passed_with_pass_criterion_passes(self):
@@ -309,6 +318,151 @@ class TestC7UnparseableActivation(PhaseContractFixture):
         )
         c = self.run_gate()
         self.assertEqual(c.errors, [], c.errors)
+
+
+class TestC2MissingCriterionWarn(PhaseContractFixture):
+    """C2 has two tiers: ERROR when a `.passed` reference depends on the
+    criterion, WARN otherwise (policy §8 C2)."""
+
+    def test_phase_without_criterion_warns(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "First"\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+        c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+        c2 = [w for w in c.warnings if "§8 C2" in w]
+        self.assertEqual(len(c2), 2, c.warnings)
+
+
+class TestC9InvokeNeedsCriterion(PhaseContractFixture):
+    def test_invoke_phase_without_criterion_warns(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "Invoke Build Skill"\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(
+            any("§8 C9" in w and "'1'" in w for w in c.warnings), c.warnings
+        )
+        self.assertEqual(c.errors, [], c.errors)
+
+    def test_execute_phase_with_criterion_is_quiet(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "Execute Build"\n'
+            '      pass_criterion: "cmd: pytest -q"\n'
+            '    - id: "2"\n      name: "Second"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+        )
+        c = self.run_gate()
+        self.assertFalse(any("§8 C9" in w for w in c.warnings), c.warnings)
+
+
+class TestC10SkillsNeedVerify(PhaseContractFixture):
+    def test_skills_without_verify_errors(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "First"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+            "      skills: [implement]\n"
+            '    - id: "2"\n      name: "Second"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(
+            any("§8 C10" in e and "'1'" in e for e in c.errors), c.errors
+        )
+
+    def test_skills_with_verify_passes(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "First"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+            "      skills: [implement, review]\n"
+            '      verify: "python3 ai-system/tools/aic-invoke.py'
+            ' --capability skill-artifact --skill implement'
+            ' --path report.md"\n'
+            '    - id: "2"\n      name: "Second"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+        )
+        c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+
+
+class DupRulesFixture(unittest.TestCase):
+    """Throwaway repo root holding only the active-rule surface."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def write(self, rel, text):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def run_gate(self):
+        c = Checker()
+        check_dup_rules(c, root=self.root)
+        return c
+
+
+class TestDupRules(DupRulesFixture):
+    def test_same_rule_in_three_files_warns(self):
+        for name in ("a", "b", "c"):
+            self.write(f"governance/{name}.md", "# X\n\nOne Decision Per Turn.\n")
+        c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+        self.assertTrue(
+            any(w.startswith("dup-rules D4:") for w in c.warnings), c.warnings
+        )
+
+    def test_two_files_are_below_threshold(self):
+        for name in ("a", "b"):
+            self.write(f"governance/{name}.md", "# X\n\nOne Decision Per Turn.\n")
+        c = self.run_gate()
+        self.assertEqual(c.warnings, [], c.warnings)
+
+    def test_whitelist_star_suppresses_group(self):
+        for name in ("a", "b", "c"):
+            self.write(f"governance/{name}.md", "# X\n\nOne Decision Per Turn.\n")
+        self.write(
+            "config/dup-rules-allow.yaml",
+            'version: 1\nallow:\n  - id: D4\n    files: ["*"]\n'
+            '    why: "test"\n',
+        )
+        c = self.run_gate()
+        self.assertEqual(c.warnings, [], c.warnings)
+
+    def test_whitelist_drops_files_from_count(self):
+        for name in ("a", "b", "c"):
+            self.write(f"governance/{name}.md", "# X\n\nOne Decision Per Turn.\n")
+        self.write(
+            "config/dup-rules-allow.yaml",
+            'version: 1\nallow:\n  - id: D4\n'
+            '    files: ["governance/a.md", "governance/b.md"]\n'
+            '    why: "test"\n',
+        )
+        c = self.run_gate()
+        self.assertEqual(c.warnings, [], c.warnings)
+
+    def test_real_repo_hits_at_least_five_groups(self):
+        """04 报告共 8 组重复；判据须命中 ≥5 组（P0-6 验收）。"""
+        c = Checker()
+        check_dup_rules(c, root=REPO_ROOT)
+        self.assertEqual(c.errors, [], c.errors)
+        gids = {
+            w.split(":")[0].split()[1]
+            for w in c.warnings
+            if w.startswith("dup-rules ")
+        }
+        self.assertGreaterEqual(len(gids), 5, c.warnings)
 
 
 if __name__ == "__main__":

@@ -29,6 +29,10 @@ workflow:
       name: "Risk Assessment (on-demand)"
     - id: "7"
       name: "Readiness Assessment"
+      # Readiness is a verdict over the Preparation Report; the report's
+      # existence is the machine-checkable fact (completeness rules stay in
+      # `## Exit Criteria` → Completion Criteria).
+      pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md"
 ---
 # Workflow: Prepare
 

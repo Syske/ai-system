@@ -252,10 +252,10 @@ Before completion verify:
 
 - Build succeeds
 - Tests pass
-- Contract compliance
-- Specification compliance
-- Standards compliance
-- Documentation compliance
+- Contract compliance (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
+- Specification compliance (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
+- Standards compliance (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
+- Documentation compliance (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
 
 ## Post-Implementation Confirmation (P50, conditional)
 
@@ -297,10 +297,10 @@ The Skill must return:
 
 ## Validation
 
-- Build result
-- Contract result
-- Spec result
-- Standards result
+- Build result (manual-only — human judgement; evidence: build/CI log cited in the review report)
+- Contract result (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
+- Spec result (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
+- Standards result (manual-only — human judgement; evidence: review report workspaces/_artifacts/review/<task-id>/report.md)
 
 
 ## Risks

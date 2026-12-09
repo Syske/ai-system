@@ -253,7 +253,7 @@ Verify by: `openspec-cn validate` 通过；`interop_contract.yml` 包含预期�
 3. `switch_scenarios.yml` 是否存在（不存在时 S3 需新建）
 4. `contracts/` 目录是否存在（不存在时 S4 前需新建）
 5. 运行 `openspec-cn validate <change-name>` 检查当前状态
-6. 若任意项不满足，引导用户完成基础设置
+6. 若任意项不满足，引导用户完成基础设置（manual-only，人工判断；证据：openspec-cn --version 与 openspec-cn validate 的输出）
 
 ## 已知命令状态
 

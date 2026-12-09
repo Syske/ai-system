@@ -692,17 +692,7 @@ No direct structural changes allowed without review.
 
 # 13. Governance Priority Rule
 
-If conflict exists:
-
-1. Governance (highest priority)
-2. RFC
-3. Workflow
-4. Skill
-5. Playbook
-6. Knowledge
-7. Templates / Checklists
-
-Governance always overrides implementation.
+The priority hierarchy has a single source: `governance/SOURCE_OF_TRUTH.md` § Priority Hierarchy (Governance > RFC > Contract > Specification > Task Card > Workflow > Skill > Playbook / Knowledge > Template > Example). No priority table is repeated here.
 
 ---
 

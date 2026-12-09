@@ -436,25 +436,17 @@ after-the-fact; the rules above are the prevention.
 
 # Completion
 
-Every workflow ends with:
+Every workflow ends with a Completion Report.
 
-Modified Files
-
-New Files
-
-Validation
-
-Deviations (L1 / L2 changes applied; "None" if empty)
-
-Risks
-
-Next Recommendation
+**Field set — single source**: `templates/runtime/runtime-diagnostic-log.md` §Field
+Template. That template is the only place the Completion Report fields are defined;
+this section defines the *obligation* to produce the report, not the schema. Do not
+restate the field list here.
 
 Every workflow completion persists a per-run diagnostic record to the workspace-level log dir (`<workspace>/logs/`, outside every repo)
-per `templates/runtime/runtime-diagnostic-log.md` (fields mirror this Completion
-Report; failures must carry root cause; normal runs keep a one-page summary +
-pointer, splitting out detail on demand). Do not declare completion without writing
-this record.
+per `templates/runtime/runtime-diagnostic-log.md` — the same field set, written to disk.
+Failures must carry root cause; normal runs keep a one-page summary + pointer, splitting
+out detail on demand. Do not declare completion without writing this record.
 
 Workflow ends here.
 

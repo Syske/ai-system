@@ -1,5 +1,7 @@
 # AI Runtime Engine Development Contract
 
+> **Resident set: reference only (S1–S5, P1-6).** Not always-loaded; load on demand when a change touches the Runtime architecture or this contract. Pointer: this document remains the single source for the Runtime development contract; operational behavior rules live in `governance/AI_OPERATING_RULES.md`.
+
 Version: 1.1
 
 This repository implements the AI Runtime Engine.
@@ -282,23 +284,18 @@ Unless explicitly requested.
 
 # 12. Deliverables
 
-Every completed task must include:
+Every completed task must include a Completion Report.
 
-## Modified Files
+**Field set — single source**: `templates/runtime/runtime-diagnostic-log.md` §Field
+Template. This contract does not restate the fields; a field added or renamed there is
+authoritative here without amending this section.
 
-## New Files
+Contract-specific obligations that are content, not extra headings:
 
-## Execution Flow
-
-## Design Decisions
-
-## Validation Result
-
-## Risks
-
-## Future Recommendations
-
-Only recommendations.
+- Execution flow and design decisions must be recorded at the level of detail that lets a
+  reviewer reconstruct the change without the transcript — under the canonical report's
+  结果 / 偏差 sections, or in the split-out detail file it references.
+- The next-step field is recommendations only.
 
 Do not implement future work.
 

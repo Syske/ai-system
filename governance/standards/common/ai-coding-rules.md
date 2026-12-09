@@ -193,6 +193,22 @@ Comments are not a default necessity:
         Restate the next line of code
     See: standards/common/documentation.md (Comment Content)
 ---
+### English-Discipline Zone (Language Rule Note)
+
+The English-discipline zone is exactly these prose files:
+
+- `templates/runtime/*.md`
+- `workflows/*.md`
+- `governance/*.md`
+
+Inside this zone, AI flow-control text MUST be English. CJK is allowed only as:
+inline-code literals, product/domain terms, or table cells whose content is meant
+for the user. User-facing text follows the system locale
+(`config/menu.yaml` → `locale`; currently `zh`). Mechanical backstop:
+`tools/repo-lint.py` Rule 4 flags Chinese flow-control prose across the zone
+(`governance/*.md` is additionally checked by `check_language` Rule 3). Canonical
+convention, allowed exceptions and the locale rule: `governance/LANGUAGE_CONVENTION.md`.
+---
 # Rule 13: Logging Standards
 Logs must:
     Help locate problems.

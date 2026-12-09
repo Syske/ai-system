@@ -236,8 +236,11 @@ class CriterionContractTests(unittest.TestCase):
             with self.subTest(phase=phase):
                 spec, text, failure = ce.resolve_criterion(REPO_ROOT, "develop", phase)
                 self.assertIsNone(failure, f"phase {phase} 判据未注册：{failure}")
-                self.assertIn(text, ce._CRITERIA)
                 self.assertIsNotNone(spec)
+                if text.startswith("cmd:"):
+                    self.assertEqual(spec[0], "unverifiable-cmd")
+                else:
+                    self.assertIn(text, ce._CRITERIA)
 
     def test_phase_1_has_no_criterion_by_design(self):
         """Phase 1 produces no artifact; the gap is recorded, not invented."""
@@ -265,8 +268,17 @@ class CriterionContractTests(unittest.TestCase):
             if not text:
                 continue
             with self.subTest(phase=entry["id"]):
-                self.assertIn(text, ce._CRITERIA,
-                              f"phase {entry['id']} 前联文本未注册，判定将是 criterion-invalid")
+                spec, _text, failure = ce.resolve_criterion(
+                    REPO_ROOT, "develop", entry["id"])
+                self.assertIsNone(
+                    failure,
+                    f"phase {entry['id']} 前联文本未注册，判定将是 criterion-invalid")
+                if text.startswith("cmd:"):
+                    self.assertEqual(spec[0], "unverifiable-cmd")
+                else:
+                    self.assertIn(
+                        text, ce._CRITERIA,
+                        f"phase {entry['id']} 前联文本未注册，判定将是 criterion-invalid")
 
     def test_edited_criterion_is_invalid_never_a_fallback(self):
         _spec, _text, failure = ce.resolve_criterion(REPO_ROOT / "cli", "develop", "4")
@@ -283,6 +295,18 @@ class CriterionContractTests(unittest.TestCase):
             self.assertEqual(failure["evidence"][-1]["type"], "criterion-invalid")
         finally:
             ce._CRITERIA.update(saved)
+
+    def test_cmd_criterion_is_undetermined_never_invalid(self):
+        """`cmd:` 判据由执行方求值；静态评估器只能给 undetermined + 专有 evidence。"""
+
+        spec, text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "3")
+        self.assertIsNone(failure)
+        self.assertTrue(text.startswith("cmd:"))
+        self.assertEqual(spec[0], "unverifiable-cmd")
+        res = ce.evaluate(spec[0], spec[1], Path(tempfile.mkdtemp()),
+                          "p", "c", "t")
+        self.assertEqual(res["verdict"], "undetermined")
+        self.assertEqual(res["evidence"][-1]["type"], "criterion-unverifiable")
 
     def test_unknown_phase_is_criterion_missing(self):
         _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", "99")
@@ -445,6 +469,8 @@ class EvidenceContractTests(unittest.TestCase):
             "card-incomplete", "card-undetermined",
             "gate-blocked", "gate-not-executed", "gate-passed",
             "source-scope-unresolved", "completion-evidence-found",
+            # P0-1/P0-2 —— `cmd:` 判据不可静态求值
+            "criterion-unverifiable",
         }
         self.assertEqual(set(ce.EVIDENCE_TYPES), matrix)
 

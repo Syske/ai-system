@@ -13,20 +13,40 @@ workflow:
   phases:
     - id: "1"
       name: "Review Preparation"
+      # Phase 1 only loads context (Review Scope); the observable fact is the
+      # Task Card it must have read.
+      pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
     - id: "2"
       name: "Design Review"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/design-review.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/design-review.md"
     - id: "3"
       name: "Code Review"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/code-review.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/code-review.md"
     - id: "4"
       name: "Standards Review"
+      # The standards-compliance findings are folded into the Review Report
+      # (there is no separate standards-review.md in the Outputs section).
+      pass_criterion: "cmd: grep -qi 'standards' workspaces/<project-id>/review/<task-id>/review-report.md"
     - id: "5"
       name: "Quality Review"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/quality-review.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/quality-review.md"
     - id: "6"
       name: "Review Summary"
+      pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/review-report.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
     - id: "7"
       name: "Task Card Verification"
+      # The Review Result is appended to the Task Card; its presence is the
+      # observable fact that the verification wrote back.
+      pass_criterion: "cmd: grep -q 'Review Result' workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
     - id: "8"
       name: "Validation Status Check"
+      # The compile/unittest validation markers are recorded in the Review Report.
+      pass_criterion: "cmd: grep -qi 'compile' workspaces/<project-id>/review/<task-id>/review-report.md"
 ---
 # Workflow: Review
 
