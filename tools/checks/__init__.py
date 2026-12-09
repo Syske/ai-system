@@ -15,6 +15,7 @@ from .dup_rules import check_dup_rules
 from .context_stack import check_context_stack
 from .run_logs import check_run_logs
 from .card_sync import check_card_sync
+from .commit_trailer import check_commit_trailer
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -84,6 +85,7 @@ CHANGE_CHECK_NAMES = (
     "context_stack",
     "run_logs",
     "card_sync",
+    "commit_trailer",
 )
 
 
@@ -131,7 +133,7 @@ def _change_preflight(c, files):
 
 
 def _entries(workflows, commands):
-    """38 条检查的 scope 归属表（P112：Repository / Environment）。
+    """39 条检查的 scope 归属表（P112：Repository / Environment）。
 
     每条 = ``(名称, {scope: 执行函数})``。单腿条目只登记 ``"repo"``；混合检查按
     **子职责**拆成 repo/environment 两腿（cli_tests / path_audit / bugfix_modes /
@@ -197,6 +199,7 @@ def _entries(workflows, commands):
         ("context_stack", {"repo": lambda c: check_context_stack(c)}),
         ("run_logs", {"repo": lambda c: check_run_logs(c)}),
         ("card_sync", {"repo": lambda c: check_card_sync(c)}),
+        ("commit_trailer", {"repo": lambda c: check_commit_trailer(c)}),
         (
             "issue_pointers",
             {
@@ -213,7 +216,7 @@ def run_all(scope="all", entries=None, profile="full", baseline=None,
             baseline_path=None, ratchet_files=None, git_ref=None):
     """按 scope 与 profile 执行；裸调用保持 full + all 的既有行为。
 
-    `entries` 仅用于测试注入（默认按 `_entries()` 构建 38 条真实条目），
+    `entries` 仅用于测试注入（默认按 `_entries()` 构建 39 条真实条目），
     生产调用不传。change 档只接受 repo scope，并额外执行变更文件预检。
     """
 

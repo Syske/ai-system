@@ -1,0 +1,64 @@
+#!/bin/sh
+# managed-by: ai-system/tools/install-git-hooks.py
+# Aic-Run-Id commit-msg hook：拒绝缺少 "Aic-Run-Id:" trailer 的提交。
+#
+# 目的：把 Aic-Run-Id 提交约定从「纸面」变成可执行约束（仓库无 CI，这是本地强制边界）。
+# 豁免：merge commit、Revert 提交、消息含 [skip-trailer]、环境变量 AIC_SKIP_TRAILER=1，
+#       以及 git commit --no-verify（git 不会调用本 hook）。
+#
+# 取 run_id 的方式：python3 tools/run-log.py trailer
+
+msg_file="$1"
+
+# 显式豁免：紧急情况下跳过本 hook 的检查
+if [ "${AIC_SKIP_TRAILER:-}" = "1" ]; then
+    exit 0
+fi
+
+# 无消息文件则无从检查，放行（理论上 git 一定传入）
+# 只读一次到内存：测试/演示可能用进程替换（/dev/fd/N 管道），不可重复读取。
+if [ -z "$msg_file" ] || [ ! -r "$msg_file" ]; then
+    exit 0
+fi
+msg=$(cat "$msg_file" 2>/dev/null) || exit 0
+
+# 豁免：合并进行中（存在 MERGE_HEAD）
+git_dir=$(git rev-parse --git-dir 2>/dev/null)
+if [ -n "$git_dir" ] && [ -f "$git_dir/MERGE_HEAD" ]; then
+    exit 0
+fi
+
+# 取首个非注释、非空行作为 subject
+subject=$(printf '%s\n' "$msg" | grep -v '^#' 2>/dev/null | sed '/^[[:space:]]*$/d' | head -n 1)
+
+# 豁免：merge / revert 提交
+case "$subject" in
+    Merge\ *|Revert\ *) exit 0 ;;
+esac
+
+# 豁免：消息中显式带 [skip-trailer] 标记
+if printf '%s\n' "$msg" | grep -qi '\[skip-trailer\]' 2>/dev/null; then
+    exit 0
+fi
+
+# 通过：存在一行带非空值的 "Aic-Run-Id:" trailer（键名大小写不敏感）
+if printf '%s\n' "$msg" | grep -Eqi '^[[:space:]]*Aic-Run-Id:[[:space:]]*[^[:space:]]' 2>/dev/null; then
+    exit 0
+fi
+
+cat >&2 <<'EOF'
+[aic] 提交被拒绝：提交信息缺少 "Aic-Run-Id:" trailer。
+
+如何修复：
+  1) 取当前/最近一次 run 的 run_id：
+         python3 tools/run-log.py trailer
+  2) 把打印出的 `Aic-Run-Id: <run_id>` 一行加进提交信息（可放在正文末尾）。
+
+紧急豁免（不推荐，请说明原因）：
+  - 本次提交临时跳过：AIC_SKIP_TRAILER=1 git commit ...
+  - 或：git commit --no-verify ...
+  - 或在提交信息中加入 [skip-trailer] 标记。
+
+merge / revert 提交无需 trailer。
+EOF
+exit 1
