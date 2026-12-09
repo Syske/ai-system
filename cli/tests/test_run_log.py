@@ -235,6 +235,60 @@ class TestRunLogCheckCommand(RunLogTestBase):
             cwd=str(REPO_ROOT),
         )
 
+    def _trailer(self, *extra):
+        import subprocess
+
+        return subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "tools" / "run-log.py"),
+                "trailer",
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO_ROOT),
+        )
+
+    def test_trailer_prints_latest_run_id(self):
+        run = self.start()
+        result = self._trailer("--workspace", str(self.workspace))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(), f"Aic-Run-Id: {run.run_id}"
+        )
+
+    def test_trailer_fails_without_run(self):
+        result = self._trailer("--workspace", str(self.workspace))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no run log", result.stderr)
+
+    def test_launch_writes_run_jsonl_lifecycle_events(self):
+        """正常退出也要落盘 runs/<run_id>.jsonl 的完整生命周期事件。"""
+        from cli.main import _launch
+
+        run = self.start()
+        _launch(
+            "true",
+            self.workspace,
+            run=run,
+            name="develop",
+            ai_system_root=self.ai_root,
+        )
+        self.assertTrue(run.jsonl_path.exists())
+        events = _events(run)
+        types = [event["type"] for event in events]
+        self.assertEqual(types[0], "run_started")
+        self.assertIn("agent_launched", types)
+        self.assertIn("agent_session_closed", types)
+        launched = next(e for e in events if e["type"] == "agent_launched")
+        self.assertIn("skills", launched["payload"])
+        self.assertEqual(launched["payload"]["skills"], [])
+        closed = events[-1]["payload"]
+        self.assertEqual(closed["exit_code"], 0)
+        self.assertEqual(closed["close_reason"], "exited")
+        self.assertGreaterEqual(closed["duration_ms"], 0)
+
     def test_missing_skill_event_exits_1(self):
         run = self.start()
         run_log.record_agent_launched(run, "fake-agent")

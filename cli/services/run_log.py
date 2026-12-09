@@ -369,6 +369,30 @@ def record_agent_launched(run, command, launcher_pid=None, now=None,
     )
 
 
+def latest_run_file(workspace_root, project_id=None):
+    """返回最新一份 run JSONL 文件；没有 run 时返回 None。
+
+    只读文件系统，按 mtime 选择，便于 `run-log.py trailer` 打印最近一次
+    run 的 trailer，不改变任何事件或状态。
+    """
+    workspace = Path(workspace_root).resolve()
+    if project_id:
+        safe_project = _project_path_id(project_id)
+        runs_dirs = [workspace / "workspaces" / safe_project / "runs"]
+    else:
+        runs_dirs = [workspace / "runs"]
+        workspaces = workspace / "workspaces"
+        if workspaces.is_dir():
+            runs_dirs.extend(sorted(workspaces.glob("*/runs")))
+    candidates = []
+    for runs_dir in runs_dirs:
+        if runs_dir.is_dir():
+            candidates.extend(runs_dir.glob("*.jsonl"))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda path: path.stat().st_mtime)
+
+
 def read_events(path):
     """读取 run 事件：path 可为单个 .jsonl 文件或包含 .jsonl 的目录。"""
     target = Path(path)

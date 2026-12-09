@@ -3,6 +3,7 @@
 
 `check` 比对「phase 声明的 skill」与本次 run 的 `agent_launched` 事件里记录的
 skill，缺任一即退出 1 并打印缺失项；齐全退出 0。只读事件，不重新实现日志语义。
+`trailer` 打印当前/最近 run 的 `Aic-Run-Id: <run_id>` 行，供提交 commit 时粘贴。
 """
 
 import argparse
@@ -124,10 +125,46 @@ def _check(args):
     return 0
 
 
+def _trailer(args):
+    """打印当前/最近 run 的 commit trailer 行。"""
+    target = None
+    if args.run_dir:
+        path = Path(args.run_dir)
+        if path.is_dir():
+            files = [
+                item
+                for item in path.glob("*.jsonl")
+                if item.is_file()
+            ]
+            if files:
+                target = max(files, key=lambda item: item.stat().st_mtime)
+        elif path.is_file():
+            target = path
+    else:
+        target = run_log.latest_run_file(args.workspace, args.project)
+
+    if target is None:
+        print("ERROR: no run log found", file=sys.stderr)
+        return 1
+
+    try:
+        events = run_log.read_events(target)
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: cannot read run events: {exc}", file=sys.stderr)
+        return 1
+
+    run_id = events[0].get("run_id") if events else None
+    if not isinstance(run_id, str) or not run_id:
+        print(f"ERROR: no run_id in {target}", file=sys.stderr)
+        return 1
+    print(f"Aic-Run-Id: {run_id}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="run-log.py",
-        description="Inspect run logs and check declared skills.",
+        description="Inspect run logs, check declared skills, print trailer.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -156,6 +193,28 @@ def main(argv=None):
         help="Declared skill name; repeatable, overrides workflow lookup.",
     )
     check.set_defaults(func=_check)
+
+    trailer = subparsers.add_parser(
+        "trailer",
+        help="Print `Aic-Run-Id: <run_id>` for the current/latest run.",
+    )
+    trailer.add_argument(
+        "run_dir",
+        nargs="?",
+        default=None,
+        help="Run directory or .jsonl file (defaults to latest run).",
+    )
+    trailer.add_argument(
+        "--workspace",
+        default=str(AI_ROOT.parent),
+        help="Workspace root used to find the latest run (default: ai-workspace).",
+    )
+    trailer.add_argument(
+        "--project",
+        default=None,
+        help="Only consider runs under workspaces/<project>/runs.",
+    )
+    trailer.set_defaults(func=_trailer)
 
     args = parser.parse_args(argv)
     return args.func(args)

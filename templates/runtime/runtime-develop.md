@@ -555,6 +555,8 @@ Notification point (task.completed): after the Completion Report is generated, r
 
 Return Completion Report.
 
+When committing, record the commit SHA(s) and add an `Aic-Run-Id: <run_id>` trailer from `python3 ai-system/tools/run-log.py trailer`.
+
 **Reply shape** (Output Discipline — `standards/common/output-discipline.md`):
 report only **Changed / Verified / Blocked / Uncertainty**, each one line; do **not** restate the
 Task Card, the plan, or raw tool output — those already live in the Completion Report and the
