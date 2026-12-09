@@ -310,8 +310,11 @@ def inline_file(data: bytes, fname: str) -> str:
             return ""
     ext = os.path.splitext(fname)[1].lower()
     lang = ext.lstrip(".") if ext else "text"
+    # 围栏必须比内容中最长的反引号串更长，否则内嵌 ``` 会提前闭合外层代码块
+    longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
     block = [f"<details>", f"<summary>📄 {fname}（{len(data)} 字节）</summary>", "",
-             f"```{lang}", text.rstrip(), "```", "", "</details>"]
+             f"{fence}{lang}", text.rstrip(), fence, "", "</details>"]
     return "\n".join(block)
 
 
@@ -327,7 +330,9 @@ def format_search(frag: dict) -> str:
             line = f"- **[{r['title']}]({r['url']})**" if False else f"- **{r['title']}** — {r['url']}"
         block.append(line)
         if r["snippet"]:
-            block.append(f"  > {r['snippet']}")
+            # snippet 可能是多行；引用前缀必须逐行加，否则续行会泄漏成正文标题
+            for ln in r["snippet"].splitlines() or [""]:
+                block.append(f"  > {ln}" if ln.strip() else "  >")
         block.append("")
     block.append("</details>")
     return "\n".join(block)
