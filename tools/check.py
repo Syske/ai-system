@@ -55,7 +55,30 @@ _REPO_ROOT = _TOOLS_DIR.parent
 sys.path.insert(0, str(_REPO_ROOT))
 sys.path.insert(0, str(_TOOLS_DIR))
 
-from checks import run_all
+from checks import run_all, collect_findings
+from checks.baseline import load_baseline, save_baseline
+
+# 默认基线文件（相对仓库根）；--write-baseline / --baseline 未给路径时使用
+_DEFAULT_BASELINE = _REPO_ROOT / "config" / "check-baseline.yaml"
+
+
+def _resolve(path_str):
+    """把用户给的基线路径解析为绝对路径：相对路径按仓库根解析。"""
+    p = Path(path_str)
+    return p if p.is_absolute() else (_REPO_ROOT / p)
+
+
+def _git_changed_files(ref):
+    """`git diff --name-only <ref>` → 仓库相对文件集合；git 失败返回 None。"""
+    import subprocess
+
+    r = subprocess.run(
+        ["git", "-C", str(_REPO_ROOT), "diff", "--name-only", ref],
+        capture_output=True, text=True,
+    )
+    if r.returncode != 0:
+        return None
+    return {ln.strip() for ln in r.stdout.splitlines() if ln.strip()}
 
 
 def main(argv=None):
@@ -85,6 +108,23 @@ def main(argv=None):
         default=None,
         help="compatibility alias for --scope (a=repo, b=environment)",
     )
+    parser.add_argument(
+        "--write-baseline",
+        nargs="?", const=str(_DEFAULT_BASELINE), default=None, metavar="PATH",
+        help="snapshot current findings as a baseline file (default "
+             "config/check-baseline.yaml) and exit 0",
+    )
+    parser.add_argument(
+        "--baseline",
+        nargs="?", const=str(_DEFAULT_BASELINE), default=None, metavar="PATH",
+        help="ratchet mode: only findings NOT in this baseline fail "
+             "(default config/check-baseline.yaml)",
+    )
+    parser.add_argument(
+        "--new-from",
+        default=None, metavar="GIT_REF",
+        help="ratchet mode: only findings on files changed since GIT_REF count",
+    )
     args = parser.parse_args(argv)
 
     scope = args.scope or {"a": "repo", "b": "environment"}.get(
@@ -92,7 +132,38 @@ def main(argv=None):
     )
     if args.profile == "change" and scope != "repo":
         parser.error("--profile=change only supports --scope=repo")
-    return run_all(scope=scope, profile=args.profile)
+
+    if args.write_baseline:
+        bpath = _resolve(args.write_baseline)
+        findings = collect_findings(scope=scope, profile=args.profile)
+        n = save_baseline(bpath, findings, roots=(_REPO_ROOT, _REPO_ROOT.parent))
+        print(f"baseline written: {n} finding(s) -> {bpath}")
+        return 0
+
+    baseline = None
+    baseline_path = None
+    changed = None
+    git_ref = None
+    if args.baseline:
+        bpath = _resolve(args.baseline)
+        baseline = load_baseline(bpath)["fingerprints"]
+        baseline_path = args.baseline
+    if args.new_from:
+        git_ref = args.new_from
+        changed = _git_changed_files(args.new_from)
+        if changed is None:
+            print(f"[ERROR] cannot resolve --new-from {args.new_from!r} "
+                  f"(git diff failed)")
+            return 2
+
+    if baseline is None and changed is None:
+        # 默认（非棘轮）路径：调用签名与历史完全一致
+        return run_all(scope=scope, profile=args.profile)
+    return run_all(
+        scope=scope, profile=args.profile,
+        baseline=baseline, baseline_path=baseline_path,
+        ratchet_files=changed, git_ref=git_ref,
+    )
 
 
 if __name__ == "__main__":

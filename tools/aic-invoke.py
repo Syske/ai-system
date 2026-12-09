@@ -10,6 +10,7 @@
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -37,6 +38,8 @@ _STATUS_BY_CLASSIFICATION = {
     "artifact-found": "completed",
     "artifact-not-applicable": "completed",
     "no-artifact-produced": "not-satisfied",
+    "no-required-section": "not-satisfied",
+    "artifact-unreadable": "undetermined",
     "no-change-produced": "not-satisfied",
     "skill-unknown": "rejected",
     "missing-artifact-path": "rejected",
@@ -68,6 +71,50 @@ def _envelope(capability, status, classification, result=None, diagnostics=None,
 
 def _reject(capability, classification, diagnostics):
     return _envelope(capability, "rejected", classification, diagnostics=diagnostics)
+
+
+def _artifact_text(path):
+    """读产物文本：目录则拼接其下所有文件；任一读失败返回 (None, exc)。"""
+    paths = sorted(p for p in path.rglob("*") if p.is_file()) if path.is_dir() else [path]
+    chunks = []
+    for child in paths:
+        try:
+            chunks.append(child.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError) as exc:
+            return None, exc
+    return "\n".join(chunks), None
+
+
+def _contains_heading(text, heading):
+    target = heading.strip().lstrip("#").strip()
+    if not target:
+        return False
+    for line in text.splitlines():
+        match = re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if match and match.group(1).strip() == target:
+            return True
+    return False
+
+
+def _inspect_artifact_content(path, required_sections):
+    """返回 (classification, diagnostics)；None 表示保持 artifact-found。"""
+    text, error = _artifact_text(path)
+    if error is not None:
+        return "artifact-unreadable", {
+            "evidence": "artifact-unreadable", "path": str(path),
+            "reason": "artifact could not be read",
+            "detail": "%s: %s" % (type(error).__name__, error)}
+    if not text.strip():
+        return "no-artifact-produced", {
+            "evidence": "artifact-empty", "path": str(path),
+            "reason": "artifact content is empty or whitespace-only"}
+    for heading in required_sections:
+        if not _contains_heading(text, heading):
+            return "no-required-section", {
+                "evidence": "artifact-missing-section", "path": str(path),
+                "heading": heading,
+                "reason": "required heading is absent"}
+    return None, None
 
 
 def _dispatch(capability, args):
@@ -117,10 +164,17 @@ def _dispatch(capability, args):
         outcome = artifacts_service.verify_skill_artifact(
             args.skill, path=args.path, workdir=args.workdir)
         classification = outcome["classification"]
+        diagnostics = dict(outcome["diagnostics"])
+        if classification == "artifact-found" and args.path:
+            inspected, extra = _inspect_artifact_content(
+                Path(args.path), args.requires_section)
+            if inspected is not None:
+                classification = inspected
+                diagnostics.update(extra)
         exit_code = _EXIT_BY_STATUS.get(
             _STATUS_BY_CLASSIFICATION.get(classification, "execution-failed"), 2)
         return {"classification": classification, "exit_code": exit_code,
-                "diagnostics": outcome["diagnostics"]}
+                "diagnostics": diagnostics}
 
     return _reject(capability, "unknown-capability",
                    {"reason": "capability not implemented by this entrypoint"})
@@ -142,6 +196,8 @@ def _build_parser():
     parser.add_argument("--skill", help="skill-artifact: skill name under skills/")
     parser.add_argument("--path", help="skill-artifact: artifact path (dir or file)")
     parser.add_argument("--workdir", help="skill-artifact: git working tree for produces=code")
+    parser.add_argument("--requires-section", action="append", default=[],
+                        help="skill-artifact: required heading in the artifact; repeatable")
     return parser
 
 

@@ -47,8 +47,8 @@ workflow:
       pass_criterion: "cmd: grep -qi 'compile' workspaces/<project-id>/verify/<task-id>/verification-report.md"
     - id: "8"
       name: "Final Assessment"
-      pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/verification-report.md"
-      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/verification-report.md"
+      pass_criterion: "artifact_contains: workspaces/<project-id>/verify/<task-id>/verification-report.md :: ## Verification Status"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/verification-report.md --requires-section '## Verification Status'"
       skills: [review]
 ---
 # Workflow: Verify

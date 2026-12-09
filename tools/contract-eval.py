@@ -35,7 +35,8 @@ criterion set* to the three shapes the develop Phase Contract actually needs:
 
 | Shape | What it answers | Evidence of failure |
 |---|---|---|
-| `artifact-exists` | a declared artifact is on disk at its declared path | `<kind>-missing` |
+| `artifact-exists` | a declared artifact exists and holds non-whitespace content | `<kind>-missing` / `artifact-empty` / `artifact-unreadable` |
+| `artifact-contains` | an `artifact_contains: <path> :: <heading>` declaration is non-empty and carries the required heading | `artifact-missing` / `artifact-empty` / `artifact-missing-section` / `artifact-unreadable` |
 | `card-complete` | the Task Card has no unchecked Code Work item | `card-incomplete` / `card-undetermined` |
 | `gate-set-clean` | the Registry gate set passes for the task's source roots | `gate-blocked` / `gate-not-executed` |
 | `completion-evidence` | **conjunction** of the three above — the task-completion question | the failing leg's evidence |
@@ -47,6 +48,13 @@ the audit JSONL record, and the criterion SSOT (frontmatter, never the caller).
 The recognised set stays a **closed set of verbatim texts** — the V1 pattern
 (`KNOWN_CRITERION` + verbatim comparison + "mismatch is criterion-invalid, never
 a fallback") is preserved; only its cardinality grew from 1 to 4 entries.
+
+`artifact_contains: <path> :: <heading>` declarations are also recognised
+syntactically (t46): the path placeholders are substituted from the caller's
+project/change/task inputs, and the artifact must be non-empty and carry the
+heading. Old `artifact_exists:` declarations keep their meaning, now strictly
+non-empty. Both forms distinguish empty (`artifact-empty`) from absent
+(`artifact-missing*`) and return `undetermined` on an unreadable artifact.
 
 `cmd:` criteria (P0-1/P0-2 declarations such as develop Phase 3's
 `gate-set-clean ∧ skill-run-recorded(implement)` conjunction) are recognised
@@ -137,6 +145,8 @@ _CRITERIA = {
 # `cmd:` 判据由执行方（runner / 人）跑，静态评估器无法求值；这里只按前缀
 # 识别形态，绝不把它误判为 criterion-invalid（见模块 docstring）。
 CMD_PREFIX = "cmd:"
+ARTIFACT_EXISTS_PREFIX = "artifact_exists:"
+ARTIFACT_CONTAINS_PREFIX = "artifact_contains:"
 
 
 def _criterion_spec(text):
@@ -147,6 +157,18 @@ def _criterion_spec(text):
     if text.startswith(CMD_PREFIX):
         # kind 存放原始命令文本，供 evidence 原样带出，便于人工复跑。
         return ("unverifiable-cmd", text)
+    if text.startswith(ARTIFACT_CONTAINS_PREFIX):
+        body = text[len(ARTIFACT_CONTAINS_PREFIX):].strip()
+        path, sep, heading = body.partition(" :: ")
+        path = path.strip()
+        heading = heading.strip()
+        if sep and path and heading:
+            return ("artifact-contains", {"path": path, "heading": heading})
+        return None
+    if text.startswith(ARTIFACT_EXISTS_PREFIX):
+        path = text[len(ARTIFACT_EXISTS_PREFIX):].strip()
+        if path:
+            return ("artifact-exists", {"path": path})
     return None
 
 GATE_SET = "develop"
@@ -162,6 +184,12 @@ EVIDENCE_TYPES = (
     "report-found",
     "plan-missing",
     "plan-found",
+    "artifact-found",
+    "artifact-empty",
+    "artifact-unreadable",
+    "artifact-missing",
+    "artifact-missing-section",
+    "artifact-section-found",
     "card-incomplete",
     "card-undetermined",
     "gate-blocked",
@@ -278,6 +306,61 @@ def _rel(ws, path):
         return path.as_posix()
 
 
+_PLACEHOLDERS = (
+    ("<project-id>", "project"),
+    ("<project_id>", "project"),
+    ("<project>", "project"),
+    ("<change-id>", "change"),
+    ("<change>", "change"),
+    ("<task-id>", "task"),
+    ("<task>", "task"),
+)
+
+
+def _declared_path(ws, raw, project, change, task):
+    """把声明里的占位符替换为本次输入；替换不完整返回 None（不可判定）。"""
+    text = raw.strip()
+    values = {"project": project, "change": change, "task": task}
+    for token, key in _PLACEHOLDERS:
+        text = text.replace(token, values[key])
+    if "<" in text and ">" in text:
+        return None
+    path = Path(text)
+    return path if path.is_absolute() else ws / path
+
+
+def _contains_heading(text, heading):
+    """标题按行比对；声明可写 `## X` 也可只写 `X`，空白与尾部 # 归一。"""
+    target = heading.strip().lstrip("#").strip()
+    if not target:
+        return False
+    for line in text.splitlines():
+        m = re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if m and m.group(1).strip() == target:
+            return True
+    return False
+
+
+def _artifact_content_failure(ws, path, missing_type=None, heading=None):
+    """产物内容判定：不存在/空/读失败/缺小节都不算满足。
+
+    返回 None 表示可继续判定为满足；否则返回携带决定性 evidence 的 result。
+    """
+    rel = _rel(ws, path)
+    if not path.is_file():
+        return _result("not-satisfied", [_ev(missing_type or "artifact-missing", path=rel)])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return _result("undetermined", [_ev("artifact-unreadable", path=rel)])
+    if not text.strip():
+        return _result("not-satisfied", [_ev("artifact-empty", path=rel)])
+    if heading is not None and not _contains_heading(text, heading):
+        return _result("not-satisfied", [_ev(
+            "artifact-missing-section", path=rel, heading=heading)])
+    return None
+
+
 # ── 各腿（leg） ────────────────────────────────────────────────
 # 每条腿满足时返回 None；不满足时返回结果，携带决定性的失败 evidence。
 # 腿**永不**返回 `completed`。
@@ -286,8 +369,9 @@ def _rel(ws, path):
 def _leg_artifact(ws, project, change, task, kind):
     card, report, plan = expected_paths(ws, project, change, task)
     path = {"report": report, "plan": plan}[kind]
-    if not path.is_file():
-        return _result("not-satisfied", [_ev(f"{kind}-missing", path=_rel(ws, path))])
+    failure = _artifact_content_failure(ws, path, missing_type=f"{kind}-missing")
+    if failure is not None:
+        return failure
     return None
 
 
@@ -459,6 +543,28 @@ def evaluate(shape, kind, ws, project, change, task, srcs=None):
     if not card.is_file():
         return _result("undetermined",
                        [_ev("task-card-missing", path=_rel(ws, card))])
+
+    if shape == "artifact-contains":
+        path = _declared_path(ws, kind["path"], project, change, task)
+        if path is None:
+            return _result("undetermined", [_ev(
+                "criterion-invalid", workflow="artifact_contains", path=kind["path"])])
+        failure = _artifact_content_failure(
+            ws, path, missing_type="artifact-missing", heading=kind["heading"])
+        if failure is not None:
+            return failure
+        return _result("completed", [_ev(
+            "artifact-section-found", path=_rel(ws, path), heading=kind["heading"])])
+
+    if shape == "artifact-exists" and isinstance(kind, dict):
+        path = _declared_path(ws, kind["path"], project, change, task)
+        if path is None:
+            return _result("undetermined", [_ev(
+                "criterion-invalid", workflow="artifact_exists", path=kind["path"])])
+        failure = _artifact_content_failure(ws, path, missing_type="artifact-missing")
+        if failure is not None:
+            return failure
+        return _result("completed", [_ev("artifact-found", path=_rel(ws, path))])
 
     if shape == "artifact-exists":
         failure = _leg_artifact(ws, project, change, task, kind)

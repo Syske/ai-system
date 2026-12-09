@@ -380,7 +380,15 @@ def _render_answers(args):
 
 def main():
 
-    parser = argparse.ArgumentParser()
+    # P2-3′：`aic card` 是 JSON 原生子命令，独立 argparse；必须在主 parser 前分流，
+    # 否则 card/new 等会被当成未知位置参数。
+    if len(sys.argv) > 1 and sys.argv[1] == "card":
+        from cli.services import card_cli
+        raise SystemExit(card_cli.main(sys.argv[2:]))
+
+    parser = argparse.ArgumentParser(
+        description="aic workflow/command 启动器；另有子命令 `aic card new|edit|show|list` 用 JSON 原生管理任务卡片。"
+    )
 
     parser.add_argument(
         "workflow",

@@ -316,6 +316,16 @@ class CriterionContractTests(unittest.TestCase):
         _spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "nosuch", "4")
         self.assertEqual(failure["evidence"][-1]["type"], "criterion-missing")
 
+    def test_review_and_verify_reports_declare_required_sections(self):
+        for workflow, phase in (("review", "6"), ("verify", "8")):
+            with self.subTest(workflow=workflow):
+                spec, text, failure = ce.resolve_criterion(
+                    REPO_ROOT, workflow, phase)
+                self.assertIsNone(failure)
+                self.assertEqual(spec[0], "artifact-contains")
+                self.assertIn(" :: ", text)
+                self.assertTrue(spec[1]["heading"].startswith("## "))
+
     def test_evaluate_signature_takes_no_criterion(self):
         """A caller-supplied criterion could hand over an easier one and void
         the Phase Contract entirely. The signature itself must prevent it."""
@@ -324,6 +334,98 @@ class CriterionContractTests(unittest.TestCase):
         params = set(inspect.signature(ce.evaluate).parameters)
         self.assertNotIn("criterion", params)
         self.assertNotIn("verdict", params)
+
+
+class ArtifactContentTests(unittest.TestCase):
+    """t46：产物存在不再等于可满足 —— 空/纯空白/缺小节都不算完成。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.fx = Fixture(self._tmp.name)
+        self.report = (self.fx.base / "completion-reports" /
+                       f"{TASK}-completion-report.md")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_empty_report_is_artifact_empty_not_missing(self):
+        self.fx.with_task()
+        self.report.write_text("", encoding="utf-8")
+        res = self.fx.run()
+        self.assertEqual(res["verdict"], "not-satisfied")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-empty")
+
+    def test_artifact_exists_shape_rejects_empty_and_whitespace(self):
+        self.fx.with_task()
+        for content in ("", "  \n\t\n"):
+            with self.subTest(content=repr(content)):
+                self.report.write_text(content, encoding="utf-8")
+                res = self.fx.run(shape="artifact-exists", kind="report")
+                self.assertEqual(res["verdict"], "not-satisfied")
+                self.assertEqual(res["evidence"][-1]["type"], "artifact-empty")
+
+    def test_whitespace_only_report_is_artifact_empty(self):
+        self.fx.with_task()
+        self.report.write_text(" \n\t\n", encoding="utf-8")
+        res = self.fx.run()
+        self.assertEqual(res["verdict"], "not-satisfied")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-empty")
+
+    def test_unreadable_report_is_undetermined_never_completed(self):
+        self.fx.with_task()
+        original = Path.read_text
+
+        def guarded(path, *args, **kwargs):
+            if path == self.report:
+                raise OSError("simulated unreadable artifact")
+            return original(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", guarded):
+            res = self.fx.run()
+        self.assertEqual(res["verdict"], "undetermined")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-unreadable")
+
+    def test_artifact_contains_missing_heading_is_not_satisfied(self):
+        self.fx.with_task()
+        review = self.fx.ws / "workspaces" / PROJ / "review" / TASK
+        review.mkdir(parents=True, exist_ok=True)
+        path = review / "review-report.md"
+        path.write_text("# Report\n\n## Notes\n", encoding="utf-8")
+        criterion = ("artifact_contains: workspaces/<project-id>/review/"
+                     "<task-id>/review-report.md :: ## Review Result")
+        spec, _text, failure = ce._criterion_spec(criterion), criterion, None
+        self.assertIsNone(failure)
+        res = ce.evaluate(spec[0], spec[1], self.fx.ws, PROJ, CHG, TASK)
+        self.assertEqual(res["verdict"], "not-satisfied")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-missing-section")
+        self.assertEqual(res["evidence"][-1]["heading"], "## Review Result")
+
+    def test_artifact_contains_with_heading_is_completed(self):
+        self.fx.with_task()
+        review = self.fx.ws / "workspaces" / PROJ / "review" / TASK
+        review.mkdir(parents=True, exist_ok=True)
+        (review / "review-report.md").write_text(
+            "# Report\n\n## Review Result\nAPPROVED\n", encoding="utf-8")
+        criterion = ("artifact_contains: workspaces/<project-id>/review/"
+                     "<task-id>/review-report.md :: ## Review Result")
+        spec = ce._criterion_spec(criterion)
+        res = ce.evaluate(spec[0], spec[1], self.fx.ws, PROJ, CHG, TASK)
+        self.assertEqual(res["verdict"], "completed")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-section-found")
+
+    def test_develop_real_phase2_and_phase4_still_completed(self):
+        self.fx.with_task()
+        for phase in ("2", "4"):
+            spec, _text, failure = ce.resolve_criterion(REPO_ROOT, "develop", phase)
+            self.assertIsNone(failure)
+            if phase == "4":
+                with mock.patch("cli.services.machine_calls.invoke_gate_runner",
+                                _gate_passed):
+                    res = ce.evaluate(spec[0], spec[1], self.fx.ws, PROJ, CHG, TASK,
+                                      [str(self.fx.src)])
+            else:
+                res = ce.evaluate(spec[0], spec[1], self.fx.ws, PROJ, CHG, TASK)
+            self.assertEqual(res["verdict"], "completed", "phase %s" % phase)
 
 
 class PersistenceContractTests(unittest.TestCase):
@@ -471,6 +573,10 @@ class EvidenceContractTests(unittest.TestCase):
             "source-scope-unresolved", "completion-evidence-found",
             # P0-1/P0-2 —— `cmd:` 判据不可静态求值
             "criterion-unverifiable",
+            # t46 —— 非空 + 必需小节
+            "artifact-found", "artifact-empty", "artifact-unreadable",
+            "artifact-missing", "artifact-missing-section",
+            "artifact-section-found",
         }
         self.assertEqual(set(ce.EVIDENCE_TYPES), matrix)
 

@@ -3,12 +3,18 @@
 import subprocess
 
 from .base import Checker, ROOT
+from .baseline import (
+    filter_findings,
+    make_finding,
+    partition,
+)
 from .adr import check_adr
 from .bugfix_modes import check_bugfix_modes, check_bugfix_modes_providers
 from .desensitize import check_desensitize
 from .dup_rules import check_dup_rules
 from .context_stack import check_context_stack
 from .run_logs import check_run_logs
+from .card_sync import check_card_sync
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -77,6 +83,7 @@ CHANGE_CHECK_NAMES = (
     "dup_rules",
     "context_stack",
     "run_logs",
+    "card_sync",
 )
 
 
@@ -124,7 +131,7 @@ def _change_preflight(c, files):
 
 
 def _entries(workflows, commands):
-    """37 条检查的 scope 归属表（P112：Repository / Environment）。
+    """38 条检查的 scope 归属表（P112：Repository / Environment）。
 
     每条 = ``(名称, {scope: 执行函数})``。单腿条目只登记 ``"repo"``；混合检查按
     **子职责**拆成 repo/environment 两腿（cli_tests / path_audit / bugfix_modes /
@@ -189,6 +196,7 @@ def _entries(workflows, commands):
         ("dup_rules", {"repo": lambda c: check_dup_rules(c)}),
         ("context_stack", {"repo": lambda c: check_context_stack(c)}),
         ("run_logs", {"repo": lambda c: check_run_logs(c)}),
+        ("card_sync", {"repo": lambda c: check_card_sync(c)}),
         (
             "issue_pointers",
             {
@@ -201,10 +209,11 @@ def _entries(workflows, commands):
     ]
 
 
-def run_all(scope="all", entries=None, profile="full"):
+def run_all(scope="all", entries=None, profile="full", baseline=None,
+            baseline_path=None, ratchet_files=None, git_ref=None):
     """按 scope 与 profile 执行；裸调用保持 full + all 的既有行为。
 
-    `entries` 仅用于测试注入（默认按 `_entries()` 构建 37 条真实条目），
+    `entries` 仅用于测试注入（默认按 `_entries()` 构建 38 条真实条目），
     生产调用不传。change 档只接受 repo scope，并额外执行变更文件预检。
     """
 
@@ -240,6 +249,14 @@ def run_all(scope="all", entries=None, profile="full"):
 
     scopes = ("repo", "environment") if scope == "all" else (scope,)
 
+    _roots = (str(ROOT), str(ROOT.parent))
+    findings = []
+    # loop 之前由 change 预检产生的 findings（rule 标记为 change_preflight）
+    for msg in c.errors:
+        findings.append(make_finding("change_preflight", "error", msg, roots=_roots))
+    for msg in c.warnings:
+        findings.append(make_finding("change_preflight", "warning", msg, roots=_roots))
+
     stats = {
         ln: {"items": 0, "executed": 0, "failed": 0, "skipped": 0,
              "errors": 0, "warnings": 0}
@@ -255,6 +272,10 @@ def run_all(scope="all", entries=None, profile="full"):
             st["items"] += 1
             e0, w0, s0 = len(c.errors), len(c.warnings), len(c.skips)
             fn(c)
+            for msg in c.warnings[w0:]:
+                findings.append(make_finding(_name, "warning", msg, roots=_roots))
+            for msg in c.errors[e0:]:
+                findings.append(make_finding(_name, "error", msg, roots=_roots))
             st["errors"] += len(c.errors) - e0
             st["warnings"] += len(c.warnings) - w0
             if len(c.skips) > s0:
@@ -283,23 +304,94 @@ def run_all(scope="all", entries=None, profile="full"):
     for item, reason in c.skips:
         print(f"  [SKIP] {item}: {reason}")
 
-    for w in c.warnings:
-        print(f"  [WARN] {w}")
-
-    for e in c.errors:
-        print(f"  [FAIL] {e}")
-
-    print()
-
-    if c.errors:
+    ratchet = baseline is not None or ratchet_files is not None
+    if not ratchet:
+        for w in c.warnings:
+            print(f"  [WARN] {w}")
+        for e in c.errors:
+            print(f"  [FAIL] {e}")
+        print()
+        if c.errors:
+            print(
+                f"FAIL: {len(c.errors)} error(s), "
+                f"{len(c.warnings)} warning(s), {len(c.skips)} skipped"
+            )
+            return 1
         print(
-            f"FAIL: {len(c.errors)} error(s), "
-            f"{len(c.warnings)} warning(s), {len(c.skips)} skipped"
+            f"PASS: 0 error(s), {len(c.warnings)} warning(s), "
+            f"{len(c.skips)} skipped"
+        )
+        return 0
+
+    # —— 棘轮模式：只对基线之外的新增项失败，存量归 KNOWN ——
+    scoped = filter_findings(findings, ratchet_files)
+    new, known = partition(scoped, baseline or set(), roots=_roots)
+    for f in known:
+        print(f"  [KNOWN] [{f['rule']}] {f['message']}")
+    for f in new:
+        tag = "FAIL" if f["level"] == "error" else "WARN"
+        print(f"  [{tag}] {f['message']}")
+    print()
+    if baseline_path:
+        label = f"baseline {baseline_path}"
+        if git_ref:
+            label += f"; new-from {git_ref}"
+    else:
+        label = f"new-from {git_ref}"
+    print(f"new={len(new)} known={len(known)} ({label})")
+    if new:
+        n_err = sum(1 for f in new if f["level"] == "error")
+        n_warn = len(new) - n_err
+        print(
+            f"FAIL: {len(new)} new finding(s) beyond baseline "
+            f"(error={n_err} warning={n_warn}), {len(known)} known"
         )
         return 1
-
-    print(
-        f"PASS: 0 error(s), {len(c.warnings)} warning(s), "
-        f"{len(c.skips)} skipped"
-    )
+    print(f"PASS: 0 new finding(s), {len(known)} known ({label})")
     return 0
+
+
+def collect_findings(scope="all", entries=None, profile="full"):
+    """执行检查并收集结构化 findings（供 --write-baseline）；只收集，不打印、不判定。"""
+    scope = LEGACY_LANE_ALIASES.get(scope, scope)
+    if scope not in SCOPES:
+        raise ValueError(f"unknown scope: {scope!r} (expected one of {SCOPES})")
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile: {profile!r} (expected one of {PROFILES})")
+    if profile == "change" and scope != "repo":
+        raise ValueError("change profile only supports --scope=repo")
+
+    c = Checker()
+    workflows, commands = discover()
+    if entries is None:
+        entries = _entries(workflows, commands)
+
+    if profile == "change":
+        files = changed_files()
+        if files is None:
+            c.error("change profile requires a readable Git working tree")
+            files = []
+        else:
+            _change_preflight(c, files)
+        entries = [(name, legs) for name, legs in entries
+                   if name in CHANGE_CHECK_NAMES]
+
+    scopes = ("repo", "environment") if scope == "all" else (scope,)
+    _roots = (str(ROOT), str(ROOT.parent))
+    findings = []
+    for msg in c.errors:
+        findings.append(make_finding("change_preflight", "error", msg, roots=_roots))
+    for msg in c.warnings:
+        findings.append(make_finding("change_preflight", "warning", msg, roots=_roots))
+    for _name, legs in entries:
+        for ln in scopes:
+            fn = legs.get(ln)
+            if fn is None:
+                continue
+            e0, w0 = len(c.errors), len(c.warnings)
+            fn(c)
+            for msg in c.warnings[w0:]:
+                findings.append(make_finding(_name, "warning", msg, roots=_roots))
+            for msg in c.errors[e0:]:
+                findings.append(make_finding(_name, "error", msg, roots=_roots))
+    return findings

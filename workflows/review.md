@@ -38,8 +38,8 @@ workflow:
       skills: [review]
     - id: "6"
       name: "Review Summary"
-      pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/review-report.md"
-      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
+      pass_criterion: "artifact_contains: workspaces/<project-id>/review/<task-id>/review-report.md :: ## Review Result"
+      verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md --requires-section '## Review Result'"
       skills: [review]
     - id: "7"
       name: "Task Card Verification"

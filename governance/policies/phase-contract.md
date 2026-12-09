@@ -124,11 +124,20 @@ workflow:
 | `verify` | no | The command that proves the declared `skills` produced their artifacts (§8.1). Required whenever `skills` is non-empty. |
 | `declares` | no | Defaults to `[]`. File-type artifacts this Phase is **directly responsible** for producing (§5). |
 
-`pass_criterion` has exactly two legal shapes — a machine-checkable verdict,
+`pass_criterion` has three legal shapes — a machine-checkable verdict,
 not a prose restatement:
 
-- `artifact_exists: <path>` — the artifact must exist after the Phase runs.
+- `artifact_exists: <path>` — the artifact must exist **and hold non-whitespace
+  content** after the Phase runs. An empty or whitespace-only file is
+  `artifact-empty` (not-satisfied), distinct from absence (`artifact-missing`).
+- `artifact_contains: <path> :: <heading>` — the artifact must exist, be
+  non-empty, and contain the declared Markdown heading (for example
+  `artifact_contains: workspaces/<project-id>/review/<task-id>/review-report.md :: ## Review Result`).
+  A missing heading is `artifact-missing-section:<heading>` (not-satisfied).
 - `cmd: <command>` — the command must exit 0.
+
+A read failure on either artifact form is `undetermined` (`artifact-unreadable`),
+never `completed` and never confused with absence.
 
 A Phase that declares `skills` must also declare `verify`, e.g.
 `verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill <name> --path <path>"`.
@@ -297,12 +306,19 @@ matches.
 
 ### 8.1 `pass_criterion` forms, `skills` and `verify`
 
-`pass_criterion` accepts two machine-checkable shapes (§3):
+`pass_criterion` accepts three machine-checkable shapes (§3):
 
 | Form | Example | Meaning |
 |---|---|---|
-| `artifact_exists: <path>` | `artifact_exists: <report path>` | The artifact exists after the Phase ran. |
+| `artifact_exists: <path>` | `artifact_exists: <report path>` | The artifact exists and is non-empty after the Phase ran. |
+| `artifact_contains: <path> :: <heading>` | `artifact_contains: <report path> :: ## Review Result` | The artifact is non-empty and carries the declared heading. |
 | `cmd: <command>` | `cmd: python3 tools/check.py --profile change` | The command exits 0. |
+
+The `skill-artifact` runtime path enforces the same non-empty rule and accepts
+`--requires-section '<heading>'` for a required heading; its classifications are
+`artifact-empty` / `artifact-missing-section` (not-satisfied) and
+`artifact-unreadable` (undetermined). `artifact_exists` declarations that do not
+name a heading keep their previous meaning, only now stricter about emptiness.
 
 `skills` (inline list, e.g. `skills: [implement, review]`) names the Skills the
 Phase invokes. A Phase that declares `skills` MUST declare `verify` — the
@@ -344,7 +360,7 @@ in 2026-09 alone: `proposal-audit` globbing `P*.md` instead of `rglob`,
    `tools/branch-parser-scaffold.py`).
 7. Declare `skills` only together with `verify` — the command that proves the
    invoked Skill produced its artifact (C10). New `pass_criterion` values use
-   `artifact_exists: …` or `cmd: …` (§8.1).
+   `artifact_exists: …`, `artifact_contains: … :: <heading>`, or `cmd: …` (§8.1).
 
 ---
 

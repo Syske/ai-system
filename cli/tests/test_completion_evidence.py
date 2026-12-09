@@ -323,6 +323,47 @@ class CriterionShapeTests(unittest.TestCase):
                          {"artifact-exists", "gate-set-clean", "completion-evidence"})
 
 
+class ArtifactContentTests(unittest.TestCase):
+    """t46：Completion Report 为空/纯空白时不得作为完成证据。"""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.tree = Tree(self._t.name)
+        self.report = (self.tree.base / "completion-reports" /
+                       f"{TASK}-completion-report.md")
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def test_empty_report_is_artifact_empty_not_satisfied(self):
+        self.tree.card().report()
+        self.report.write_text("", encoding="utf-8")
+        res = self.tree.run()
+        self.assertEqual(res["verdict"], "not-satisfied")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-empty")
+
+    def test_whitespace_only_report_is_artifact_empty(self):
+        self.tree.card().report()
+        self.report.write_text("   \n\t\n", encoding="utf-8")
+        res = self.tree.run()
+        self.assertEqual(res["verdict"], "not-satisfied")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-empty")
+
+    def test_unreadable_report_is_undetermined(self):
+        self.tree.card().report()
+        original = Path.read_text
+
+        def guarded(path, *args, **kwargs):
+            if path == self.report:
+                raise OSError("simulated unreadable report")
+            return original(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", guarded):
+            res = self.tree.run()
+        self.assertEqual(res["verdict"], "undetermined")
+        self.assertEqual(res["evidence"][-1]["type"], "artifact-unreadable")
+
+
 class ProcessTests(unittest.TestCase):
     """End-to-end: exit code + durable audit record, through the real CLI."""
 

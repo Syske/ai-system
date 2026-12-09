@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai-system/config/card-schema.json",
+  "title": "Task Card Intermediate Representation (markdown -> JSON -> markdown)",
+  "description": "P2-3 第①步：Task Card 机器层 schema。md 目前被 3 条代码路径用正则解析——tools/checks/task_card.py（轴判定）、tools/contract-eval.py（完成判定）、cli/services/providers.py（列举）。本 schema 把一张卡片解析为「有序结构化行块(blocks) + 派生视图(fields/axes/completion_definition/...)」。blocks 每个元素保留该行精确文本(text)，故 render(parse(md)) 与原文逐字节一致；派生视图是按轴标记与模板小节抽取的语义层，供第②③步 JSON 消费者使用。本步只生成、不切换任何下游消费者。",
+  "x-sources": {
+    "axis_markers": "tools/checks/task_card.py:58-63（CODE_WORK_MARK / EXTERNAL_MARK / AXIS_FIELD）与 tools/contract-eval.py:296-300（_AXIS_FIELD/_FIELD_LINE/_ITEM_OPEN/_ITEM_DONE）",
+    "section_structure": "templates/prompts/tasks-template.md:1（标题）/7（服务）/9（起点提交）/41（Spec引用）/43（契约约束）/46（场景约束）/49（实现后置确认）/51（证据等级）/75（完成定义 Code Work 轴）/78（外部动作 External Work 轴）/112（验收标准）/115（代码质量检查）/117-147（各检查小节）",
+    "item_id_contract": "templates/prompts/tasks-template.md 内嵌『任务项标识规则』：行尾 `(C-nn) [类型]`，类型 ∈ implementation/verification/external-action/approval"
+  },
+  "type": "object",
+  "required": ["schema_version", "blocks", "fields", "axes", "completion_definition", "external_actions", "stats"],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {"const": 1, "description": "IR 版本，当前固定 1"},
+    "source_path": {"type": ["string", "null"], "description": "解析来源 md 路径（渲染不依赖它）"},
+    "title": {"type": ["string", "null"], "description": "首个一级标题的文本（去 `# ` 前缀）；无则 null"},
+    "frontmatter": {"type": ["object", "null"], "description": "文件以 `---` 开头时解析出的 YAML 键值（朴素解析，仅供消费；渲染用 blocks 原文）"},
+    "blocks": {
+      "type": "array",
+      "description": "有序行块，一项对应 md 的一行；text 为该行精确文本（含缩进/尾随空格）。render = blocks[].text 以 \\n 连接，故与原文逐字节一致。",
+      "items": {"$ref": "#/$defs/block"}
+    },
+    "fields": {
+      "type": "array",
+      "description": "顶层 `**字段**:` 行清单（排除注释/代码块/引用块内部）",
+      "items": {"$ref": "#/$defs/field"}
+    },
+    "axes": {"$ref": "#/$defs/axes"},
+    "completion_definition": {
+      "type": "array",
+      "description": "完成定义（Code Work 轴）条目项；轴来源 marker=模板轴标记，key=历史卡按『完成定义』字段名推断",
+      "items": {"$ref": "#/$defs/item"}
+    },
+    "external_actions": {
+      "type": "array",
+      "description": "外部动作（External Work 轴）条目项",
+      "items": {"$ref": "#/$defs/item"}
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "description": "『验收标准』小节下的条目项",
+      "items": {"$ref": "#/$defs/item"}
+    },
+    "quality_checklist": {
+      "type": "array",
+      "description": "『## 代码质量检查』下各 `###` 小节及其条目",
+      "items": {"$ref": "#/$defs/check_section"}
+    },
+    "baseline_branch_point": {
+      "type": ["object", "null"],
+      "description": "『起点提交（branch point）』字段下的键值（repository/ref/commit/记录时间/归属/状态）；缺失为 null",
+      "properties": {
+        "repository": {"type": "string"},
+        "ref": {"type": "string"},
+        "commit": {"type": "string"},
+        "recorded_at": {"type": "string"},
+        "owner": {"type": "string"},
+        "status": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "evidence_level": {"type": ["string", "null"], "description": "『证据等级』字段值（E1/E2/E3/E4 …）"},
+    "stats": {
+      "type": "object",
+      "required": ["lines", "bytes", "item_total", "item_done", "item_pending"],
+      "properties": {
+        "lines": {"type": "integer"},
+        "bytes": {"type": "integer"},
+        "item_total": {"type": "integer"},
+        "item_done": {"type": "integer"},
+        "item_pending": {"type": "integer"},
+        "code_work_pending": {"type": "integer"},
+        "code_work_done": {"type": "integer"}
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "required": ["kind", "text"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": {
+          "enum": [
+            "title", "heading", "frontmatter_delim", "frontmatter",
+            "comment_delim", "comment", "code_fence_delim", "code",
+            "blank", "field", "axis_field", "item", "bullet", "table", "text"
+          ]
+        },
+        "text": {"type": "string", "description": "该行精确文本"},
+        "line": {"type": "integer", "description": "1-based 行号"},
+        "level": {"type": "integer", "description": "heading/title 的 # 级数"},
+        "axis": {"enum": ["Code Work", "External Work", null]},
+        "key": {"type": "string", "description": "field/axis_field 的字段名（已去 ** 与轴标记）"},
+        "sep": {"type": "string", "description": "字段名后的冒号（: 或 ：）"},
+        "value": {"type": "string", "description": "字段行冒号后的同行内容"},
+        "indent": {"type": "string", "description": "item 的前导空白"},
+        "gap": {"type": "string", "description": "item 中 `-` 与 marker 之间的空白"},
+        "marker": {"type": "string", "description": "item 的 `[ ]`/`[x]`/`[X]`"},
+        "gap2": {"type": "string", "description": "item 中 marker 与描述之间空白"},
+        "checked": {"type": "boolean"},
+        "desc": {"type": "string", "description": "item 描述（含行尾 (C-nn) [类型]）"},
+        "item_id": {"type": ["string", "null"], "description": "任务项 ID，如 C-01"},
+        "item_type": {"type": ["string", "null"], "description": "任务项类型 implementation/verification/external-action/approval"}
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["key", "axis", "axis_source", "value", "line"],
+      "properties": {
+        "key": {"type": "string"},
+        "key_raw": {"type": "string"},
+        "axis": {"enum": ["Code Work", "External Work", null]},
+        "axis_source": {"enum": ["marker", "key", null], "description": "marker=显式轴标记；key=历史卡无标记、按字段名(完成定义/外部动作)推断"},
+        "value": {"type": "string"},
+        "line": {"type": "integer"}
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["axis", "checked", "text", "line"],
+      "properties": {
+        "axis": {"enum": ["Code Work", "External Work", "acceptance", "quality", null]},
+        "checked": {"type": "boolean"},
+        "text": {"type": "string", "description": "条目原始描述行（含 marker 与行尾标记）"},
+        "desc": {"type": "string"},
+        "item_id": {"type": ["string", "null"]},
+        "type": {"type": ["string", "null"]},
+        "line": {"type": "integer"}
+      }
+    },
+    "axes": {
+      "type": "object",
+      "required": ["code_work", "external_work"],
+      "properties": {
+        "code_work": {"$ref": "#/$defs/axis"},
+        "external_work": {"$ref": "#/$defs/axis"}
+      }
+    },
+    "axis": {
+      "type": "object",
+      "required": ["present", "source", "items"],
+      "properties": {
+        "present": {"type": "boolean"},
+        "marker": {"type": ["string", "null"]},
+        "source": {"enum": ["marker", "key", null]},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+      }
+    },
+    "check_section": {
+      "type": "object",
+      "required": ["heading", "items"],
+      "properties": {
+        "heading": {"type": "string"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+      }
+    }
+  }
+}

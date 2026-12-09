@@ -2,7 +2,7 @@
 """P112 check.py scope 分层契约测试（Repository / Environment）。
 
 覆盖：
-- 37 条检查无遗漏、无重复；4 条混合检查各拆成 repo / environment 两腿；
+- 38 条检查无遗漏、无重复；4 条混合检查各拆成 repo / environment 两腿；
 - scope 选择与默认 all 兼容、非法 scope 拒绝、`--lane` 兼容别名；
 - SKIP 语义：不计 error/warn、汇总行带 skipped、整层未执行必须明示；
 - cli_tests 的 repo / environment 模块计划：新模块默认进 repo，声明不陈旧，无静默排除；
@@ -47,14 +47,14 @@ class TestRegistry(unittest.TestCase):
         self.workflows, self.commands = discover()
         self.entries = _entries(self.workflows, self.commands)
 
-    def test_37_items_are_covered(self):
-        self.assertEqual(37, len(self.entries))
+    def test_38_items_are_covered(self):
+        self.assertEqual(38, len(self.entries))
         names = [name for name, _ in self.entries]
-        self.assertEqual(37, len(set(names)), "检查条目名不得重复")
+        self.assertEqual(38, len(set(names)), "检查条目名不得重复")
 
     def test_repo_scope_covers_every_item(self):
         repo_names = [name for name, legs in self.entries if "repo" in legs]
-        self.assertEqual(37, len(repo_names))
+        self.assertEqual(38, len(repo_names))
 
     def test_environment_scope_is_only_the_four_split_checks(self):
         b_names = sorted(
