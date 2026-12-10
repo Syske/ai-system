@@ -9,9 +9,11 @@ from urllib.request import Request, urlopen
 
 from cli.services.prompt_builder import PromptBuilder
 from cli.services.ui_server import (
+    _bind_server,
     _is_local_host,
     _is_local_origin,
     _json_for_script,
+    _probe_running_ui,
     _render_page,
     create_server,
 )
@@ -180,11 +182,60 @@ class UiServerTest(unittest.TestCase):
         self.assertFalse(_is_local_origin("http://evil.example.com"))
         self.assertFalse(_is_local_origin("file:///etc/passwd"))
 
+    def test_default_port_busy_falls_back_to_random_port(self):
+        import socket
+
+        blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        busy = blocker.getsockname()[1]
+        try:
+            server, existing = _bind_server(busy, allow_fallback=True)
+            self.assertIsNone(existing)
+            self.assertNotEqual(server.server_address[1], busy)
+            server.server_close()
+        finally:
+            blocker.close()
+
+    def test_explicit_port_busy_still_raises(self):
+        import socket
+
+        blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        busy = blocker.getsockname()[1]
+        try:
+            with self.assertRaises(OSError):
+                _bind_server(busy, allow_fallback=False)
+        finally:
+            blocker.close()
+
+    def test_running_ui_on_default_port_is_reused(self):
+        port = self.server.server_address[1]
+        self.assertTrue(_probe_running_ui(port))
+        self.assertFalse(_probe_running_ui(1))  # 未监听端口
+        server, existing = _bind_server(port, allow_fallback=True)
+        self.assertIsNone(server)
+        self.assertEqual(existing, port)
+
     def test_non_loopback_bind_is_refused(self):
         with self.assertRaises(ValueError):
             create_server(root=REPO_ROOT, host="0.0.0.0", port=0)
         with self.assertRaises(ValueError):
             create_server(root=REPO_ROOT, host="192.168.1.10", port=0)
+
+    def test_fields_render_control_as_sibling_of_label(self):
+        """控件不能嵌在 <label> 里，否则 Firefox 点击会被当成两次激活而立刻关闭下拉。"""
+        page = _render_page({"sections": []})
+        self.assertNotIn("label.appendChild(control)", page)
+        self.assertIn("label.htmlFor = control.id", page)
+        self.assertIn("wrap.appendChild(label)", page)
+        self.assertIn("wrap.appendChild(control)", page)
+        # 控件自身必须保留 data-field，预览取数依赖它。
+        self.assertIn("control.dataset.field = field.name", page)
+        # 单选下拉的空首项要有可见文案，避免被当成「没有选项」。
+        self.assertIn("empty.textContent = '（未选择）'", page)
 
     def test_page_and_json_escape_script_injection(self):
         payload = {"sections": [{"label": "</script><script>alert(1)</script>"}]}

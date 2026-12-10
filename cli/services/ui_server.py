@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import html
 import json
 import sys
@@ -19,6 +20,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+from urllib.request import urlopen
 
 from cli.services.menu_model import MenuModel
 from cli.services.prompt_builder import PromptBuilder
@@ -177,7 +179,7 @@ function fieldControl(field) {{
     if (!field.multi_select) {{
       const empty = document.createElement('option');
       empty.value = '';
-      empty.textContent = '';
+      empty.textContent = '（未选择）';
       control.appendChild(empty);
     }}
     field.choices.forEach((opt) => {{
@@ -201,12 +203,19 @@ function fieldControl(field) {{
 function renderFields(fields) {{
   const form = $('fields');
   form.replaceChildren();
-  fields.forEach((field) => {{
+  fields.forEach((field, index) => {{
+    // 控件与 <label> 必须是兄弟节点：把 <select> 嵌在 <label> 里时，点击会被浏览器
+    // 同时当成「激活 label」处理，Firefox 等会因此刚展开就关闭下拉，表现为「点不开」。
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
     const label = text('label', (field.icon || '') + field.label);
     const control = fieldControl(field);
-    label.appendChild(control);
-    if (field.note) label.appendChild(text('p', field.note, 'note'));
-    form.appendChild(label);
+    control.id = 'field-' + index;
+    label.htmlFor = control.id;
+    wrap.appendChild(label);
+    wrap.appendChild(control);
+    if (field.note) wrap.appendChild(text('p', field.note, 'note'));
+    form.appendChild(wrap);
   }});
 }}
 
@@ -474,26 +483,121 @@ def create_server(root=None, host="127.0.0.1", port=0):
     return server
 
 
+_DEFAULT_PORT = 8765
+
+
+def _probe_running_ui(port, timeout=1.0):
+    """端口上是否已经有一个正常应答的 aic ui（只认本机 127.0.0.1）。"""
+
+    try:
+
+        with urlopen(f"http://127.0.0.1:{int(port)}/api/menu", timeout=timeout) as response:
+
+            if response.status != 200:
+
+                return False
+
+            payload = json.loads(response.read().decode("utf-8"))
+
+            # 只认 aic ui 自己的菜单结构，避免把别的服务误判成「已在运行」。
+            return isinstance(payload, dict) and isinstance(payload.get("sections"), list)
+
+    except Exception:
+
+        return False
+
+
+def _bind_server(port, allow_fallback=True):
+    """绑定端口；返回 (server, existing_port)。
+
+    默认端口被别的进程占用时（裸 `aic` 的常见情形），优先复用已在运行的
+    aic ui；否则退到随机端口，避免直接报 Address already in use。
+    显式 --port 时不静默换端口，交给调用方报错。
+    """
+
+    try:
+
+        return create_server(port=port), None
+
+    except OSError as exc:
+
+        if getattr(exc, "errno", None) != errno.EADDRINUSE or not port:
+
+            raise
+
+        if _probe_running_ui(port):
+
+            return None, int(port)
+
+        if not allow_fallback:
+
+            raise
+
+        return create_server(port=0), None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="aic ui",
         description="本地单人图形界面（只监听 127.0.0.1；标准库实现；不拉起 agent）",
     )
-    parser.add_argument("--port", type=int, default=8765, help="监听端口（0 = 随机可用端口）")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="监听端口（缺省 8765；0 = 随机可用端口；显式指定时被占用会直接报错）",
+    )
     parser.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
     args = parser.parse_args(argv)
 
+    requested = _DEFAULT_PORT if args.port is None else args.port
+
     try:
-        server = create_server(port=args.port)
+
+        server, existing = _bind_server(requested, allow_fallback=args.port is None)
+
     except OSError as exc:
+
         print(f"[aic ui] 启动失败：{exc}", file=sys.stderr)
+
+        if getattr(exc, "errno", None) == errno.EADDRINUSE:
+
+            print(f"[aic ui] 端口 {requested} 已被占用；换端口：aic --port 0（随机）或 aic --port <port>", file=sys.stderr)
+
         return 1
+
     except ValueError as exc:
+
         print(f"[aic ui] 启动失败：{exc}", file=sys.stderr)
+
         return 1
+
+    if existing is not None:
+
+        url = f"http://127.0.0.1:{existing}/"
+
+        print(f"[aic ui] 已有实例在运行，直接复用：{url}", file=sys.stderr)
+
+        print(url, flush=True)
+
+        if not args.no_browser:
+
+            try:
+
+                webbrowser.open(url)
+
+            except Exception:
+
+                pass
+
+        return 0
 
     host, actual_port = server.server_address[:2]
     url = f"http://{host}:{actual_port}/"
+    if args.port is None and actual_port != requested:
+
+        print(f"[aic ui] 默认端口 {requested} 被占用，已改用 {url}", file=sys.stderr)
+
     print(url, flush=True)
     if not args.no_browser:
         try:
