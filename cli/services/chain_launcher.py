@@ -12,9 +12,11 @@ Loose coupling + explicit handoff: block N reads block N-1's artifact from the
 manifest instead of guessing paths.
 """
 
+import os
 from pathlib import Path
 
 from cli.services import chain as chain_util
+from cli.services.agent_picker import NonInteractiveInputRequired
 from cli.services.prompt_builder import PromptBuilder
 from cli.utils.menu import BACK, ask_text, choose, e
 
@@ -46,6 +48,12 @@ def run(wizard, agent=None, project=None):
     flow); falls back to wizard.project, then asks when the chain requires
     one. Returns (prompt, agent) or None (cancelled).
     """
+
+    if os.environ.get("AIC_NO_INPUT") == "1":
+
+        raise NonInteractiveInputRequired(
+            "chain launch requires interactive input"
+        )
 
     root = wizard.root
 
@@ -285,6 +293,131 @@ def run(wizard, agent=None, project=None):
     )
 
     return prompt, agent or "opencode"
+
+
+def run_chain_noninteractive(
+    wizard,
+    chain_name,
+    task="",
+    agent=None,
+    project=None,
+):
+    """非交互 chain 启动：按给定 chain 名组装提示词，不提问、不读 stdin。"""
+
+    root = wizard.root
+
+    chains = chain_util.load_chains(root)
+
+    chain = next(
+        (
+            item
+            for item in chains
+            if chain_name in (item.get("name"), item.get("label"))
+        ),
+        None,
+    )
+
+    if chain is None:
+
+        raise NonInteractiveInputRequired(
+            f"unknown chain: {chain_name}"
+        )
+
+    project_req = chain_util.project_requirement(chain)
+
+    project = project or getattr(wizard, "project", None) or None
+
+    if project_req == "required" and not project:
+
+        raise NonInteractiveInputRequired("--project is required for this chain")
+
+    run_dir, manifest_path = chain_util.create_chain_run(
+        root,
+        chain,
+        outputs_root=getattr(wizard, "outputs_root", None),
+    )
+
+    builder = PromptBuilder(
+        environment=getattr(wizard, "environment_name", None)
+    )
+
+    parts = [
+        f"# 链路: {chain.get('label', chain.get('name'))}",
+        f"运行上下文: {run_dir}",
+        f"交接清单: {manifest_path}",
+        "",
+        "按序执行以下块；每完成一块，将其『产物路径』登记到交接清单，供下游块读取。",
+        "",
+    ]
+
+    if task:
+        parts.append(f"任务内容: {task}")
+        parts.append("")
+
+    blocks = list(chain.get("blocks", []))
+    total = len(blocks)
+
+    for i, block in enumerate(blocks):
+
+        btype = block.get("type")
+        bname = block.get("name")
+        bargs = {**(block.get("args") or {})}
+
+        if project and btype in ("workflow", "command"):
+
+            for key in ("Project ID", "Workspace ID", "Project", "Workspace"):
+
+                if key not in bargs:
+                    bargs[key] = project
+
+            if "Projects" not in bargs:
+
+                try:
+
+                    from cli.services import providers
+
+                    services = providers.container_services(wizard, project)
+
+                except Exception:
+
+                    services = []
+
+                if services:
+                    bargs["Projects"] = ", ".join(services)
+
+        parts.append(f"===== 块 {i + 1}/{total} [{btype}] {bname} =====")
+
+        if btype in ("workflow", "command"):
+
+            try:
+
+                parts.append(builder.build(bname, bargs))
+
+            except Exception as exc:
+
+                parts.append(f"（该块 prompt 构建失败: {exc}）")
+
+        elif btype == "skill":
+
+            parts.append(
+                _render_skill_prompt(root, bname, bargs.get("task", ""))
+            )
+
+        parts.append("")
+        parts.append(
+            f"→ 完成本块后，请将产物路径登记到: {manifest_path}（块名 {bname}）"
+        )
+        parts.append("")
+
+    if agent is None:
+
+        agent = (
+            wizard.config.default_provider()
+            if hasattr(wizard, "config")
+            else "opencode"
+        )
+
+    return "\n".join(parts), agent or "opencode"
 
 
 def run_chain(wizard, agent=None, mode=None):

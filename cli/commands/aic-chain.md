@@ -2,6 +2,11 @@
 description: 链路口 - 按场景选择/描述，组合 工作流+命令+技能 的积木链路；建运行上下文与产物交接清单
 ---
 
+> **入口**：人走 Web、Agent 走 CLI。裸 `aic` / `aic ui` 启动本地 Web UI
+> （`127.0.0.1`；`--no-browser`、`--port`）；`aic --tui` 是旧终端菜单回退（仅 TTY）。
+> Agent/脚本用 `aic chain --chain-name <name> --print-prompt` 非交互渲染，缺参 exit 2、绝不读 stdin。
+> 退出码：`0` 成功，`2` 用法/缺参，`1` 运行失败。
+
 Pick or describe a scenario and assemble it into a chain of building blocks
 (workflow / command / skill) that runs as one task. Loose coupling with an
 explicit handoff record: each run creates a run context

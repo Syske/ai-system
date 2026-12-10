@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from cli.services.agent_detect import resolve_launch_command
+from cli.services.agent_picker import NonInteractiveInputRequired
 from cli.services.prompt_builder import PromptBuilder
 from cli.services.wizard import Wizard
 from cli.utils.clipboard import copy
@@ -36,11 +37,15 @@ def _env_uninitialized():
     return not _config_files()[1].exists()
 
 
-def _offer_env_init():
-    """P36 T-b：未初始化 + TTY → 中文提示确认后执行 env-init；非交互 stderr 一行指引。"""
+def _offer_env_init(allow_prompt=True):
+    """P36 T-b：未初始化 + TTY → 中文提示确认后执行 env-init；非交互 stderr 一行指引。
+
+    allow_prompt=False（未显式 --interactive/--tui 或 --no-input）时即使 stdin 是
+    TTY 也只输出指引，绝不读取 stdin。
+    """
     missing = [str(_config_files()[1])] if _env_uninitialized() else []
 
-    if not sys.stdin.isatty():
+    if not allow_prompt or not sys.stdin.isatty():
         print(
             f"[aic] 环境未初始化（缺: {', '.join(missing)}）。请运行: python tools/setup.py --env-init",
             file=sys.stderr,
@@ -293,6 +298,131 @@ _INTERACTIVE_COMMANDS = {
 }
 
 
+# 输入字段 → CLI flag。只登记可非交互传入的字段；找不到映射的字段保守地
+# 视为「无法非交互满足」，直接进入 usage，而不是偷偷退回 ask_text。
+_INPUT_FLAGS = {
+    "Project ID": ("--project", "project"),
+    "Workspace ID": ("--project", "project"),
+    "Project": ("--project", "project"),
+    "Workspace": ("--workspace", "workspace"),
+    "Change ID": ("--change", "change"),
+    "Task ID": ("--task", "task"),
+    "Base Branch": ("--base", "base"),
+    "Code Reference": ("--code", "code"),
+    "Change Request": ("--request", "request"),
+    "Request": ("--request", "request"),
+    "Related Issue": ("--issue", "issue"),
+    "Issue": ("--issue", "issue"),
+    "Release Version": ("--version", "version"),
+    "Version": ("--version", "version"),
+    "Environment": ("--environment", "environment"),
+    "Mode": ("--mode", "mode"),
+    "Workflow Name": ("--workflow-name", "workflow_name"),
+    "Command Name": ("--command-name", "command_name"),
+    "Skill Source URL": ("--skill-source-url", "skill_source_url"),
+    "Skill": ("--skill", "skill"),
+}
+
+
+def _non_interactive(parser, target, flags, reason=None):
+    """统一非交互缺参出口：usage + 所需 flag + exit 2，绝不读 stdin。"""
+    usage = parser.format_usage().strip()
+    print(usage, file=sys.stderr)
+    print(
+        f"aic: error: {target} 在非交互模式下缺少必填参数"
+        + (f"（{reason}）" if reason else ""),
+        file=sys.stderr,
+    )
+    if flags:
+        print(
+            "所需参数: " + " ".join(f"{flag} <value>" for flag in flags),
+            file=sys.stderr,
+        )
+        print(
+            f"用法: python3 -m cli.main {target} "
+            + " ".join(f"{flag} <value>" for flag in flags),
+            file=sys.stderr,
+        )
+    print(
+        "非交互模式不会提问或读取 stdin；如需问答路径请显式加 "
+        "--interactive/--tui 并在 TTY 下运行。",
+        file=sys.stderr,
+    )
+    raise SystemExit(2)
+
+
+def _norm_input_name(name):
+    import re
+
+    return re.sub(
+        r"\s*\(default:[^)]*\)\s*$",
+        "",
+        str(name),
+    ).strip()
+
+
+def _required_fields_for_target(root, name):
+    """返回目标在非交互模式下必须提供的输入字段名列表。
+
+    - workflow：`## Inputs` 的 Required 字段；另若 frontmatter/outputs 使用
+      `<project-id>`/`<project>` 产物路径，则 Project ID 也是硬依赖。
+    - command：menu.yaml `command_fields` 中 required=True 的字段。
+    - 其他（未知目标）：返回 None，由调用方决定是否报错。
+    """
+    from pathlib import Path as _Path
+
+    workflow_path = _Path(root) / "workflows" / f"{name}.md"
+
+    if workflow_path.exists():
+        from cli.services.workflow_reader import parse_inputs
+
+        text = workflow_path.read_text(encoding="utf-8")
+        required, _optional = parse_inputs(text)
+        fields = [_norm_input_name(f) for f in required]
+        head = text[:1200]
+        if (
+            "<project-id>" in head
+            or "workspaces/<project" in text
+            or "workspaces/<project-id>" in text
+        ) and "Project ID" not in fields:
+            fields.insert(0, "Project ID")
+        return fields
+
+    command_paths = [
+        _Path(root) / "cli" / "commands" / f"aic-{name}.md",
+        _Path(root) / "cli" / "commands" / f"{name}.md",
+    ]
+
+    if any(path.exists() for path in command_paths):
+        menu = load_yaml(_Path(root) / "config" / "menu.yaml") or {}
+        fields = menu.get("command_fields", {}).get(name)
+        if fields is None:
+            fields = menu.get("default_command_fields", [])
+        return [
+            _norm_input_name(item[0])
+            for item in fields
+            if len(item) > 1 and item[1]
+        ]
+
+    return None
+
+
+def _missing_flags(args, fields):
+    missing = []
+    for field in fields:
+        spec = _INPUT_FLAGS.get(field)
+        if spec is None:
+            # 无法映射到 flag 的必填项：保守报缺，避免静默退回交互。
+            missing.append(field)
+            continue
+        flag, attr = spec
+        value = getattr(args, attr, None)
+        if value is None or value is False or value == "":
+            missing.append(flag)
+    # 去重且保持顺序
+    return list(dict.fromkeys(missing))
+
+
 def _run_interactive(builder, args, name, mode=None, project=None):
     """Run an interactive command (skill / chain).
 
@@ -340,6 +470,108 @@ def _run_interactive(builder, args, name, mode=None, project=None):
         return None
 
 
+def _run_noninteractive(builder, args, name):
+    """非交互执行 skill/chain（参数来自 flags，绝不读 stdin）。"""
+
+    import importlib
+
+    module = importlib.import_module(
+        f"cli.services.{_INTERACTIVE_COMMANDS[name]}"
+    )
+
+    wizard = Wizard(
+        builder.root,
+        args.environment
+    )
+
+    previous = os.environ.get("AIC_NO_INPUT")
+
+    os.environ["AIC_NO_INPUT"] = "1"
+
+    try:
+
+        if name.startswith("skill"):
+
+            return module.run_skill_noninteractive(
+                wizard,
+                args.skill or [],
+                args.task or "",
+                agent=args.agent,
+            )
+
+        if name.startswith("chain"):
+
+            return module.run_chain_noninteractive(
+                wizard,
+                args.chain_name,
+                task=args.task or "",
+                agent=args.agent,
+                project=args.project,
+            )
+
+        return None
+
+    finally:
+
+        if previous is None:
+            os.environ.pop("AIC_NO_INPUT", None)
+        else:
+            os.environ["AIC_NO_INPUT"] = previous
+
+
+def _validate_non_interactive(parser, args):
+    """在进入任何问答前校验缺参；缺参即 usage + exit 2。"""
+
+    target = args.workflow
+
+    if not target:
+
+        _non_interactive(
+            parser,
+            "wizard",
+            ["--interactive/--tui"],
+            "未指定 workflow/command",
+        )
+
+    if target in _INTERACTIVE_COMMANDS:
+
+        if target.startswith("skill") and not args.skill:
+
+            _non_interactive(parser, target, ["--skill"])
+
+        if target.startswith("chain") and not args.chain_name:
+
+            _non_interactive(parser, target, ["--chain-name"])
+
+        return
+
+    # 纯渲染（--print-prompt）不启动 agent：提示词本身可含待补字段，故只对
+    # skill/chain 这类必须在渲染前确定目标的情况做硬校验。
+    if args.print_prompt:
+
+        return
+
+    fields = _required_fields_for_target(
+        Path(__file__).resolve().parents[1],
+        target,
+    )
+
+    if fields is None:
+
+        _non_interactive(
+            parser,
+            target,
+            [],
+            f"未知 workflow/command: {target}",
+        )
+
+    missing = _missing_flags(args, fields)
+
+    if missing:
+
+        _non_interactive(parser, target, missing)
+
+
 def _render_answers(args):
     """Answer replay: render prompts from a YAML file without any interaction.
 
@@ -378,7 +610,56 @@ def _render_answers(args):
         print(builder.build(cmd, context))
 
 
+def _is_default_web_invocation(argv):
+    """裸 `aic` 默认起 Web：仅允许 `--no-browser` / `--port`。
+
+    `--tui` / `--interactive`、帮助/版本、任何 workflow 或业务 flag 都走原
+    主 parser；缺参仍由非交互校验 exit 2。返回 True 时调用方直接把参数交给
+    `cli.services.ui_server.main`，不进入 Wizard/终端菜单。
+    """
+    rest = list(argv[1:])
+
+    if not rest:
+        return True
+
+    if any(token in ("-h", "--help", "--version") for token in rest):
+        return False
+
+    if any(token in ("--tui", "--interactive") for token in rest):
+        return False
+
+    index = 0
+
+    while index < len(rest):
+
+        token = rest[index]
+
+        if token == "--no-browser":
+            index += 1
+            continue
+
+        if token == "--port":
+            if index + 1 >= len(rest):
+                return False
+            index += 2
+            continue
+
+        if token.startswith("--port="):
+            index += 1
+            continue
+
+        return False
+
+    return True
+
+
 def main():
+
+    # P-C：默认人类入口是本地 Web UI；裸 `aic`（可带 --no-browser/--port）在
+    # 主 parser 前分流，避免进入 Wizard。`aic --tui` 是显式回退入口。
+    if _is_default_web_invocation(sys.argv):
+        from cli.services import ui_server
+        raise SystemExit(ui_server.main(sys.argv[1:]))
 
     # P2-3′：`aic card` 是 JSON 原生子命令，独立 argparse；必须在主 parser 前分流，
     # 否则 card/new 等会被当成未知位置参数。
@@ -386,8 +667,24 @@ def main():
         from cli.services import card_cli
         raise SystemExit(card_cli.main(sys.argv[2:]))
 
+    # `aic ui` 是本地单人图形界面，独立 argparse 与 HTTP 生命周期；同样
+    # 必须在主 parser 前分流，避免 --port/--no-browser 被当成未知参数。
+    if len(sys.argv) > 1 and sys.argv[1] == "ui":
+        from cli.services import ui_server
+        raise SystemExit(ui_server.main(sys.argv[2:]))
+
+    # `aic workflow <name>` 是面向脚本/agent 的别名：`workflow` 本身也是维护命令，
+    # 仅当第二个 token 不是 flag 时才归一化为目标 workflow（如 workflow develop）。
+    if (
+        len(sys.argv) > 2
+        and sys.argv[1] == "workflow"
+        and not sys.argv[2].startswith("-")
+    ):
+        sys.argv = [sys.argv[0], sys.argv[2]] + sys.argv[3:]
+
     parser = argparse.ArgumentParser(
-        description="aic workflow/command 启动器；另有子命令 `aic card new|edit|show|list` 用 JSON 原生管理任务卡片。"
+        prog="aic",
+        description="aic workflow/command 启动器；裸 `aic` 默认启动本地 Web UI（人走 Web），`aic --tui` 进入旧终端菜单；另有子命令 `aic card new|edit|show|list` 用 JSON 原生管理任务卡片。"
     )
 
     parser.add_argument(
@@ -497,6 +794,51 @@ def main():
     )
 
     parser.add_argument(
+        "--no-input",
+        action="store_true",
+        help="Non-interactive: never prompt or read stdin; missing input exits 2"
+    )
+
+    parser.add_argument(
+        "--interactive",
+        "--tui",
+        dest="interactive",
+        action="store_true",
+        help="Allow the original terminal Q&A path (only when stdin is a TTY)"
+    )
+
+    parser.add_argument(
+        "--skill",
+        action="append",
+        default=None,
+        help="Skill name for non-interactive skill launch (repeatable)"
+    )
+
+    parser.add_argument(
+        "--chain-name",
+        dest="chain_name",
+        help="Chain name/label for non-interactive chain launch"
+    )
+
+    parser.add_argument(
+        "--workflow-name",
+        dest="workflow_name",
+        help="Workflow Name input for the `workflow` command"
+    )
+
+    parser.add_argument(
+        "--command-name",
+        dest="command_name",
+        help="Command Name input for the `command` command"
+    )
+
+    parser.add_argument(
+        "--skill-source-url",
+        dest="skill_source_url",
+        help="Skill Source URL input for the `skill-source` command"
+    )
+
+    parser.add_argument(
         "--answers",
         metavar="FILE",
         help="Non-interactive prompt render from a YAML replay file: {workflow, context, chain?}. Implies --print-prompt (no side effects)"
@@ -514,6 +856,14 @@ def main():
 
     args = parser.parse_args()
 
+    # 非交互判定：显式 --interactive/--tui 且 stdin 为 TTY 才允许原问答路径；
+    # 其余情况（包括 --no-input 与所有管道/重定向调用）一律禁止提问/读 stdin。
+    interactive_allowed = bool(
+        args.interactive
+        and sys.stdin.isatty()
+        and not args.no_input
+    )
+
     # P2-6 F1：在 CLI 启动路径注册 PreToolUse 守卫（幂等；受 config 的 enabled 控制，
     # 默认 enabled:false → 不注册任何拦截行为，完全等价现状）。
     from cli.services import pre_tool_hooks
@@ -527,20 +877,46 @@ def main():
 
         return
 
+    # 非交互缺参：在环境自检与任何 Wizard/ask_text/choose 之前 usage + exit 2。
+    if not interactive_allowed:
+
+        _validate_non_interactive(parser, args)
+
     # P36 触发层 T-b：首启环境只读检测 + 交互确认（非交互 stderr 指引）
     # --print-prompt 是纯渲染（测试/CI），跳过自检以免产生任何交互副作用
     if not args.print_prompt and _env_uninitialized():
-        _offer_env_init()
+        _offer_env_init(allow_prompt=interactive_allowed)
 
     builder = PromptBuilder(environment=getattr(args, "environment", None))
 
     if args.workflow in _INTERACTIVE_COMMANDS:
 
-        result = _run_interactive(
-            builder,
-            args,
-            args.workflow
-        )
+        if interactive_allowed:
+
+            result = _run_interactive(
+                builder,
+                args,
+                args.workflow
+            )
+
+        else:
+
+            try:
+
+                result = _run_noninteractive(
+                    builder,
+                    args,
+                    args.workflow
+                )
+
+            except NonInteractiveInputRequired as exc:
+
+                _non_interactive(
+                    parser,
+                    args.workflow,
+                    [],
+                    str(exc),
+                )
 
         if result is None:
             return

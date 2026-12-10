@@ -4,16 +4,18 @@
 > → Operating Rules（约束行为）→ Standards（定义质量）→ Skills（提供方法）。
 
 面向 AI 编码工作流的编排引擎。系统把「做什么」与「怎么做」分离，由治理与质量门禁约束
-每个环节，端到端驱动变更从 `prepare` 到 `release` 落地；并提供一个交互式 CLI（`aic`）
-作为统一入口，配置驱动、支持国际化，方便扩展。
+每个环节，端到端驱动变更从 `prepare` 到 `release` 落地。默认人类入口是本地 Web UI
+（`aic`），Agent/脚本走非交互 CLI；`aic --tui` 保留一版终端菜单回退。
 
 ---
 
 ## 核心能力
 
-- **交互式 CLI（`aic`）**：向导式选择项目 / 工作流 / 命令；字段带中文备注与 emoji、
-  支持输入即过滤（fzf 风格）、多选、自由文本；菜单结构在 `config/menu.yaml`，文案在
-  `config/i18n/{locale}.yaml`，新增命令 / 分组 / 改文案多为改配置不改代码。
+- **双入口（人走 Web、Agent 走 CLI）**：裸 `aic` 启动本地单人 Web UI
+  （`127.0.0.1`，标准库实现；`--no-browser` 抑制自动开浏览器、`--port` 指定端口）；
+  Agent/脚本用 `aic <workflow|command> --flag ... --print-prompt` 非交互渲染。
+  `aic --tui` 是显式终端菜单回退（仅 TTY，下一版移除）。菜单结构在
+  `config/menu.yaml`，文案在 `config/i18n/{locale}.yaml`，Web 与 TUI 共用同一份配置。
 - **工作流链**：`prepare → spec → dev-setup → develop → review → verify → release`，
   含 `bugfix` 并行分支与 `bootstrap` / `analysis` / `knowledge` 支撑工作流；主链拓扑唯一
   来源是 `workflows/README.md`。
@@ -54,10 +56,23 @@ analysis / knowledge（支撑：系统分析、知识沉淀）
 ## 快速开始
 
 ```shell
-pip install -e .          # 注册 aic 命令
-aic                        # 交互式向导
-python3 -m cli.main         # 或直接运行
+pip install -e .            # 注册 aic 命令
+aic                          # 人走 Web：启动本地 Web UI 并打开浏览器
+aic --no-browser --port 8765 # 同上，但不自动开浏览器、指定端口
+aic ui                       # 等价的显式 Web 子命令
+aic --tui                    # 回退一版：旧终端菜单（仅 TTY）
+python3 -m cli.main          # 或直接运行（裸命令同样起 Web）
 ```
+
+**三种入口与退出码约定**
+
+| 入口 | 行为 | 退出码 |
+|---|---|---|
+| `aic` / `aic ui` | 启动本地 Web UI，只监听 `127.0.0.1`；打印 `http://127.0.0.1:<port>/` | `0` 正常退出；`1` 端口占用/绑定失败；`2` 参数错误 |
+| `aic <workflow\|command> --flag ...` | Agent/脚本非交互渲染；缺必填参数直接 usage + exit 2，绝不读 stdin | `0` 成功；`2` 用法/缺参；`1` 运行失败 |
+| `aic --tui` | 显式终端菜单回退（仅 TTY；下一版移除） | `0` 正常退出；`2` 非 TTY 或参数错误 |
+
+> 原则：**人走 Web、Agent 走 CLI**。非 `--tui` 路径不会进入 `ask_text/choose` 问答。
 
 ```text
 ai-system/

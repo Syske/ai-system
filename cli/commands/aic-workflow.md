@@ -2,6 +2,11 @@
 description: 新增工作流 - 先评估必要性（分类/重叠/真实需求），确认后才脚手架生成
 ---
 
+> **入口**：人走 Web、Agent 走 CLI。裸 `aic` / `aic ui` 启动本地 Web UI
+> （`127.0.0.1`；`--no-browser`、`--port`）；`aic --tui` 是旧终端菜单回退（仅 TTY）。
+> Agent/脚本用 `aic <workflow|command> --flag ... --print-prompt`，缺参 exit 2、绝不读 stdin。
+> 退出码：`0` 成功，`2` 用法/缺参，`1` 运行失败。
+
 Scaffold a new workflow: **first assess whether the workflow is necessary** (layer classification, overlap, real need) and get user confirmation; only then generate the 8-section entry contract, minimal config yaml, runtime skeleton, and append the registry entry — then guide registration and validation.
 
 **Inputs**: Workflow Name (required, kebab-case); Purpose (optional, one sentence); Next Workflow (optional, downstream workflow name or None).

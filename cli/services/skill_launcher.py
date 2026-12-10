@@ -14,9 +14,11 @@ The prompt references skills by name/location only — it does NOT embed the
 full SKILL.md, keeping context cost ~0 until the agent loads them on demand.
 """
 
+import os
 from pathlib import Path
 
 from cli.services import agent_picker, skill_scan
+from cli.services.agent_picker import NonInteractiveInputRequired
 from cli.services.interactive import BACK_, InteractiveCommand, NEXT, QUIT
 from cli.services.wizard import Wizard
 from cli.utils.menu import BACK, Section, ask_text, choose, choose_many, e
@@ -451,6 +453,12 @@ class SkillLauncher(InteractiveCommand):
 def run(wizard, agent=None):
     """Convenience wrapper: run SkillLauncher, return (prompt, agent) or None."""
 
+    if os.environ.get("AIC_NO_INPUT") == "1":
+
+        raise NonInteractiveInputRequired(
+            "skill launch requires interactive input"
+        )
+
     result = SkillLauncher(
         wizard,
         agent=agent
@@ -460,6 +468,45 @@ def run(wizard, agent=None):
         return None
 
     return result
+
+
+def run_skill_noninteractive(wizard, skill_names, task="", agent=None):
+    """非交互 skill 启动：只按给定 skill 名渲染提示词，不提问、不读 stdin。"""
+
+    names = [str(name).strip() for name in (skill_names or []) if str(name).strip()]
+
+    if not names:
+
+        raise NonInteractiveInputRequired("--skill is required")
+
+    skills = skill_scan.scan(
+        wizard.root,
+        getattr(wizard, "environment_name", None),
+    )
+
+    by_name = {skill["name"]: skill for skill in skills}
+
+    missing = [name for name in names if name not in by_name]
+
+    if missing:
+
+        raise NonInteractiveInputRequired(
+            "unknown skill(s): " + ", ".join(missing)
+        )
+
+    selected = [by_name[name] for name in names]
+
+    chosen_agent = (
+        agent
+        or (
+            wizard.config.default_provider()
+            if hasattr(wizard, "config")
+            else None
+        )
+        or "opencode"
+    )
+
+    return _render_prompt(wizard, selected, task or "", chosen_agent), chosen_agent
 
 
 def run_skill(wizard, agent=None, mode=None):

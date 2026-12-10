@@ -11,11 +11,17 @@ Returns the chosen agent name (e.g. "opencode"). Shared by skill-launch and
 any other flow that needs to pick a launch agent.
 """
 
+import os
+
 from cli.services.agent_detect import (
     merge_picker_entries,
     sort_by_usage,
 )
 from cli.utils.menu import BACK, choose, e
+
+
+class NonInteractiveInputRequired(Exception):
+    """非交互模式下需要用户输入（禁止提问/读 stdin）时抛出。"""
 
 
 def pick_agent(config, title="选择代理", default=None, usage=None, record=None):
@@ -27,6 +33,10 @@ def pick_agent(config, title="选择代理", default=None, usage=None, record=No
 
     Returns the chosen agent name, or None when cancelled / nothing available.
     """
+
+    if os.environ.get("AIC_NO_INPUT") == "1":
+
+        raise NonInteractiveInputRequired("agent selection requires input")
 
     entries = [
         ent

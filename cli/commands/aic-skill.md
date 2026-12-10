@@ -2,6 +2,11 @@
 description: 启动 skill - 统一入口（launch 模式），选择 skill 与 agent，生成按需加载指令并启动
 ---
 
+> **入口**：人走 Web、Agent 走 CLI。裸 `aic` / `aic ui` 启动本地 Web UI
+> （`127.0.0.1`；`--no-browser`、`--port`）；`aic --tui` 是旧终端菜单回退（仅 TTY）。
+> Agent/脚本用 `aic skill --skill <name> --print-prompt` 非交互渲染，缺参 exit 2、绝不读 stdin。
+> 退出码：`0` 成功，`2` 用法/缺参，`1` 运行失败。
+
 Unified skill launcher: pick skills (grouped multi-select from
 `config/skill-groups.yaml`), pick an agent (opencode / pi / claude), and
 generate a thin-trigger prompt — then copy it and launch the agent.
