@@ -11,7 +11,8 @@ Gates (see the policy §8):
 
     C1  activation references a phase("id") that does not exist        ERROR
     C2  phase("id").passed where <id> has no pass_criterion            ERROR
-        any Phase without pass_criterion (not referenced by .passed)   WARN
+        any Phase without pass_criterion (not referenced by .passed)   INFO
+        (one aggregated line: total + per-workflow counts; policy §8 C2)
     C3  a Phase declares an artifact absent from workflow ## Outputs   ERROR
     C4  a workflow ## Outputs entry declared by no Phase               not reported
     C5  phases[].id set != the Runtime's Phase heading set             ERROR
@@ -219,6 +220,10 @@ def check_phase_contract(c, root=None):
     if not wf_dir.exists():
         return
 
+    # C2 的 INFO 档：无人引用且缺判据的 Phase 不再逐条 WARN，改为结束时
+    # 聚合为一行（总数 + 按 workflow 计数），见 policy §8 C2。
+    unreferenced_missing = {}
+
     for wf_path in sorted(wf_dir.glob("*.md")):
         if wf_path.name == "README.md":
             continue
@@ -317,11 +322,9 @@ def check_phase_contract(c, root=None):
                     f"(policy §4.2)"
                 )
             elif not has_criterion:
-                # C2（WARN 档）：无人引用但缺判据仍是契约缺口，转成可计数项。
-                c.warn(
-                    f"{name}: phase '{pid}' declares no pass_criterion — "
-                    f"its completion is not machine-checkable (policy §8 C2)"
-                )
+                # C2（INFO 档）：无人引用但缺判据仍是契约缺口，但 79 条
+                # 逐条 WARN 只会稀释信号 —— 结束时聚合为一行 INFO。
+                unreferenced_missing.setdefault(name, []).append(pid)
 
             if not has_criterion and re.search(r"Invoke|Execute", phase_name):
                 # C9：名字承诺了 invoke/execute，却没有对应的通过判据。
@@ -421,3 +424,18 @@ def check_phase_contract(c, root=None):
                     f"'{artifact}' which is not declared by the workflow's "
                     f"## Outputs (wild artifact)"
                 )
+
+    if unreferenced_missing:
+        total = sum(len(ids) for ids in unreferenced_missing.values())
+        per_wf = ", ".join(
+            f"{wf} {len(unreferenced_missing[wf])}"
+            for wf in sorted(unreferenced_missing)
+        )
+        print(
+            f"  [INFO] phase-contract: {total} phase(s) in "
+            f"{len(unreferenced_missing)} workflow(s) lack pass_criterion "
+            f"(unreferenced by any phase(...).passed; completion not "
+            f"machine-checkable): {per_wf} — criterion forms "
+            f"'artifact_exists: <path>' / 'artifact_contains: <path> :: "
+            f"<heading>' / 'cmd: <command>'; policy §8 C2"
+        )

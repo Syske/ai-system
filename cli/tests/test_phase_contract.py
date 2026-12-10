@@ -12,7 +12,8 @@ stop working — this repository has hit that class of defect three times in
 Covers:
 - C1 activation references an undeclared phase
 - C2 `phase("X").passed` where X has no pass_criterion (ERROR)
-- C2 a Phase without pass_criterion that nobody references (WARN)
+- C2 a Phase without pass_criterion that nobody references (one aggregated
+  INFO line, not one WARN per Phase)
 - C3 a Phase declares an artifact absent from `## Outputs`
 - C4 a workflow Output declared by no Phase → NOT reported
 - C5 contract ids != runtime Phase heading ids (both directions)
@@ -29,6 +30,8 @@ Run:
     python -m unittest cli.tests.test_phase_contract
 """
 
+import contextlib
+import io
 import shutil
 import sys
 import tempfile
@@ -322,20 +325,42 @@ class TestC7UnparseableActivation(PhaseContractFixture):
         self.assertEqual(c.errors, [], c.errors)
 
 
-class TestC2MissingCriterionWarn(PhaseContractFixture):
+class TestC2MissingCriterionInfo(PhaseContractFixture):
     """C2 has two tiers: ERROR when a `.passed` reference depends on the
-    criterion, WARN otherwise (policy §8 C2)."""
+    criterion; otherwise ONE aggregated INFO line (policy §8 C2)."""
 
-    def test_phase_without_criterion_warns(self):
+    def test_unreferenced_phases_report_one_aggregated_info(self):
         self.write(
             "  phases:\n"
             '    - id: "1"\n      name: "First"\n'
             '    - id: "2"\n      name: "Second"\n'
         )
-        c = self.run_gate()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            c = self.run_gate()
+        out = buf.getvalue()
         self.assertEqual(c.errors, [], c.errors)
-        c2 = [w for w in c.warnings if "§8 C2" in w]
-        self.assertEqual(len(c2), 2, c.warnings)
+        # 聚合后不再有逐条 C2 WARN。
+        self.assertFalse(any("§8 C2" in w for w in c.warnings), c.warnings)
+        info = [ln for ln in out.splitlines() if "[INFO] phase-contract" in ln]
+        self.assertEqual(len(info), 1, out)
+        self.assertIn("2 phase(s) in 1 workflow(s) lack pass_criterion", info[0])
+        self.assertIn("demo 2", info[0])
+        self.assertIn("policy §8 C2", info[0])
+
+    def test_no_info_when_every_phase_has_criterion(self):
+        self.write(
+            "  phases:\n"
+            '    - id: "1"\n      name: "First"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+            '    - id: "2"\n      name: "Second"\n'
+            '      pass_criterion: "artifact_exists: report.md"\n'
+        )
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+        self.assertNotIn("[INFO] phase-contract", buf.getvalue())
 
 
 class TestC9InvokeNeedsCriterion(PhaseContractFixture):

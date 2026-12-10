@@ -119,7 +119,7 @@ workflow:
 | `id` | yes | Phase number. Decimals allowed (`4.5`). Must equal the Runtime heading's number. |
 | `name` | yes | Phase name. Must equal the Runtime heading's name. |
 | `activation` | no | Defaults to `always`. Otherwise `WHEN <expression>` (§4). |
-| `pass_criterion` | no | The Phase's pass/fail verdict definition (§8.1). **Required** (ERROR) if another Phase references `phase("<this id>").passed`; otherwise its absence is a WARN. |
+| `pass_criterion` | no | The Phase's pass/fail verdict definition (§8.1). **Required** (ERROR) if another Phase references `phase("<this id>").passed`; otherwise its absence is reported as **one aggregated INFO line** (total + per-workflow counts), never one WARN per Phase. |
 | `skills` | no | Defaults to `[]`. Skills this Phase invokes, inline list (`[implement, review]`). Declaring a skill obliges a `verify` command (C10). |
 | `verify` | no | The command that proves the declared `skills` produced their artifacts (§8.1). Required whenever `skills` is non-empty. |
 | `declares` | no | Defaults to `[]`. File-type artifacts this Phase is **directly responsible** for producing (§5). |
@@ -196,8 +196,9 @@ conditions are how the current prose ambiguity arose.
   Phase's criterion, not the reference.
 
 Gate **C2** has two tiers: a `.passed` reference to a Phase without
-`pass_criterion` is an **ERROR**; a Phase without `pass_criterion` that no one
-references is a **WARN** (machine-checkability debt, not a broken contract).
+`pass_criterion` is an **ERROR**; the remaining Phases without `pass_criterion`
+are reported as one aggregated **INFO** line (total + per-workflow counts), not
+as one WARN per Phase — the debt stays visible without flooding the gate.
 
 ---
 
@@ -277,7 +278,7 @@ Visual compaction in the rendered table is fine (omit a repeated `always`, show
 | ID | Check | Level |
 |---|---|---|
 | C1 | An `activation` references a `phase("<id>")` that does not exist | ERROR |
-| C2 | A Phase has no `pass_criterion` | WARN — but **ERROR** when a `phase("<id>").passed` reference depends on it |
+| C2 | A Phase has no `pass_criterion` | INFO (one aggregated line: total + per-workflow counts) — but **ERROR** when a `phase("<id>").passed` reference depends on it |
 | C3 | A Phase `declares` an artifact not present in the workflow `## Outputs` | ERROR |
 | C4 | A workflow `## Outputs` entry declared by no Phase | *not reported* |
 | C5 | The `phases[].id` set differs from the Runtime's `# Phase <id>` heading set | ERROR |
@@ -288,11 +289,12 @@ Visual compaction in the rendered table is fine (omit a repeated `always`, show
 | C10 | A Phase declares `skills` but no `verify` command | ERROR |
 | C11 | A Review/Verify Phase whose evidence is only the executor self-report or session memory (no artifact / diff / command output) | WARN |
 
-C2's WARN tier makes "should have declared a verdict but didn't" a **countable
-number** instead of an invisible gap; the ERROR tier preserves the original
-strictness wherever a `.passed` reference would otherwise silently degrade.
-C9 covers the highest-risk subset of that debt: a Phase that literally invokes
-or executes something must say what proves it worked.
+C2's INFO tier keeps "should have declared a verdict but didn't" visible as a
+**single countable line** (e.g. `79 phase(s) in 13 workflow(s) lack
+pass_criterion: …` — the counts are recomputed on every run) instead of 79 repetitive warnings; the ERROR tier preserves
+the original strictness wherever a `.passed` reference would otherwise silently
+degrade. C9 covers the highest-risk subset of that debt: a Phase that literally
+invokes or executes something must say what proves it worked.
 
 C11 keeps the second-process isolation honest. A Review/Verify Phase whose
 evidence is only the **executor self-report** or session memory (no artifact,
@@ -381,3 +383,4 @@ python3 tools/check.py                              # gate item 16
 | 2026-09-29 | Initial policy (P76 S1) | User (Approved S1 scope; ⑦⑧⑨ decided) |
 | 2026-12-09 | P0-5/P0-6: C9 (Invoke/Execute without criterion → WARN), C10 (`skills` without `verify` → ERROR), C2 split into WARN/ERROR tiers; `pass_criterion` forms and `skills`/`verify` documented; cross-file `dup_rules` WARN added | impl-checks |
 | 2026-12-09 | P2-1: C11 (Review/Verify Phase accepting only executor self-report / session memory as evidence → WARN); runtime-review Phase 1 Input Whitelist and skills/review adversarial + UNDETERMINED sections added | impl-gov |
+| 2026-12-10 | C1 减法：C2 的「无人引用且缺判据」由逐条 WARN 改为结束时的**一条聚合 INFO**（总数 + 按 workflow 计数）；ERROR 档（被 `.passed` 引用）不变；无 phase 删除、无新 frontmatter 语法 | impl-checks |
