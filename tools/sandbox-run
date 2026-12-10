@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""tools/sandbox-run — bubblewrap 薄封装（P2-5①）。
+
+用系统 bwrap 为「可执行任意命令的 agent」提供统一执行面：默认无网络、
+凭据目录以空 tmpfs 遮蔽、系统目录只读、仓库根可写。不是权限系统，也不是
+容器编排器：不接主链、不接代理、不做配额，只做一层可审计的命令包装。
+
+策略（mask 列表 / RO 系统目录 / env 擦除 / 默认网络）唯一真源：
+    config/sandbox-policy.yaml
+脚本只带标准库，为此内置一个极简 YAML 子集解析器（顶层 key + `- item`
+列表 / `key: scalar`，支持注释与引号），不 import PyYAML。
+
+安全约束：
+  - 禁止 `--ro-bind / /`（否则整个 $HOME 以只读形式暴露）；
+  - 默认只把系统目录与仓库根 bind 进去，mask 路径用 `--tmpfs` 遮蔽；
+    mask 的 tmpfs 必须最后挂载（在全部 rw `--bind` 之后），否则可写 bind
+    会覆盖先挂的 tmpfs，令 `--rw` 目录内的被遮蔽子路径重新暴露。
+  - 遮蔽刻意不使用 bwrap `--chmod`：空 tmpfs 已使原目录内容完全不可见，
+    `--chmod` 只修改已存在路径的权限、对空挂载点没有额外遮蔽收益，故不引入
+    该语义；掩蔽强度以「空目录」而不是目录权限来保证。
+  - 默认 --net none（--unshare-net）；--net host 必须显式指定且始终告警；
+  - 默认只擦 SSH/GPG 凭据类环境变量，API key 类保留（否则 agent 无法调 LLM），
+    可在策略 env_scrub 中追加 glob。
+
+退出码：被包命令退出码透传；bwrap 缺失 127；参数/策略错误 2。
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT_PATH = Path(__file__).resolve()
+REPO_ROOT = SCRIPT_PATH.parent.parent
+DEFAULT_POLICY = REPO_ROOT / "config" / "sandbox-policy.yaml"
+
+
+class PolicyError(Exception):
+    """策略文件缺失、格式不合法或字段类型错误。"""
+
+
+def _strip_quotes(value: str) -> str:
+    """去掉外层成对的单/双引号；不做转义展开（YAML 子集刻意保持简单）。"""
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def _strip_comment(line: str) -> str:
+    """去掉引号外的行内注释；返回保留引号内容的文本。"""
+    quote = None
+    for index, char in enumerate(line):
+        if quote is not None:
+            if char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char == "#":
+            return line[:index]
+    return line
+
+
+def _parse_scalar(value: str) -> str:
+    return _strip_quotes(value.strip())
+
+
+def parse_policy_text(text: str) -> dict:
+    """解析策略 YAML 子集：顶层 `key:` 后跟 `- item` 列表或 `key: scalar`。"""
+    data: dict = {}
+    current_key: str | None = None
+    for line_number, raw in enumerate(text.splitlines(), 1):
+        line = _strip_comment(raw).rstrip()
+        if not line.strip():
+            continue
+        stripped = line.strip()
+        indented = line[:1].isspace()
+        if not indented:
+            if ":" not in stripped:
+                raise PolicyError(f"第 {line_number} 行：顶层项缺少冒号：{stripped!r}")
+            key, _, value = stripped.partition(":")
+            key = key.strip()
+            if not key:
+                raise PolicyError(f"第 {line_number} 行：空 key")
+            if value.strip():
+                data[key] = _parse_scalar(value)
+                current_key = None
+            else:
+                data[key] = []
+                current_key = key
+            continue
+        if current_key is None:
+            raise PolicyError(f"第 {line_number} 行：列表项没有归属 key")
+        if not stripped.startswith("- "):
+            raise PolicyError(f"第 {line_number} 行：列表项必须以 '- ' 开头")
+        item = _parse_scalar(stripped[2:])
+        if not item:
+            raise PolicyError(f"第 {line_number} 行：空列表项")
+        data[current_key].append(item)
+    return data
+
+
+def load_policy(path: Path) -> dict:
+    """读取并校验策略；任何结构问题都抛 PolicyError（main 返回 2）。"""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise PolicyError(f"无法读取策略文件 {path}：{exc}") from exc
+    data = parse_policy_text(text)
+
+    for key in ("ro_dirs", "mask_paths", "env_scrub"):
+        value = data.get(key)
+        if not isinstance(value, list) or not all(
+            isinstance(item, str) and item for item in value
+        ):
+            raise PolicyError(f"策略 {path} 的 {key} 必须是字符串列表")
+    ro_files = data.get("ro_files", [])
+    if not isinstance(ro_files, list) or not all(
+        isinstance(item, str) and item for item in ro_files
+    ):
+        raise PolicyError(f"策略 {path} 的 ro_files 必须是字符串列表（可省略）")
+    net = data.get("default_net")
+    if net not in ("none", "host"):
+        raise PolicyError(f"策略 {path} 的 default_net 必须是 none 或 host")
+    return {
+        "ro_dirs": list(data["ro_dirs"]),
+        "ro_files": list(ro_files),
+        "mask_paths": list(data["mask_paths"]),
+        "env_scrub": list(data["env_scrub"]),
+        "default_net": net,
+    }
+
+
+def _expand(path_value: str) -> Path:
+    return Path(os.path.abspath(os.path.expanduser(os.path.expandvars(path_value))))
+
+
+def _reject_root(path: Path, flag: str) -> Path:
+    """拒绝把 / 挂进沙箱：--ro / 暴露整个 $HOME，--rw / 等于关掉沙箱。"""
+    if path == Path("/"):
+        raise PolicyError(f"{flag} 不允许根目录 /（会暴露或放开整个文件系统）")
+    return path
+
+
+def _dedupe(paths: list[Path]) -> list[Path]:
+    seen: set[str] = set()
+    result: list[Path] = []
+    for path in paths:
+        key = str(path)
+        if key not in seen:
+            seen.add(key)
+            result.append(path)
+    return result
+
+
+def _missing_parent_dirs(path: Path, mounted: list[Path]) -> list[Path]:
+    """返回 path 的祖先目录中尚未被 bind/创建的部分，按由浅到深排序。
+
+    ro_files 的真实目标可能位于 /mnt/wsl 这类未随 /etc 一起挂入的目录；
+    bwrap 要求 --ro-bind 的目标父目录存在，故先 --dir 建出缺失的祖先。
+    """
+    mounted_text = [str(item) for item in mounted]
+    missing: list[Path] = []
+    for parent in reversed(path.parents):
+        text = str(parent)
+        if text == "/":
+            continue
+        if any(
+            text == item or text.startswith(item.rstrip("/") + "/")
+            for item in mounted_text
+        ):
+            continue
+        missing.append(parent)
+    return missing
+
+
+def _git_root(start: Path) -> Path | None:
+    """当前目录所在 git 仓库根；失败或由调用方忽略时返回 None。"""
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if completed.returncode == 0 and completed.stdout.strip():
+        return Path(completed.stdout.strip()).resolve()
+    return None
+
+
+def build_argv(
+    *,
+    policy: dict,
+    net: str,
+    masks: list[str],
+    ro_paths: list[str],
+    rw_paths: list[str],
+    cwd: Path,
+    command: list[str],
+) -> list[str]:
+    """按固定顺序组装 bwrap argv；不执行、不检查 bwrap 是否存在。"""
+    ro_candidates = [
+        _reject_root(_expand(item), "--ro") for item in policy["ro_dirs"] + ro_paths
+    ]
+    ro_dirs = _dedupe([path for path in ro_candidates if path.exists()])
+
+    mask_candidates = [_expand(item) for item in policy["mask_paths"] + masks]
+    mask_dirs = _dedupe([path for path in mask_candidates if path.exists()])
+
+    ro_file_candidates = [_expand(item) for item in policy.get("ro_files", [])]
+    ro_files = _dedupe(
+        [path.resolve() for path in ro_file_candidates if path.exists()]
+    )
+
+    if rw_paths:
+        rw_dirs = _dedupe([_reject_root(_expand(item), "--rw") for item in rw_paths])
+    else:
+        repo_root = _git_root(cwd)
+        rw_dirs = [repo_root if repo_root is not None else cwd]
+        rw_dirs = [_reject_root(path, "--rw") for path in rw_dirs]
+    for path in rw_dirs:
+        if not path.exists():
+            raise PolicyError(f"--rw 路径不存在：{path}")
+
+    argv = ["bwrap"]
+    for path in ro_dirs:
+        argv += ["--ro-bind", str(path), str(path)]
+    argv += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
+    argv += ["--unshare-pid", "--die-with-parent", "--new-session"]
+    if net == "none":
+        argv.append("--unshare-net")
+    # rw bind 先挂，ro_files 与 mask 后挂：后挂载覆盖先挂载，保证显式遮蔽/只读
+    # 的文件不会因为落在某个 --rw 目录内而被可写 bind 重新覆盖。
+    for path in rw_dirs:
+        argv += ["--bind", str(path), str(path)]
+    mounted = ro_dirs + rw_dirs + [Path("/tmp"), Path("/proc"), Path("/dev")]
+    created_dirs: list[Path] = []
+    for path in ro_files:
+        for parent in _missing_parent_dirs(path, mounted + created_dirs):
+            argv += ["--dir", str(parent)]
+            created_dirs.append(parent)
+        argv += ["--ro-bind", str(path), str(path)]
+    # mask 必须是最后一段挂载：若先挂着 tmpfs、随后再 bind 了包含它的可写目录，
+    # 后者会覆盖 tmpfs 并让原始凭据重新可见（t65 F1 回归）。
+    for path in mask_dirs:
+        argv += ["--tmpfs", str(path)]
+    argv += ["--chdir", str(cwd), "--", *command]
+    return argv
+
+
+def scrub_environment(base: dict[str, str], patterns: list[str]) -> dict[str, str]:
+    """按 fnmatch glob 删除匹配的环境变量；API key 类默认不匹配即保留。"""
+    return {
+        key: value
+        for key, value in base.items()
+        if not any(fnmatch.fnmatchcase(key, pattern) for pattern in patterns)
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sandbox-run",
+        description=(
+            "bubblewrap 薄封装：默认无网络、遮蔽凭据路径、系统目录只读、"
+            "当前仓库根可写。不是权限系统，不做配额。"
+        ),
+        epilog=(
+            "网络模式：\n"
+            "  --net none   默认。加 --unshare-net，容器内无网络/DNS。\n"
+            "  --net host   不隔离网络；stderr 始终打印 WARNING（--quiet 也打印），"
+            "日志含 net=host。仅限明确需要网络的任务。\n"
+            "环境擦除：\n"
+            "  按策略 env_scrub 做 fnmatch 匹配；默认只擦 SSH_AUTH_SOCK / "
+            "GIT_ASKPASS / GPG_AGENT_INFO 等 SSH/GPG 凭据类。"
+            "API key（LLM 等）默认保留，否则 agent 无法调用模型；需要更严格时"
+            "在 config/sandbox-policy.yaml 追加（如 *_TOKEN）。\n"
+            "策略文件：\n"
+            "  默认 config/sandbox-policy.yaml；--policy 可指向副本。"
+            "仅支持 stdlib 极简 YAML 子集。\n"
+            "路径提示：\n"
+            "  自定义 --rw 时，默认 cwd（当前目录）也须在沙箱内可见；"
+            "否则用 --cwd 指向已绑定目录，或把 cwd 一并 --rw/--ro。\n"
+            "退出码：\n"
+            "  被包命令原样透传；bwrap 缺失 127；参数/策略错误 2。"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--net",
+        choices=("none", "host"),
+        default=None,
+        help="网络模式；缺省取策略 default_net（仓内配置为 none）",
+    )
+    parser.add_argument(
+        "--mask",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="额外用空 tmpfs 遮蔽的路径（可重复；不存在则跳过）",
+    )
+    parser.add_argument(
+        "--ro",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="额外只读 bind 的路径（可重复；不存在则跳过）",
+    )
+    parser.add_argument(
+        "--rw",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="可写 bind 的路径（可重复；缺省为当前 git 仓库根，无仓库则为 cwd）",
+    )
+    parser.add_argument(
+        "--cwd",
+        default=None,
+        metavar="DIR",
+        help="沙箱内工作目录（缺省为当前目录）",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="只打印最终 bwrap argv，不执行、不检查 bwrap 是否存在",
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="不打印 net/cwd 信息（--net host 的 WARNING 不受影响）",
+    )
+    parser.add_argument(
+        "--policy",
+        default=str(DEFAULT_POLICY),
+        metavar="FILE",
+        help=f"策略文件（缺省 {DEFAULT_POLICY}）",
+    )
+    parser.add_argument(
+        "command",
+        nargs=argparse.REMAINDER,
+        help="要执行的命令；建议用 -- 与选项分隔",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    command = list(args.command)
+    if command and command[0] == "--":
+        command = command[1:]
+    if not command:
+        parser.error("缺少要执行的命令（用法：sandbox-run [options] -- cmd [args...]）")
+
+    try:
+        policy = load_policy(Path(args.policy).expanduser())
+    except PolicyError as exc:
+        print(f"[sandbox-run] ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    net = args.net or policy["default_net"]
+    cwd = Path(args.cwd).expanduser().resolve() if args.cwd else Path.cwd().resolve()
+    if not cwd.is_dir():
+        print(f"[sandbox-run] ERROR: --cwd 不是目录：{cwd}", file=sys.stderr)
+        return 2
+
+    try:
+        sandbox_argv = build_argv(
+            policy=policy,
+            net=net,
+            masks=args.mask,
+            ro_paths=args.ro,
+            rw_paths=args.rw,
+            cwd=cwd,
+            command=command,
+        )
+    except PolicyError as exc:
+        print(f"[sandbox-run] ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    if not args.quiet:
+        print(f"[sandbox-run] net={net} cwd={cwd}", file=sys.stderr)
+    if net == "host":
+        print(
+            "[sandbox-run] WARNING: network NOT isolated "
+            "(--net host, net=host); use only for explicit network tasks",
+            file=sys.stderr,
+        )
+
+    if args.dry_run:
+        print("\n".join(sandbox_argv))
+        return 0
+
+    bwrap = shutil.which("bwrap")
+    if bwrap is None:
+        print(
+            "[sandbox-run] ERROR: bubblewrap (bwrap) not found in PATH; "
+            "install bubblewrap or use --dry-run to inspect the intended argv",
+            file=sys.stderr,
+        )
+        return 127
+
+    sandbox_argv[0] = bwrap
+    environment = scrub_environment(dict(os.environ), policy["env_scrub"])
+    try:
+        completed = subprocess.run(sandbox_argv, env=environment, check=False)
+    except FileNotFoundError:
+        print("[sandbox-run] ERROR: bwrap disappeared from PATH", file=sys.stderr)
+        return 127
+    except OSError as exc:
+        print(f"[sandbox-run] ERROR: failed to launch bwrap: {exc}", file=sys.stderr)
+        return 127
+    return completed.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

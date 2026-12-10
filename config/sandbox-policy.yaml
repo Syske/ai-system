@@ -1,0 +1,57 @@
+# Sandbox policy — single source of truth for tools/sandbox-run (P2-5①).
+#
+# Shape is deliberately flat so the runner can read it with a stdlib-only
+# parser (no PyYAML dependency inside the sandbox wrapper):
+#   - top-level `key:` followed by a `- item` list, or `key: scalar`
+#   - `#` starts a comment (full line or trailing, outside quotes)
+#   - single/double quotes around scalar values are optional
+#
+# Keep path entries absolute or `~`-prefixed; the runner expands `~` and
+# environment variables before use and silently skips mask paths that do not
+# exist on this machine (an absent secret store needs no mask).
+
+# Network mode used when --net is not given: none | host.
+default_net: none
+
+# System directories bound read-only into the sandbox. Missing paths are
+# skipped (e.g. /sbin on merged-/usr distributions).
+ro_dirs:
+  - /usr
+  - /bin
+  - /sbin
+  - /lib
+  - /lib64
+  - /etc
+
+# Individual system files bound read-only (used for DNS configuration).
+# Symlinked files are resolved on the host and the real path is bound into the
+# sandbox (plus any missing parent dirs), so e.g. /etc/resolv.conf ->
+# /mnt/wsl/resolv.conf stays valid instead of dangling. Missing targets are
+# skipped. Note: --net none is still isolated at the egress level; DNS results
+# in host mode depend on this file being reachable.
+ro_files:
+  - /etc/resolv.conf
+
+# Credential-bearing paths masked with an empty tmpfs. Only these explicit
+# paths are hidden; nothing under $HOME is bound by default.
+mask_paths:
+  - ~/.ssh
+  - ~/.aws
+  - ~/.config/gh
+  - ~/.netrc
+  - ~/.docker
+  - ~/.kube
+  - ~/.config/gcloud
+
+# Environment variables removed from the child process. Matched with
+# fnmatch globs (case-sensitive), so `*_TOKEN` is a valid future addition.
+# Defaults scrub SSH/GPG credential plumbing only — API keys (LLM providers,
+# cloud SDKs, etc.) are intentionally preserved so wrapped agents can still
+# call their models; add patterns here if a stricter profile is needed.
+env_scrub:
+  - SSH_AUTH_SOCK
+  - SSH_AGENT_PID
+  - GIT_ASKPASS
+  - GIT_SSH
+  - GIT_SSH_COMMAND
+  - GPG_AGENT_INFO
