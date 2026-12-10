@@ -16,6 +16,7 @@ from .context_stack import check_context_stack
 from .run_logs import check_run_logs
 from .card_sync import check_card_sync
 from .commit_trailer import check_commit_trailer
+from .input_whitelist import check_input_whitelist
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -86,6 +87,7 @@ CHANGE_CHECK_NAMES = (
     "run_logs",
     "card_sync",
     "commit_trailer",
+    "input_whitelist",
 )
 
 
@@ -200,6 +202,7 @@ def _entries(workflows, commands):
         ("run_logs", {"repo": lambda c: check_run_logs(c)}),
         ("card_sync", {"repo": lambda c: check_card_sync(c)}),
         ("commit_trailer", {"repo": lambda c: check_commit_trailer(c)}),
+        ("input_whitelist", {"repo": lambda c: check_input_whitelist(c)}),
         (
             "issue_pointers",
             {

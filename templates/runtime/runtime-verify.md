@@ -94,6 +94,23 @@ Collect:
 - Implementation Changes
 - Test Results
 
+### Input Whitelist (isolation contract)
+
+Only evidence external to the executor is admissible:
+
+- the artifacts under verification (Specification, Design, Contract, scenarios, Task Card, reports);
+- the implementation diff and the reviewed commit SHA;
+- test / command output produced by a **separate process**.
+
+Excluded — never admissible as evidence:
+
+- the executor's own narrative and session memory (**executor self-report**);
+- "I ran it and it passed" claims with no command output;
+- the producing agent's chat summary or Completion Report restated as proof.
+
+**executor self-report is not evidence.** When only self-report or session
+memory exists, the conclusion is `UNDETERMINED`, never `PASS`.
+
 Generate:
 
 Verification Plan
