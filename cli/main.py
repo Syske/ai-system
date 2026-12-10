@@ -162,14 +162,68 @@ def _artifact_snapshot(root, limit=_ARTIFACT_SNAPSHOT_LIMIT):
     return artifacts
 
 
+def _provider_sandbox(config, provider):
+    """返回 provider.sandbox 配置（dict）；缺失/非法一律视为未启用。"""
+    if config is None or not provider:
+        return {}
+    provider_config = getattr(config, "provider_config", None)
+    if not isinstance(provider_config, dict):
+        provider_config = config if isinstance(config, dict) else {}
+    providers = provider_config.get("providers", {})
+    if not isinstance(providers, dict):
+        return {}
+    entry = providers.get(provider)
+    if not isinstance(entry, dict):
+        return {}
+    sandbox = entry.get("sandbox") or {}
+    return sandbox if isinstance(sandbox, dict) else {}
+
+
+def _policy_default_proxy_endpoint(ai_system_root):
+    """从扁平 sandbox-policy.yaml 读 default_proxy_endpoint（CLI 已依赖 PyYAML）。"""
+    root = Path(ai_system_root).resolve() if ai_system_root is not None else Path(__file__).resolve().parents[1]
+    try:
+        policy = load_yaml(root / "config" / "sandbox-policy.yaml") or {}
+    except Exception:  # noqa: BLE001 - 配置缺失不应阻断默认关闭的启动
+        return ""
+    value = policy.get("default_proxy_endpoint") if isinstance(policy, dict) else ""
+    return str(value or "").strip()
+
+
+def _build_sandbox_command(tool, cwd, net, proxy_endpoint, ai_system_root):
+    """把原 agent 启动命令包成 tools/sandbox-run 调用（shell=True 字符串）。"""
+    import shlex
+
+    root = Path(ai_system_root).resolve() if ai_system_root is not None else Path(__file__).resolve().parents[1]
+    script = root / "tools" / "sandbox-run"
+    if not script.is_file():
+        script = Path(__file__).resolve().parents[1] / "tools" / "sandbox-run"
+    cwd_text = str(Path(cwd).resolve())
+    parts = ["python3", str(script), "--net", net]
+    if proxy_endpoint:
+        parts += ["--proxy-endpoint", proxy_endpoint]
+    parts += ["--rw", cwd_text, "--cwd", cwd_text, "--"]
+    return " ".join(shlex.quote(part) for part in parts) + " " + tool
+
+
 def _launch(
     tool,
     cwd,
     run=None,
     name=None,
-    ai_system_root=None
+    ai_system_root=None,
+    *,
+    provider=None,
+    config=None,
+    sandbox=False,
+    no_sandbox=False,
+    proxy_endpoint=None,
 ):
-    """启动外部 agent，并在进程接缝记录产物快照/退出码/工具观测。"""
+    """启动外部 agent，并在进程接缝记录产物快照/退出码/工具观测。
+
+    P2-5②：provider.sandbox.enabled 或显式 --sandbox 时，把命令包成
+    tools/sandbox-run；--no-sandbox 强制关闭。默认不包裹，行为与今天一致。
+    """
     from cli.services import command_hooks, run_log
 
     if run is None:
@@ -206,6 +260,29 @@ def _launch(
     close_reason = "exited"
     call_started = False
 
+    sandbox_cfg = _provider_sandbox(config, provider)
+    use_sandbox = bool(sandbox) or bool(sandbox_cfg.get("enabled", False))
+    if no_sandbox:
+        use_sandbox = False
+    launch_command = tool
+    if use_sandbox:
+        net = str(sandbox_cfg.get("net") or "none")
+        endpoint = ""
+        if net == "proxy":
+            endpoint = str(
+                proxy_endpoint
+                or sandbox_cfg.get("proxy_endpoint")
+                or _policy_default_proxy_endpoint(ai_system_root)
+                or ""
+            ).strip()
+        launch_command = _build_sandbox_command(
+            tool, cwd, net, endpoint, ai_system_root
+        )
+        print(
+            f"sandbox: on (net={net}, proxy={endpoint or '-'})",
+            file=sys.stderr,
+        )
+
     try:
 
         run_log.record_agent_launched(
@@ -221,7 +298,7 @@ def _launch(
         call_started = True
 
         code = subprocess.call(
-            tool,
+            launch_command,
             cwd=str(cwd),
             shell=True
         )
@@ -813,6 +890,25 @@ def main():
     )
 
     parser.add_argument(
+        "--sandbox",
+        action="store_true",
+        help="P2-5②：显式用 tools/sandbox-run 包裹本次 agent 启动（provider.sandbox.enabled 的 opt-in 覆盖）"
+    )
+
+    parser.add_argument(
+        "--no-sandbox",
+        action="store_true",
+        help="P2-5②：强制关闭 sandbox 包裹（覆盖 provider.sandbox.enabled）"
+    )
+
+    parser.add_argument(
+        "--proxy-endpoint",
+        default=None,
+        metavar="URL",
+        help="P2-5②：sandbox --net proxy 的代理端点（优先级高于 provider/policy）"
+    )
+
+    parser.add_argument(
         "--interactive",
         "--tui",
         dest="interactive",
@@ -971,6 +1067,11 @@ def main():
             run=run,
             name=args.workflow,
             ai_system_root=builder.root,
+            provider=agent,
+            config=wizard.config,
+            sandbox=args.sandbox,
+            no_sandbox=args.no_sandbox,
+            proxy_endpoint=args.proxy_endpoint,
         )
 
         print(
@@ -987,12 +1088,11 @@ def main():
 
             try:
 
-                name, context, output, launch, chain = (
-                    Wizard(
-                        builder.root,
-                        args.environment
-                    ).run()
+                wizard = Wizard(
+                    builder.root,
+                    args.environment
                 )
+                name, context, output, launch, chain = wizard.run()
 
 
             except (EOFError, KeyboardInterrupt):
@@ -1192,6 +1292,11 @@ def main():
                 run=run,
                 name=name,
                 ai_system_root=builder.root,
+                provider=launch,
+                config=wizard.config,
+                sandbox=args.sandbox,
+                no_sandbox=args.no_sandbox,
+                proxy_endpoint=args.proxy_endpoint,
             )
 
         return

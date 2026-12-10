@@ -12,6 +12,10 @@ providers:
   #   （cli/services/agent_detect.py KNOWN_AGENTS）。检测到的未配置 agent
   #   （如 qoder）自动加入选择列表，标注「（检测到）」；已配置项显示
   #   安装状态徽标（✓ / ⚠）。
+  # sandbox（P2-5②，可选）：enabled 默认 false（行为与今天完全一致）；
+  #   net 为 none|host|proxy；proxy_endpoint 为空表示用
+  #   config/sandbox-policy.yaml 的 default_proxy_endpoint。仅 enabled: true
+  #   或命令行显式 --sandbox 时才通过 tools/sandbox-run 包裹启动。
 
   opencode:
 
@@ -20,12 +24,22 @@ providers:
     icon: "🤖 "
     description: OpenCode agent
 
+    sandbox:
+      enabled: false
+      net: none
+      proxy_endpoint: ''
+
   pi:
 
     enabled: true
     label: pi
     icon: "🌀 "
     description: Pi agent
+
+    sandbox:
+      enabled: false
+      net: none
+      proxy_endpoint: ''
 
   claude:
 
@@ -34,12 +48,22 @@ providers:
     icon: "⚡ "
     description: Claude Code agent
 
+    sandbox:
+      enabled: false
+      net: none
+      proxy_endpoint: ''
+
   codex:
 
     enabled: false
     label: codex
     icon: "💠 "
     description: Codex agent
+
+    sandbox:
+      enabled: false
+      net: none
+      proxy_endpoint: ''
 
 default:
 

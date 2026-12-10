@@ -10,8 +10,23 @@
 # environment variables before use and silently skips mask paths that do not
 # exist on this machine (an absent secret store needs no mask).
 
-# Network mode used when --net is not given: none | host.
+# Network mode used when --net is not given: none | host | proxy.
+# proxy = host network + clear inherited proxy vars + inject the endpoint below.
 default_net: none
+
+# P2-5②：proxy 模式的默认出口端点。只写端口型 HTTP/mixed 代理
+# （用户本机常见为 127.0.0.1:7897）；不内置代理服务、不改系统代理。
+default_proxy_endpoint: http://127.0.0.1:7897
+
+# proxy 模式下统一注入/清除的变量名（大写+小写，避免子进程只看到一半）。
+# none 模式会清除这些变量；host 模式原样保留继承值、不注入不替换。
+proxy_env_vars:
+  - HTTPS_PROXY
+  - HTTP_PROXY
+  - ALL_PROXY
+  - https_proxy
+  - http_proxy
+  - all_proxy
 
 # System directories bound read-only into the sandbox. Missing paths are
 # skipped (e.g. /sbin on merged-/usr distributions).
@@ -42,6 +57,19 @@ mask_paths:
   - ~/.docker
   - ~/.kube
   - ~/.config/gcloud
+
+# Agent 配置白名单（P2-5②b）：只把这些明确列出的目录挂进沙箱，绝不挂整个
+# $HOME。ro 以只读方式挂入（agent 可读配置/缓存，但不能改主机文件）；rw 以
+# 可写方式挂入，仅限明确列入的路径。不存在的路径静默跳过（与 mask/ro_dirs
+# 语义一致）。注意：agent 若需要写自己的会话目录（如 ~/.claude/sessions），
+# 必须把该目录显式加入 agent_config_rw，否则 ro 白名单下写操作会失败。
+agent_config_ro:
+  - ~/.claude
+  - ~/.codex
+  - ~/.config/opencode
+  - ~/.config/pi
+
+agent_config_rw:
 
 # Environment variables removed from the child process. Matched with
 # fnmatch globs (case-sensitive), so `*_TOKEN` is a valid future addition.

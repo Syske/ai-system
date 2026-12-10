@@ -39,6 +39,17 @@ SCRIPT_PATH = Path(__file__).resolve()
 REPO_ROOT = SCRIPT_PATH.parent.parent
 DEFAULT_POLICY = REPO_ROOT / "config" / "sandbox-policy.yaml"
 
+# 策略未显式配置 proxy_env_vars 时的兼容默认值（大小写都要覆盖，避免
+# 子进程只看到一半代理变量而误判出口）。
+DEFAULT_PROXY_ENV_VARS = (
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "ALL_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "all_proxy",
+)
+
 
 class PolicyError(Exception):
     """策略文件缺失、格式不合法或字段类型错误。"""
@@ -124,14 +135,41 @@ def load_policy(path: Path) -> dict:
     ):
         raise PolicyError(f"策略 {path} 的 ro_files 必须是字符串列表（可省略）")
     net = data.get("default_net")
-    if net not in ("none", "host"):
-        raise PolicyError(f"策略 {path} 的 default_net 必须是 none 或 host")
+    if net not in ("none", "host", "proxy"):
+        raise PolicyError(f"策略 {path} 的 default_net 必须是 none、host 或 proxy")
+
+    default_proxy_endpoint = data.get("default_proxy_endpoint", "")
+    if not isinstance(default_proxy_endpoint, str):
+        raise PolicyError(f"策略 {path} 的 default_proxy_endpoint 必须是字符串（可省略）")
+
+    proxy_env_vars = data.get("proxy_env_vars", list(DEFAULT_PROXY_ENV_VARS))
+    if not isinstance(proxy_env_vars, list) or not all(
+        isinstance(item, str) and item for item in proxy_env_vars
+    ):
+        raise PolicyError(f"策略 {path} 的 proxy_env_vars 必须是字符串列表（可省略）")
+
+    agent_config_ro = data.get("agent_config_ro", [])
+    if not isinstance(agent_config_ro, list) or not all(
+        isinstance(item, str) and item for item in agent_config_ro
+    ):
+        raise PolicyError(f"策略 {path} 的 agent_config_ro 必须是字符串列表（可省略）")
+
+    agent_config_rw = data.get("agent_config_rw", [])
+    if not isinstance(agent_config_rw, list) or not all(
+        isinstance(item, str) and item for item in agent_config_rw
+    ):
+        raise PolicyError(f"策略 {path} 的 agent_config_rw 必须是字符串列表（可省略）")
+
     return {
         "ro_dirs": list(data["ro_dirs"]),
         "ro_files": list(ro_files),
         "mask_paths": list(data["mask_paths"]),
         "env_scrub": list(data["env_scrub"]),
         "default_net": net,
+        "default_proxy_endpoint": default_proxy_endpoint,
+        "proxy_env_vars": list(proxy_env_vars),
+        "agent_config_ro": list(agent_config_ro),
+        "agent_config_rw": list(agent_config_rw),
     }
 
 
@@ -218,6 +256,21 @@ def build_argv(
         [path.resolve() for path in ro_file_candidates if path.exists()]
     )
 
+    agent_ro_candidates = [
+        _reject_root(_expand(item), "agent_config_ro")
+        for item in policy.get("agent_config_ro", [])
+    ]
+    agent_ro_dirs = _dedupe(
+        [path for path in agent_ro_candidates if path.exists()]
+    )
+    agent_rw_candidates = [
+        _reject_root(_expand(item), "agent_config_rw")
+        for item in policy.get("agent_config_rw", [])
+    ]
+    agent_rw_dirs = _dedupe(
+        [path for path in agent_rw_candidates if path.exists()]
+    )
+
     if rw_paths:
         rw_dirs = _dedupe([_reject_root(_expand(item), "--rw") for item in rw_paths])
     else:
@@ -246,6 +299,20 @@ def build_argv(
             argv += ["--dir", str(parent)]
             created_dirs.append(parent)
         argv += ["--ro-bind", str(path), str(path)]
+    # agent 配置白名单：只挂策略列出的路径，缺失静默跳过。ro 在 rw 之前，
+    # 确保显式 rw 的最后一段 bind 不会被后续除 mask tmpfs 之外的步骤覆盖。
+    for path in agent_ro_dirs:
+        for parent in _missing_parent_dirs(path, mounted + created_dirs):
+            argv += ["--dir", str(parent)]
+            created_dirs.append(parent)
+        argv += ["--ro-bind", str(path), str(path)]
+        mounted.append(path)
+    for path in agent_rw_dirs:
+        for parent in _missing_parent_dirs(path, mounted + created_dirs):
+            argv += ["--dir", str(parent)]
+            created_dirs.append(parent)
+        argv += ["--bind", str(path), str(path)]
+        mounted.append(path)
     # mask 必须是最后一段挂载：若先挂着 tmpfs、随后再 bind 了包含它的可写目录，
     # 后者会覆盖 tmpfs 并让原始凭据重新可见（t65 F1 回归）。
     for path in mask_dirs:
@@ -263,6 +330,47 @@ def scrub_environment(base: dict[str, str], patterns: list[str]) -> dict[str, st
     }
 
 
+def build_child_environment(
+    base: dict[str, str],
+    policy: dict,
+    net: str,
+    proxy_endpoint: str,
+) -> dict[str, str]:
+    """按网络模式生成子进程环境：proxy 注入、none 清除、host 原样保留。
+
+    - 先记录继承的 proxy 变量，再执行既有的 env_scrub（凭据擦除）。
+    - host：把被 env_scrub 意外命中的 proxy 变量补回，保证「原样保留」。
+    - none：删除所有已知 proxy 变量，避免子进程误连不可达地址。
+    - proxy：删除继承值后，对配置的大小写变量统一写同一个端点（唯一值）。
+    """
+    proxy_vars = list(policy.get("proxy_env_vars") or [])
+    inherited_proxy = {
+        key: value for key, value in base.items() if key in proxy_vars
+    }
+    environment = scrub_environment(base, policy["env_scrub"])
+
+    if net == "host":
+        environment.update(inherited_proxy)
+        return environment
+
+    for key in proxy_vars:
+        environment.pop(key, None)
+    if net == "proxy":
+        for key in proxy_vars:
+            environment[key] = proxy_endpoint
+    return environment
+
+
+def describe_proxy_environment(policy: dict, net: str, proxy_endpoint: str) -> list[str]:
+    """dry-run 时列出将注入/清除/保留的 proxy 环境变量行。"""
+    proxy_vars = list(policy.get("proxy_env_vars") or [])
+    if net == "host":
+        return ["[sandbox-run] env: keep inherited proxy vars (net=host)"]
+    if net == "none":
+        return [f"[sandbox-run] env: unset {key}" for key in proxy_vars]
+    return [f"[sandbox-run] env: set {key}={proxy_endpoint}" for key in proxy_vars]
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sandbox-run",
@@ -272,9 +380,13 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "网络模式：\n"
-            "  --net none   默认。加 --unshare-net，容器内无网络/DNS。\n"
-            "  --net host   不隔离网络；stderr 始终打印 WARNING（--quiet 也打印），"
-            "日志含 net=host。仅限明确需要网络的任务。\n"
+            "  --net none   默认。加 --unshare-net，容器内无网络/DNS；\n"
+            "               并清除继承的 *_PROXY 变量，避免误导子进程。\n"
+            "  --net host   不隔离网络，继承环境原样保留（含 proxy 变量）；\n"
+            "               stderr 始终打印 WARNING（--quiet 也打印），日志含 net=host。\n"
+            "  --net proxy  不隔离网络（使用主机网络），先清除继承的 proxy 变量，\n"
+            "               再把配置端点的值注入 HTTPS_PROXY/HTTP_PROXY/ALL_PROXY\n"
+            "               及小写变体；端点缺省取策略 default_proxy_endpoint。\n"
             "环境擦除：\n"
             "  按策略 env_scrub 做 fnmatch 匹配；默认只擦 SSH_AUTH_SOCK / "
             "GIT_ASKPASS / GPG_AGENT_INFO 等 SSH/GPG 凭据类。"
@@ -293,9 +405,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--net",
-        choices=("none", "host"),
+        choices=("none", "host", "proxy"),
         default=None,
-        help="网络模式；缺省取策略 default_net（仓内配置为 none）",
+        help="网络模式：none（默认，隔离）/ host（原样继承）/ proxy（主机网络+注入代理端点）；缺省取策略 default_net",
+    )
+    parser.add_argument(
+        "--proxy-endpoint",
+        default=None,
+        metavar="URL",
+        help="--net proxy 的代理端点，如 http://127.0.0.1:7897；缺省取策略 default_proxy_endpoint",
     )
     parser.add_argument(
         "--mask",
@@ -365,6 +483,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     net = args.net or policy["default_net"]
+    proxy_endpoint = (args.proxy_endpoint or policy["default_proxy_endpoint"] or "").strip()
+    if net == "proxy" and not proxy_endpoint:
+        print(
+            "[sandbox-run] ERROR: --net proxy 需要代理端点；请用 "
+            "--proxy-endpoint http://127.0.0.1:7897，或在 policy 中设置 "
+            "default_proxy_endpoint / provider.sandbox.proxy_endpoint",
+            file=sys.stderr,
+        )
+        return 2
     cwd = Path(args.cwd).expanduser().resolve() if args.cwd else Path.cwd().resolve()
     if not cwd.is_dir():
         print(f"[sandbox-run] ERROR: --cwd 不是目录：{cwd}", file=sys.stderr)
@@ -392,8 +519,9 @@ def main(argv: list[str] | None = None) -> int:
             "(--net host, net=host); use only for explicit network tasks",
             file=sys.stderr,
         )
-
     if args.dry_run:
+        for line in describe_proxy_environment(policy, net, proxy_endpoint):
+            print(line, file=sys.stderr)
         print("\n".join(sandbox_argv))
         return 0
 
@@ -407,7 +535,7 @@ def main(argv: list[str] | None = None) -> int:
         return 127
 
     sandbox_argv[0] = bwrap
-    environment = scrub_environment(dict(os.environ), policy["env_scrub"])
+    environment = build_child_environment(dict(os.environ), policy, net, proxy_endpoint)
     try:
         completed = subprocess.run(sandbox_argv, env=environment, check=False)
     except FileNotFoundError:

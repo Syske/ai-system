@@ -6,17 +6,22 @@
 
 from __future__ import annotations
 
+import io
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "tools" / "sandbox-run"
 DEFAULT_POLICY = REPO_ROOT / "config" / "sandbox-policy.yaml"
+sys.path.insert(0, str(REPO_ROOT))
 
 
 def _bwrap_probe() -> bool:
@@ -71,9 +76,20 @@ def _write_policy(
     net: str = "none",
     mask_paths: tuple[str, ...] = (),
     env_scrub: tuple[str, ...] = ("SSH_AUTH_SOCK",),
+    proxy_endpoint: str = "",
+    proxy_env_vars: tuple[str, ...] | None = None,
+    agent_config_ro: tuple[str, ...] = (),
+    agent_config_rw: tuple[str, ...] = (),
 ) -> Path:
     lines = [
         "default_net: " + net,
+    ]
+    if proxy_endpoint:
+        lines.append("default_proxy_endpoint: " + proxy_endpoint)
+    if proxy_env_vars is not None:
+        lines.append("proxy_env_vars:")
+        lines.extend(["  - " + item for item in proxy_env_vars])
+    lines += [
         "ro_dirs:",
         "  - /usr",
         "  - /bin",
@@ -83,6 +99,12 @@ def _write_policy(
         "mask_paths:",
     ]
     lines.extend(["  - " + item for item in mask_paths])
+    if agent_config_ro:
+        lines.append("agent_config_ro:")
+        lines.extend(["  - " + item for item in agent_config_ro])
+    if agent_config_rw:
+        lines.append("agent_config_rw:")
+        lines.extend(["  - " + item for item in agent_config_rw])
     lines.append("env_scrub:")
     lines.extend(["  - " + item for item in env_scrub])
     path = directory / "policy.yaml"
@@ -231,6 +253,103 @@ class SandboxRunTest(unittest.TestCase):
         self.assertIn("WARNING", quiet_host.stderr)
         self.assertIn("net=host", quiet_host.stderr)
 
+    def test_proxy_mode_documents_in_help(self) -> None:
+        """--help 必须说明 proxy 模式与端点参数。"""
+        result = _run(["--help"])
+        self.assertEqual(result.returncode, 0)
+        for needle in ("--net proxy", "--proxy-endpoint", "default_proxy_endpoint"):
+            self.assertIn(needle, result.stdout)
+
+    def test_net_proxy_dry_run_injects_cli_endpoint(self) -> None:
+        """proxy dry-run 不 unshare net，并打印大小写变量注入行。"""
+        result = _run(
+            ["--dry-run", "--net", "proxy", "--proxy-endpoint", "http://127.0.0.1:7897", "true"]
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = _argv(result)
+        self.assertNotIn("--unshare-net", argv)
+        self.assertIn("net=proxy", result.stderr)
+        for key in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"):
+            self.assertIn(f"env: set {key}=http://127.0.0.1:7897", result.stderr)
+
+    def test_proxy_endpoint_falls_back_to_policy(self) -> None:
+        """CLI 未给端点时取 policy default_proxy_endpoint。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            policy = _write_policy(Path(tmp), net="proxy", proxy_endpoint="http://127.0.0.1:7897")
+            result = _run(["--dry-run", "--net", "proxy", "--policy", str(policy), "true"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("env: set HTTPS_PROXY=http://127.0.0.1:7897", result.stderr)
+
+    def test_proxy_endpoint_cli_overrides_policy(self) -> None:
+        """端点优先级：--proxy-endpoint > policy。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            policy = _write_policy(Path(tmp), net="proxy", proxy_endpoint="http://policy:7897")
+            result = _run(
+                [
+                    "--dry-run", "--net", "proxy", "--policy", str(policy),
+                    "--proxy-endpoint", "http://cli:7897", "true",
+                ]
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("env: set HTTPS_PROXY=http://cli:7897", result.stderr)
+            self.assertNotIn("env: set HTTPS_PROXY=http://policy:7897", result.stderr)
+
+    def test_proxy_mode_without_endpoint_exits_2(self) -> None:
+        """三者都空且 net=proxy → exit 2 且提示配置端点。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            policy = _write_policy(Path(tmp), net="proxy")
+            result = _run(["--dry-run", "--net", "proxy", "--policy", str(policy), "true"])
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--net proxy 需要代理端点", result.stderr)
+            self.assertIn("--proxy-endpoint", result.stderr)
+
+    def test_net_none_dry_run_clears_proxy_vars(self) -> None:
+        """none dry-run 打印清除继承 proxy 变量行。"""
+        result = _run(["--dry-run", "true"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("env: unset HTTPS_PROXY", result.stderr)
+        self.assertIn("env: unset https_proxy", result.stderr)
+
+    def test_net_host_dry_run_keeps_proxy_vars(self) -> None:
+        """host dry-run 明确保留继承 proxy 变量、不注入。"""
+        result = _run(["--dry-run", "--net", "host", "true"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("env: keep inherited proxy vars (net=host)", result.stderr)
+        self.assertNotIn("env: set HTTPS_PROXY", result.stderr)
+
+    @unittest.skipUnless(HAVE_BWRAP, "bubblewrap 或非特权 user namespace 不可用")
+    def test_net_none_clears_inherited_proxy_in_child(self) -> None:
+        """真实子进程在 none 模式下看不到继承的 proxy 变量。"""
+        result = _run(
+            ["--quiet", "sh", "-c", 'printf "%s|%s" "${HTTP_PROXY-unset}" "${https_proxy-unset}"'],
+            env={"HTTP_PROXY": "http://inherited:1", "https_proxy": "http://inherited:1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "unset|unset")
+
+    @unittest.skipUnless(HAVE_BWRAP, "bubblewrap 或非特权 user namespace 不可用")
+    def test_net_host_preserves_inherited_proxy_in_child(self) -> None:
+        """真实子进程在 host 模式下原样看到继承 proxy 值。"""
+        result = _run(
+            ["--quiet", "--net", "host", "sh", "-c", 'printf "%s" "${HTTP_PROXY-unset}"'],
+            env={"HTTP_PROXY": "http://inherited:1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "http://inherited:1")
+
+    @unittest.skipUnless(HAVE_BWRAP, "bubblewrap 或非特权 user namespace 不可用")
+    def test_net_proxy_injects_endpoint_in_child(self) -> None:
+        """真实子进程在 proxy 模式下得到唯一配置端点（覆盖继承值）。"""
+        result = _run(
+            [
+                "--quiet", "--net", "proxy", "--proxy-endpoint", "http://127.0.0.1:7897",
+                "sh", "-c", 'printf "%s|%s" "${HTTP_PROXY-unset}" "${https_proxy-unset}"',
+            ],
+            env={"HTTP_PROXY": "http://inherited:1", "https_proxy": "http://inherited:1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "http://127.0.0.1:7897|http://127.0.0.1:7897")
+
     def test_root_mount_is_rejected(self) -> None:
         """--ro / 与 --rw / 会暴露或放开整个文件系统，必须拒绝。"""
         for flag in ("--ro", "--rw"):
@@ -355,6 +474,203 @@ class SandboxRunTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "unset")
+
+
+class AgentConfigMountTest(unittest.TestCase):
+    """P2-5②b：agent 配置白名单 ro/rw 挂载与 policy 解析。"""
+
+    def test_default_policy_has_agent_config_keys(self) -> None:
+        namespace = runpy.run_path(str(SCRIPT))
+        policy = namespace["load_policy"](DEFAULT_POLICY)
+        self.assertEqual(
+            policy["agent_config_ro"],
+            ["~/.claude", "~/.codex", "~/.config/opencode", "~/.config/pi"],
+        )
+        self.assertEqual(policy["agent_config_rw"], [])
+
+    def test_agent_config_ro_existing_path_is_ro_bind(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            policy = _write_policy(Path(tmp), agent_config_ro=(tmp,))
+            result = _run(["--dry-run", "--policy", str(policy), "true"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(_has_pair(_argv(result), "--ro-bind", tmp))
+
+    def test_agent_config_ro_missing_path_is_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = str(Path(tmp) / "missing-agent-config")
+            policy = _write_policy(Path(tmp), agent_config_ro=(missing,))
+            result = _run(["--dry-run", "--policy", str(policy), "true"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(_has_pair(_argv(result), "--ro-bind", missing))
+
+    def test_agent_config_rw_existing_path_is_bind(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            policy = _write_policy(Path(tmp), agent_config_rw=(tmp,))
+            result = _run(["--dry-run", "--policy", str(policy), "true"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(_has_pair(_argv(result), "--bind", tmp))
+
+    def test_agent_config_ro_and_rw_together_and_mask_last(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ro = root / "ro-config"
+            rw = root / "rw-config"
+            secret = root / "secret"
+            ro.mkdir()
+            rw.mkdir()
+            secret.mkdir()
+            policy = _write_policy(
+                root,
+                mask_paths=(str(secret),),
+                agent_config_ro=(str(ro),),
+                agent_config_rw=(str(rw),),
+            )
+            result = _run(["--dry-run", "--policy", str(policy), "true"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = _argv(result)
+        self.assertTrue(_has_pair(argv, "--ro-bind", str(ro)))
+        self.assertTrue(_has_pair(argv, "--bind", str(rw)))
+        ro_index = next(i for i in range(len(argv) - 1) if argv[i] == "--ro-bind" and argv[i + 1] == str(ro))
+        rw_index = next(i for i in range(len(argv) - 1) if argv[i] == "--bind" and argv[i + 1] == str(rw))
+        mask_index = next(i for i in range(len(argv) - 1) if argv[i] == "--tmpfs" and argv[i + 1] == str(secret))
+        self.assertGreater(rw_index, ro_index)
+        self.assertGreater(mask_index, rw_index)
+
+    def test_agent_config_dry_run_is_visible_and_no_mount_executes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "agent-config"
+            config.mkdir()
+            marker = root / "marker"
+            policy = _write_policy(root, agent_config_ro=(str(config),))
+            result = _run(
+                [
+                    "--dry-run", "--policy", str(policy), "--rw", str(root),
+                    "--cwd", str(root), "sh", "-c", f"touch {marker}",
+                ]
+            )
+            self.assertFalse(marker.exists())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--ro-bind", result.stdout)
+        self.assertIn(str(config), result.stdout)
+
+    def test_custom_policy_parses_agent_config_lists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            policy_path = _write_policy(
+                Path(tmp),
+                agent_config_ro=("~/.claude", "/tmp/agent-ro"),
+                agent_config_rw=("/tmp/agent-rw",),
+            )
+            namespace = runpy.run_path(str(SCRIPT))
+            policy = namespace["load_policy"](policy_path)
+        self.assertEqual(policy["agent_config_ro"], ["~/.claude", "/tmp/agent-ro"])
+        self.assertEqual(policy["agent_config_rw"], ["/tmp/agent-rw"])
+
+
+class LaunchSandboxWiringTest(unittest.TestCase):
+    """P2-5②：cli.main._launch 的 provider.sandbox / --sandbox 接线。"""
+
+    def _cfg(self, *, enabled=False, net="none", endpoint=""):
+        return type(
+            "Cfg",
+            (),
+            {
+                "provider_config": {
+                    "providers": {
+                        "fake": {
+                            "sandbox": {
+                                "enabled": enabled,
+                                "net": net,
+                                "proxy_endpoint": endpoint,
+                            }
+                        }
+                    }
+                }
+            },
+        )()
+
+    def _run_launch(self, tmp, **kwargs):
+        from cli.main import _launch
+
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            with mock.patch("cli.main.subprocess.call", return_value=0) as call:
+                code = _launch(
+                    "fake-agent",
+                    tmp,
+                    name="sandbox-wiring",
+                    ai_system_root=REPO_ROOT,
+                    **kwargs,
+                )
+        self.assertEqual(code, 0)
+        return call.call_args.args[0], stderr.getvalue()
+
+    def test_launch_default_is_byte_for_byte_unchanged(self) -> None:
+        """provider.sandbox 缺失/关闭时仍直接 subprocess.call 原命令。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            command, stderr = self._run_launch(Path(tmp), provider="fake", config=self._cfg(enabled=False))
+        self.assertEqual(command, "fake-agent")
+        self.assertNotIn("sandbox: on", stderr)
+
+    def test_launch_provider_sandbox_wraps_sandbox_run(self) -> None:
+        """provider.enabled + proxy 端点 → 命令包成 sandbox-run 并打印 stderr。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            command, stderr = self._run_launch(
+                root,
+                provider="fake",
+                config=self._cfg(enabled=True, net="proxy", endpoint="http://provider:7897"),
+            )
+        self.assertIn(str(SCRIPT), command)
+        self.assertIn("--net proxy", command)
+        self.assertIn("--proxy-endpoint http://provider:7897", command)
+        self.assertIn(f"--rw {root}", command)
+        self.assertIn(f"--cwd {root}", command)
+        self.assertTrue(command.endswith("-- fake-agent"))
+        self.assertIn("sandbox: on (net=proxy, proxy=http://provider:7897)", stderr)
+
+    def test_launch_explicit_sandbox_opt_in(self) -> None:
+        """无 provider.sandbox 配置时 --sandbox 仍可显式包裹（net 默认 none）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            command, stderr = self._run_launch(Path(tmp), provider="fake", config=self._cfg(), sandbox=True)
+        self.assertIn("--net none", command)
+        self.assertIn("sandbox: on (net=none, proxy=-)", stderr)
+
+    def test_launch_no_sandbox_overrides_provider(self) -> None:
+        """--no-sandbox 必须压过 provider.sandbox.enabled。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            command, stderr = self._run_launch(
+                Path(tmp),
+                provider="fake",
+                config=self._cfg(enabled=True, net="proxy", endpoint="http://provider:7897"),
+                no_sandbox=True,
+            )
+        self.assertEqual(command, "fake-agent")
+        self.assertNotIn("sandbox: on", stderr)
+
+    def test_launch_proxy_endpoint_falls_back_to_policy(self) -> None:
+        """provider 端点为空的 proxy 模式取 policy 默认端点。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            command, stderr = self._run_launch(
+                Path(tmp),
+                provider="fake",
+                config=self._cfg(enabled=True, net="proxy", endpoint=""),
+            )
+        self.assertIn("--proxy-endpoint http://127.0.0.1:7897", command)
+        self.assertIn("sandbox: on (net=proxy, proxy=http://127.0.0.1:7897)", stderr)
+
+    def test_launch_cli_proxy_endpoint_overrides_provider(self) -> None:
+        """--proxy-endpoint 的优先级高于 provider.sandbox.proxy_endpoint。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            command, stderr = self._run_launch(
+                Path(tmp),
+                provider="fake",
+                config=self._cfg(enabled=True, net="proxy", endpoint="http://provider:7897"),
+                proxy_endpoint="http://cli:7897",
+            )
+        self.assertIn("--proxy-endpoint http://cli:7897", command)
+        self.assertNotIn("http://provider:7897", command)
+        self.assertIn("sandbox: on (net=proxy, proxy=http://cli:7897)", stderr)
 
 
 if __name__ == "__main__":
