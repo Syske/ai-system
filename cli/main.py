@@ -673,6 +673,19 @@ def main():
         from cli.services import ui_server
         raise SystemExit(ui_server.main(sys.argv[2:]))
 
+    # `aic hooks` 是 P2-6 agent 原生 PreToolUse 配置入口（install/guard/status/
+    # uninstall）。工具是 tools/aic-hooks.py（带连字符，不能直接 import 包名），
+    # 用 importlib 按文件加载，保持 `aic hooks ...` 与直接运行完全等价。
+    if len(sys.argv) > 1 and sys.argv[1] == "hooks":
+        import importlib.util
+        hooks_path = Path(__file__).resolve().parents[1] / "tools" / "aic-hooks.py"
+        spec = importlib.util.spec_from_file_location("aic_hooks", hooks_path)
+        if spec is None or spec.loader is None:
+            raise SystemExit(f"cannot load {hooks_path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        raise SystemExit(module.main(sys.argv[2:]))
+
     # `aic workflow <name>` 是面向脚本/agent 的别名：`workflow` 本身也是维护命令，
     # 仅当第二个 token 不是 flag 时才归一化为目标 workflow（如 workflow develop）。
     if (

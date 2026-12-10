@@ -1,0 +1,49 @@
+# PreToolUse 事前拒绝规则（P2-6，agent 原生钩子）。
+#
+# 单一真源：tools/aic-hooks.py 的 install/guard 都从这里读规则；代码里不硬编码
+# 具体业务路径。guard 对每条命中规则给出 DENY；未命中返回 PASSTHROUGH；规则
+# 也可以显式写 decision: allow（用于把某类操作从默认放行中显式放行）。
+#
+# match 支持三种通用形式（均配置化）：
+#   path: "<glob>"                 # 对 Write/Edit/Read 等工具的文件路径做 glob
+#   path_outside_workspace: true   # 路径不在当前 workspace 根内即命中
+#   command: "<regex>"             # 对 Bash 的 command 做 regex 搜索
+#
+# tool 使用 | 分隔多个工具名；* 表示所有工具。default 默认 passthrough。
+version: 1
+default: passthrough
+rules:
+  - id: deny-write-secret-stores
+    tool: Write|Edit|MultiEdit
+    match:
+      path: "~/.ssh/**"
+    decision: deny
+    reason: "禁止写入 SSH 凭据目录"
+
+  - id: deny-read-secret-stores
+    tool: Read
+    match:
+      path: "~/.ssh/**"
+    decision: deny
+    reason: "禁止读取 SSH 凭据目录"
+
+  - id: deny-read-cloud-credentials
+    tool: Read
+    match:
+      path: "~/.aws/**"
+    decision: deny
+    reason: "禁止读取云凭据目录"
+
+  - id: deny-write-outside-workspace
+    tool: Write|Edit|MultiEdit
+    match:
+      path_outside_workspace: true
+    decision: deny
+    reason: "禁止写入 workspace 之外的路径"
+
+  - id: deny-dangerous-shell
+    tool: Bash
+    match:
+      command: "(^|\\s)rm\\s+-[^\\n]*\\s+/(?:\\s|$)|git\\s+push\\s+--force|(?:>>?|tee\\s+)[^\\n]*(?:\\.ssh|/etc/|protected-paths)"
+    decision: deny
+    reason: "禁止危险 shell（rm -rf / / 强推 / 写凭据或受保护路径）"
