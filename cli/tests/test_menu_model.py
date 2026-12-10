@@ -120,5 +120,119 @@ class MenuModelTest(unittest.TestCase):
         self.assertEqual(names, raw_names)
 
 
+class WorkspaceIdFallbackTest(unittest.TestCase):
+    """Workspace ID：静态 choices 优先；为空时回退工作区目录（单一来源）。"""
+
+    def _root(self, workspaces=None, static_choices=None):
+        """root 建在 <tmp>/ai-system，使 workspaces_root == <tmp>/workspaces。"""
+
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "ai-system"
+        data = {
+            "version": 1,
+            "locale": "zh",
+            "sections": [
+                {"title": "flow_main", "items": [
+                    {"name": "develop", "kind": "workflow", "icon": "D "},
+                ]},
+            ],
+            "command_fields": {
+                "develop": [["Workspace ID", True], ["Change ID", False]],
+            },
+            "default_command_fields": [["Workspace ID", False]],
+            "auto_fields": ["Workspace ID"],
+            "multi_select_fields": [],
+        }
+        if static_choices is not None:
+            data["field_choices"] = {"Workspace ID": static_choices}
+        _write(root / "config" / "menu.yaml", data)
+        _write(root / "config" / "i18n" / "zh.yaml", {"sections": {}})
+        if workspaces is not None:
+            base = Path(tmp.name) / "workspaces"
+            base.mkdir(parents=True, exist_ok=True)
+            for name in workspaces:
+                (base / name).mkdir()
+        return root
+
+    def _choices(self, root):
+        model = MenuModel(root=root).to_dict()
+        fields = model["sections"][0]["items"][0]["fields"]
+        return [f for f in fields if f["name"] == "Workspace ID"][0]["choices"]
+
+    def test_missing_workspaces_dir_returns_empty_without_raising(self):
+        self.assertEqual(self._choices(self._root()), [])
+
+    def test_workspaces_dir_is_listed_without_reserved_or_hidden(self):
+        root = self._root(
+            workspaces=["real-one", "archived", "_artifacts", ".hidden", "real-two"]
+        )
+        self.assertEqual(
+            [c["value"] for c in self._choices(root)],
+            ["real-one", "real-two"],
+        )
+        for option in self._choices(root):
+            self.assertEqual(option, {"value": option["value"], "label": option["value"]})
+
+    def test_static_choices_win_over_workspace_dirs(self):
+        root = self._root(workspaces=["real-one"], static_choices=["configured"])
+        self.assertEqual(
+            [c["value"] for c in self._choices(root)],
+            ["configured"],
+        )
+
+    def test_candidates_match_wizard_output_single_source(self):
+        from cli.services.wizard.output import WizardOutput
+
+        root = self._root(workspaces=["real-one", "real-two", "archived"])
+        expected = WizardOutput._workspace_candidates(
+            root.parent / "workspaces"
+        )
+        self.assertEqual([c["value"] for c in self._choices(root)], expected)
+
+    def test_workspaces_path_unreadable_returns_empty_without_raising(self):
+        """workspaces 不是目录（读失败）时不抛异常，菜单仍可渲染。"""
+
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "ai-system"
+        _write(root / "config" / "menu.yaml", {
+            "version": 1,
+            "locale": "zh",
+            "sections": [
+                {"title": "flow_main", "items": [
+                    {"name": "develop", "kind": "workflow", "icon": "D "},
+                ]},
+            ],
+            "command_fields": {"develop": [["Workspace ID", True]]},
+            "default_command_fields": [["Workspace ID", False]],
+            "auto_fields": ["Workspace ID"],
+        })
+        (Path(tmp.name) / "workspaces").write_text("not a directory", encoding="utf-8")
+        self.assertEqual(self._choices(root), [])
+
+    def test_other_fields_choices_unchanged(self):
+        """其余字段不受回退影响（逐字段比对静态配置）。"""
+
+        model = MenuModel(root=REPO_ROOT).to_dict()
+        raw = yaml.safe_load(
+            (REPO_ROOT / "config" / "menu.yaml").read_text(encoding="utf-8")
+        )
+        configured = raw.get("field_choices") or {}
+        seen = set()
+        for section in model["sections"]:
+            for item in section["items"]:
+                for field in item["fields"]:
+                    if field["name"] == "Workspace ID":
+                        continue
+                    seen.add(field["name"])
+                    self.assertEqual(
+                        [c["value"] for c in field["choices"]],
+                        configured.get(field["name"]) or [],
+                        field["name"],
+                    )
+        self.assertTrue(seen)
+
+
 if __name__ == "__main__":
     unittest.main()

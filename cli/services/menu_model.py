@@ -24,27 +24,38 @@ class MenuModel:
 
         self.config = config or MenuConfig(self.root)
 
+        # 工作区根目录只解析一次：既供 state_store 读取，也供 Workspace ID 候选。
+        try:
+
+            self.workspaces_root = environment_module.paths(
+                self.root
+            )["workspaces_root"]
+
+        except Exception:
+
+            self.workspaces_root = None
+
         # 复用既有 state_store 读取最近工作区；只读，不产生第二状态源。
         if store is not None:
 
             self.store = store
 
-        else:
+        elif self.workspaces_root is not None:
 
             try:
 
-                workspaces = environment_module.paths(
-                    self.root
-                )["workspaces_root"]
-
                 self.store = StateStore(
-                    workspaces
+                    self.workspaces_root
                     / ".aic-state.yaml"
                 )
 
             except Exception:
 
                 self.store = None
+
+        else:
+
+            self.store = None
 
     def _text(self, key, default=None):
         """从 i18n 取文案；缺失时回退到 key 本身。"""
@@ -83,11 +94,21 @@ class MenuModel:
         )
 
     def _options(self, field):
-        """选项来自 field_choices；描述来自 i18n option_descriptions。"""
+        """选项来自 field_choices；描述来自 i18n option_descriptions。
+
+        静态 choices 优先。仅当字段是 `Workspace ID` 且静态 choices 为空时，
+        回退到工作区目录候选（单一来源：WizardOutput._workspace_candidates，
+        已排除 archived/_artifacts 与隐藏目录）。任何读取失败都返回 []，
+        保证菜单永远可渲染。
+        """
 
         choices = self.config.field_choices(
             field
         ) or []
+
+        if not choices and field == "Workspace ID":
+
+            choices = self._workspace_options()
 
         described = self.config.option_descriptions(
             field
@@ -110,6 +131,27 @@ class MenuModel:
             )
 
         return options
+
+    def _workspace_options(self):
+        """工作区目录名候选；目录缺失/不可读一律返回 []（不抛异常）。"""
+
+        if self.workspaces_root is None:
+
+            return []
+
+        try:
+
+            from cli.services.wizard.output import WizardOutput
+
+            return list(
+                WizardOutput._workspace_candidates(
+                    Path(self.workspaces_root)
+                )
+            )
+
+        except Exception:
+
+            return []
 
     def fields_for(self, name):
         """按 command_fields / default_command_fields 展开目标字段。"""

@@ -4,6 +4,7 @@ import json
 import threading
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -100,6 +101,34 @@ class UiServerTest(unittest.TestCase):
         ]
         self.assertIn("develop", names)
         self.assertIn("scan", names)
+
+    def test_develop_workspace_choices_come_from_workspace_dirs(self):
+        """P-C：Workspace ID 在真实仓里应有候选，且与工作区目录同源。"""
+
+        from cli.services.environment import paths
+        from cli.services.wizard.output import WizardOutput
+
+        status, _, body = self._get("/api/menu")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        develop = [
+            item
+            for section in data["sections"]
+            for item in section["items"]
+            if item["name"] == "develop"
+        ][0]
+        field = [
+            f for f in develop["fields"] if f["name"] == "Workspace ID"
+        ][0]
+        self.assertTrue(field["auto"])
+        self.assertTrue(field["choices"])
+        expected = list(
+            WizardOutput._workspace_candidates(
+                paths(REPO_ROOT)["workspaces_root"]
+            )
+        )
+        self.assertEqual([c["value"] for c in field["choices"]], expected)
+        self.assertIn("last_project", data.get("state") or {})
 
     def test_skills_endpoint_lists_config_skills(self):
         status, headers, body = self._get("/api/skills")
@@ -225,6 +254,25 @@ class UiServerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_server(root=REPO_ROOT, host="192.168.1.10", port=0)
 
+    def test_auto_field_with_choices_renders_input_and_datalist(self):
+        """auto + choices → input + datalist（保留自由输入）；其余 choices 仍 select。"""
+        page = _render_page({"sections": []})
+        self.assertIn("field.choices && field.choices.length && field.auto", page)
+        self.assertIn("document.createElement('datalist')", page)
+        self.assertIn("control.setAttribute('list', list.id)", page)
+        self.assertIn("list.id = 'choices-' + field.name", page)
+        # 非 auto 的 choices 分支仍是 select，空首项文案不变。
+        self.assertIn("} else if (field.choices && field.choices.length) {", page)
+        self.assertIn("control = document.createElement('select')", page)
+
+    def test_last_project_prefills_only_known_auto_values(self):
+        page = _render_page({"sections": []})
+        self.assertIn("initial.state && initial.state.last_project", page)
+        self.assertIn("(field.choices || []).some((opt) => opt.value === lastProject)", page)
+        self.assertIn("field.auto && lastProject", page)
+        # 未知值不预填：命中判断不成立时保持控件原值。
+        self.assertIn("if (known && control.tagName === 'INPUT' && !control.value)", page)
+
     def test_fields_render_control_as_sibling_of_label(self):
         """控件不能嵌在 <label> 里，否则 Firefox 点击会被当成两次激活而立刻关闭下拉。"""
         page = _render_page({"sections": []})
@@ -244,6 +292,54 @@ class UiServerTest(unittest.TestCase):
         self.assertNotIn("<script>", encoded)
         page = _render_page(payload)
         self.assertNotIn("<script>alert(1)</script>", page)
+
+
+class UiServerMissingWorkspacesTest(unittest.TestCase):
+    """workspaces 目录缺失时 /api/menu 仍 200，页面仍可渲染。"""
+
+    def test_menu_and_page_survive_missing_workspaces_dir(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "ai-system"
+        (root / "config").mkdir(parents=True)
+        (root / "config" / "menu.yaml").write_text(
+            "version: 1\n"
+            "locale: zh\n"
+            "sections:\n"
+            "  - title: flow_main\n"
+            "    items:\n"
+            "      - name: develop\n"
+            "        kind: workflow\n"
+            "        icon: 'D '\n"
+            "command_fields:\n"
+            "  develop:\n"
+            "    - [Workspace ID, true]\n"
+            "default_command_fields:\n"
+            "  - [Workspace ID, false]\n"
+            "auto_fields:\n"
+            "  - Workspace ID\n",
+            encoding="utf-8",
+        )
+        server = create_server(root=root, port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        host, port = server.server_address[:2]
+        base = f"http://{host}:{port}"
+        try:
+            with urlopen(base + "/api/menu", timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                data = json.loads(response.read().decode("utf-8"))
+            field = data["sections"][0]["items"][0]["fields"][0]
+            self.assertEqual(field["name"], "Workspace ID")
+            self.assertEqual(field["choices"], [])
+            with urlopen(base + "/", timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                page = response.read().decode("utf-8")
+            self.assertIn("fieldControl", page)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
 
 
 if __name__ == "__main__":

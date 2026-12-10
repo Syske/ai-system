@@ -173,7 +173,22 @@ function text(tag, value, cls) {{
 
 function fieldControl(field) {{
   let control;
-  if (field.choices && field.choices.length) {{
+  if (field.choices && field.choices.length && field.auto) {{
+    // 自动候选字段（如 Workspace ID）：保留自由输入（prepare 可新建工作区），
+    // 候选通过同 id 的 <datalist> 提示。
+    control = document.createElement('input');
+    control.type = 'text';
+    const list = document.createElement('datalist');
+    list.id = 'choices-' + field.name;
+    field.choices.forEach((opt) => {{
+      const option = document.createElement('option');
+      option.value = opt.value;
+      option.textContent = opt.label;
+      list.appendChild(option);
+    }});
+    control.setAttribute('list', list.id);
+    control._datalist = list;
+  }} else if (field.choices && field.choices.length) {{
     control = document.createElement('select');
     if (field.multi_select) control.multiple = true;
     if (!field.multi_select) {{
@@ -203,6 +218,7 @@ function fieldControl(field) {{
 function renderFields(fields) {{
   const form = $('fields');
   form.replaceChildren();
+  const lastProject = (initial.state && initial.state.last_project) || '';
   fields.forEach((field, index) => {{
     // 控件与 <label> 必须是兄弟节点：把 <select> 嵌在 <label> 里时，点击会被浏览器
     // 同时当成「激活 label」处理，Firefox 等会因此刚展开就关闭下拉，表现为「点不开」。
@@ -214,6 +230,13 @@ function renderFields(fields) {{
     label.htmlFor = control.id;
     wrap.appendChild(label);
     wrap.appendChild(control);
+    if (control._datalist) wrap.appendChild(control._datalist);
+    if (field.auto && lastProject) {{
+      const known = (field.choices || []).some((opt) => opt.value === lastProject);
+      if (known && control.tagName === 'INPUT' && !control.value) {{
+        control.value = lastProject;
+      }}
+    }}
     if (field.note) wrap.appendChild(text('p', field.note, 'note'));
     form.appendChild(wrap);
   }});
