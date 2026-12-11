@@ -91,7 +91,7 @@ Headings section: Chinese heading first, English heading follows — the referen
 sample lives in that section, not duplicated here). AI control flow stays English;
 only the text shown to the user is localized.
 
-Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log. <!-- @keep -->
+Before presenting, the Runtime runs the language gate (P45) via `python3 tools/language-gate.py <report-file> --json | python3 tools/run-log.py gate`: PASS→present; WARN→review `--list-suspicious`; FAIL→rewrite in system language; phase exit emits `diagnostic_checked` (`AIC_RUN_JSONL` injected). <!-- @keep -->
 
 Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here. <!-- @keep -->
 

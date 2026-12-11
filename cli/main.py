@@ -213,6 +213,19 @@ def _build_sandbox_command(tool, cwd, net, proxy_endpoint, ai_system_root):
     return " ".join(shlex.quote(part) for part in parts) + " " + tool
 
 
+def _launch_env(run):
+    """子进程专用环境：注入本次 run 身份，绝不修改全局 os.environ。
+
+    run 为 None 时返回 None（不注入），保持 `_launch` 的既有继承环境行为。
+    """
+    if run is None:
+        return None
+    env = dict(os.environ)
+    env["AIC_RUN_JSONL"] = str(run.jsonl_path)
+    env["AIC_RUN_ID"] = run.run_id
+    return env
+
+
 def _launch(
     tool,
     cwd,
@@ -232,6 +245,8 @@ def _launch(
     tools/sandbox-run；--no-sandbox 强制关闭。默认不包裹，行为与今天一致。
     """
     from cli.services import command_hooks, run_log
+
+    launch_env = _launch_env(run)
 
     if run is None:
 
@@ -304,11 +319,10 @@ def _launch(
 
         call_started = True
 
-        code = subprocess.call(
-            launch_command,
-            cwd=str(cwd),
-            shell=True
-        )
+        call_kwargs = {"cwd": str(cwd), "shell": True}
+        if launch_env is not None:
+            call_kwargs["env"] = launch_env
+        code = subprocess.call(launch_command, **call_kwargs)
 
         if code != 0:
 

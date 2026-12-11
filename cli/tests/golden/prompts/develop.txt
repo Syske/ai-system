@@ -107,7 +107,7 @@ Change levels: governance/AI_OPERATING_RULES.md.
 Phase headings (full text in the referenced file):
 
 ## Base Rules (apply to every phase)
-- Before presenting, the Runtime runs the language gate (P45): `python3 tools/language-gate.py <report-file>` — PASS → present; WARN → review `--list-suspicious` lines; FAIL → rewrite the user-facing text in the system language and re-run the gate; gate outcome recorded in the per-run diagnostic log.
+- Before presenting, the Runtime runs the language gate (P45) via `python3 tools/language-gate.py <report-file> --json | python3 tools/run-log.py gate`: PASS→present; WARN→review `--list-suspicious`; FAIL→rewrite in system language; phase exit emits `diagnostic_checked` (`AIC_RUN_JSONL` injected).
 - Decision rights (SSOT: governance/AI_USER_RESPONSIBILITY_CONTRACT.md §2 matrix + default rule): AI owns D6-D9, records each in the Completion Report Deviations (unrecorded = violation, not a shortcut); escalate D1-D5, E2, E4, E5 to the user (contract §5.2 three-line format, one decision per turn). Never redefine matrix semantics here.
 - During Reflection (REFLECTION_RULES.md): observe and record only — Do NOT modify code during Reflection; a finding is an output, not a task — carry it to the Completion Report or a follow-up Task Card, never repair in place.
 - Hard gate: phase `verify` exit≠0 ⇒ no completion; phase `run-log.py check` missing/non-0 ⇒ no completion.

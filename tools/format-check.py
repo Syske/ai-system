@@ -36,6 +36,8 @@ import sys
 from pathlib import Path
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
+# 说明（t98）：此处 CJK 仅作「布尔存在性」用于方法名/日志串规则（CJK.search），
+# 不是 CJK 占比度量，与 tools/text_metrics.cjk_ratio 不可互换（替换会改变规则语义），故保留。
 ONE_LINE_JAVADOC = re.compile(r"/\*\*[^*]*\*/")          # 同行闭合的单行 Javadoc 块
 METHOD_SIG = re.compile(
     r"(?:public|protected|private)\s+[\w<>\[\],\s]+\s+([^\s(]+)\s*\("  # 方法名 token

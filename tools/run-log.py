@@ -7,6 +7,8 @@ skill，缺任一即退出 1 并打印缺失项；齐全退出 0。只读事件�
 """
 
 import argparse
+import json
+import os
 import sys
 from pathlib import Path
 
@@ -161,6 +163,130 @@ def _trailer(args):
     return 0
 
 
+GATE_VERDICT_EXIT = {"PASS": 0, "SKIP": 0, "WARN": 1, "FAIL": 2}
+
+
+def _gate_input(args):
+    """读取 language-gate --json 输出（stdin 或 --json 文件）。
+
+    同时支持显式 --verdict 参数，便于 wrapper 不经过管道直接调用。
+    """
+    if args.verdict:
+        verdict = str(args.verdict).upper()
+        ratio = args.cjk_ratio if args.cjk_ratio is not None else 0.0
+        file_value = args.file
+        skipped = (
+            bool(args.skipped)
+            if args.skipped is not None
+            else verdict == "SKIP"
+        )
+    else:
+        if args.json_file:
+            text = Path(args.json_file).read_text(encoding="utf-8")
+        else:
+            text = sys.stdin.read()
+        if not text.strip():
+            raise ValueError("empty language-gate JSON input")
+        data = json.loads(text)
+        if not isinstance(data, dict):
+            raise ValueError("language-gate JSON must be an object")
+        verdict = str(data.get("verdict", "")).upper()
+        ratio = data.get("cjk_ratio")
+        file_value = data.get("file")
+        skipped = data.get("skipped")
+
+    if verdict not in GATE_VERDICT_EXIT:
+        raise ValueError(f"invalid language-gate verdict: {verdict!r}")
+    if isinstance(ratio, bool) or not isinstance(ratio, (int, float)):
+        raise ValueError("cjk_ratio must be a number")
+    if file_value is not None and not isinstance(file_value, str):
+        raise ValueError("file must be a string or null")
+    if not isinstance(skipped, bool):
+        skipped = verdict == "SKIP"
+    return verdict, float(ratio), file_value, skipped
+
+
+def _gate_run_context(path):
+    """从 run_started 事件重建 RunContext，复用 run_log 的追加语义。"""
+    events = run_log.read_events(path)
+    started = next(
+        (event for event in events if event.get("type") == "run_started"),
+        None,
+    )
+    if started is None:
+        raise ValueError(f"no run_started event in {path}")
+    run_id = started.get("run_id")
+    payload = started.get("payload") or {}
+    if not isinstance(run_id, str) or not run_id:
+        raise ValueError(f"no run_id in {path}")
+    workspace_root = payload.get("workspace_root")
+    ai_system_root = payload.get("ai_system_root")
+    if not workspace_root or not ai_system_root:
+        raise ValueError(f"run_started lacks workspace roots in {path}")
+    workspace = Path(workspace_root)
+    diagnostic = payload.get("diagnostic_path")
+    if not diagnostic:
+        diagnostic = workspace / "logs" / f"{run_id}.md"
+    context = run_log.RunContext(
+        run_id=run_id,
+        kind=str(payload.get("kind") or "command"),
+        name=str(payload.get("name") or "run"),
+        project_id=payload.get("project_id"),
+        workspace_root=workspace,
+        ai_system_root=Path(ai_system_root),
+        cwd=Path(payload.get("cwd") or workspace),
+        diagnostic_path=Path(diagnostic),
+        jsonl_path=path,
+    )
+    task_id = payload.get("task_id")
+    return context, task_id if isinstance(task_id, str) else None
+
+
+def _gate(args):
+    """把 language-gate 结果作为 diagnostic_checked 事件写入当前 run JSONL。"""
+    raw_path = args.run or os.environ.get("AIC_RUN_JSONL")
+    if not raw_path:
+        print(
+            "ERROR: no run log path; set AIC_RUN_JSONL or pass --run",
+            file=sys.stderr,
+        )
+        return 2
+    path = Path(raw_path).expanduser()
+    if not path.is_file():
+        print(f"ERROR: run JSONL not found: {path}", file=sys.stderr)
+        return 2
+
+    try:
+        verdict, ratio, file_value, skipped = _gate_input(args)
+        context, run_task_id = _gate_run_context(path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"ERROR: invalid gate input: {exc}", file=sys.stderr)
+        return 2
+
+    payload = {
+        "gate": args.gate or "language-gate",
+        "verdict": verdict,
+        "cjk_ratio": ratio,
+        "file": file_value,
+        "skipped": skipped,
+    }
+    task_id = args.task_id or os.environ.get("AIC_TASK_ID") or run_task_id
+    if task_id:
+        payload["task_id"] = task_id
+    run_log._append_event(
+        path.resolve(),
+        "diagnostic_checked",
+        context.run_id,
+        payload,
+        run=context,
+    )
+    print(
+        f"OK: run {context.run_id} diagnostic_checked "
+        f"gate={payload['gate']} verdict={verdict}"
+    )
+    return GATE_VERDICT_EXIT[verdict]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="run-log.py",
@@ -215,6 +341,31 @@ def main(argv=None):
         help="Only consider runs under workspaces/<project>/runs.",
     )
     trailer.set_defaults(func=_trailer)
+
+    gate = subparsers.add_parser(
+        "gate",
+        help="Append a language-gate diagnostic_checked event to a run.",
+    )
+    gate.add_argument(
+        "--json",
+        dest="json_file",
+        default=None,
+        help="Read language-gate --json output from this file (default: stdin).",
+    )
+    gate.add_argument(
+        "--run",
+        default=None,
+        help="Run JSONL path (default: $AIC_RUN_JSONL).",
+    )
+    gate.add_argument("--gate", default="language-gate", help="Gate name.")
+    gate.add_argument("--verdict", default=None, choices=None, help="PASS/WARN/FAIL/SKIP.")
+    gate.add_argument("--cjk-ratio", type=float, default=None, help="CJK ratio.")
+    gate.add_argument("--file", default=None, help="Checked report file.")
+    gate.add_argument(
+        "--skipped", action="store_true", default=None, help="Mark as skipped."
+    )
+    gate.add_argument("--task-id", default=None, help="Optional task id.")
+    gate.set_defaults(func=_gate)
 
     args = parser.parse_args(argv)
     return args.func(args)

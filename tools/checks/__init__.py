@@ -21,6 +21,7 @@ from .spec_drift import check_spec_drift
 from .acceptance_evidence import check_acceptance_evidence
 from .verify_bound import check_verify_bound
 from .scope_guard import check_scope_guard
+from .language_gate_evidence import check_language_gate_evidence
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -96,6 +97,7 @@ CHANGE_CHECK_NAMES = (
     "scope_guard",
     "acceptance_evidence",
     "verify_bound",
+    "language_gate_evidence",
 )
 
 
@@ -215,6 +217,7 @@ def _entries(workflows, commands):
         ("acceptance_evidence", {"repo": lambda c: check_acceptance_evidence(c)}),
         ("verify_bound", {"repo": lambda c: check_verify_bound(c)}),
         ("scope_guard", {"repo": lambda c: check_scope_guard(c)}),
+        ("language_gate_evidence", {"repo": lambda c: check_language_gate_evidence(c)}),
         (
             "issue_pointers",
             {

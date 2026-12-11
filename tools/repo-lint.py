@@ -385,6 +385,9 @@ def check_workflow_stages(skill_dir, results):
 
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+# 说明（t98）：本文件的 CJK 度量是「含 CJK 的行数阈值」（Rule1/3 的 ≥2/≥3）且仅认基本区，
+# 与 tools/text_metrics.py 的「CJK/ASCII 占比三态」语义不同（实测 skills/explore-codebase
+# 占比 0.05 会判 FAIL，但仅 1 行 CJK、本规则不告警），替换将改变门禁行为，故保留本地实现。
 
 RULE4_REPORT_EXEMPT = {
     # User-facing report/artifact templates — language follows system locale

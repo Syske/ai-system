@@ -8,10 +8,14 @@
 - 非主链前缀（如 aic-explore）与 `.detail.md` 旁注 → 忽略，不参与统计。
 """
 
+import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -114,3 +118,105 @@ class RunLogsCheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunLogGateEventTest(unittest.TestCase):
+    """t96：语言门禁事件留痕（run-log gate / 启动器 env 注入）。"""
+
+    def setUp(self):
+        from cli.services import run_log
+
+        self.run_log = run_log
+        self._tmp = tempfile.TemporaryDirectory()
+        self.workspace = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _start(self, task_id=None):
+        return self.run_log.start_run(
+            "command",
+            "t96-gate",
+            self.workspace,
+            REPO,
+            task_id=task_id,
+        )
+
+    def _gate(self, run, payload, *extra):
+        env = dict(os.environ)
+        env.pop("AIC_RUN_JSONL", None)
+        env.pop("AIC_TASK_ID", None)
+        if run is not None:
+            env["AIC_RUN_JSONL"] = str(run.jsonl_path)
+        return subprocess.run(
+            [sys.executable, str(REPO / "tools" / "run-log.py"), "gate", *extra],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=str(REPO),
+            env=env,
+        )
+
+    def _events(self, run):
+        return self.run_log.read_events(run.jsonl_path.parent)
+
+    def test_gate_appends_diagnostic_checked_event(self):
+        run = self._start(task_id="T-96")
+        result = self._gate(
+            run,
+            {
+                "verdict": "PASS",
+                "cjk_ratio": 0.91,
+                "file": "reports/demo.md",
+                "skipped": False,
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        event = self._events(run)[-1]
+        self.assertEqual(event["type"], "diagnostic_checked")
+        self.assertEqual(event["payload"]["gate"], "language-gate")
+        self.assertEqual(event["payload"]["verdict"], "PASS")
+        self.assertEqual(event["payload"]["cjk_ratio"], 0.91)
+        self.assertEqual(event["payload"]["task_id"], "T-96")
+
+    def test_gate_reads_json_file(self):
+        run = self._start()
+        source = self.workspace / "gate.json"
+        source.write_text(
+            json.dumps({"verdict": "SKIP", "cjk_ratio": 0.0,
+                        "file": "workspace.yaml", "skipped": True}),
+            encoding="utf-8",
+        )
+        result = self._gate(run, {}, "--json", str(source))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = self._events(run)[-1]["payload"]
+        self.assertEqual(payload["verdict"], "SKIP")
+        self.assertTrue(payload["skipped"])
+
+    def test_gate_requires_run_jsonl(self):
+        result = self._gate(
+            None,
+            {"verdict": "PASS", "cjk_ratio": 1.0, "file": None,
+             "skipped": False},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("AIC_RUN_JSONL", result.stderr)
+
+    def test_launch_injects_run_env_without_global_pollution(self):
+        from cli.main import _launch, _launch_env
+
+        run = self._start()
+        self.assertIsNone(_launch_env(None))
+        with mock.patch("cli.main.subprocess.call", return_value=0) as call:
+            _launch(
+                "true",
+                self.workspace,
+                run=run,
+                name="develop",
+                ai_system_root=REPO,
+            )
+        env = call.call_args.kwargs["env"]
+        self.assertEqual(env["AIC_RUN_JSONL"], str(run.jsonl_path))
+        self.assertEqual(env["AIC_RUN_ID"], run.run_id)
+        self.assertNotIn("AIC_RUN_JSONL", os.environ)
+        self.assertNotIn("AIC_RUN_ID", os.environ)
