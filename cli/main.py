@@ -87,6 +87,12 @@ def _start_launch_run(builder, name, context, kind="workflow"):
     """在启动外部 agent 前建立本次 run（P0-3 运行期接线）。"""
     from cli.services import run_log
 
+    task_id = context.get("Task ID") if isinstance(context, dict) else None
+    if isinstance(task_id, str):
+        task_id = task_id.strip() or None
+    else:
+        task_id = None
+
     return run_log.start_run(
         kind,
         name,
@@ -94,6 +100,7 @@ def _start_launch_run(builder, name, context, kind="workflow"):
         ai_system_root=builder.root,
         project_id=_run_project_id(context),
         cwd=builder.root.parent,
+        task_id=task_id,
     )
 
 

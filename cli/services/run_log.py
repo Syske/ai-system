@@ -247,10 +247,12 @@ def _run_paths(workspace_root, ai_system_root, project_id, run_id):
 
 def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
               cwd=None, now=None, actor="cli", role="orchestrator",
-              parent_run_id=None):
+              parent_run_id=None, task_id=None):
     """分配身份并写入 run_started；不创建 Markdown，保证 missing 可观测。"""
     if project_id is not None and not isinstance(project_id, str):
         raise TypeError("project_id must be a string or None")
+    if task_id is not None and not isinstance(task_id, str):
+        raise TypeError("task_id must be a string or None")
     actor, role, parent_run_id = _validate_provenance(actor, role, parent_run_id)
 
     for _ in range(100):
@@ -284,6 +286,8 @@ def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
             "cwd": str(context.cwd),
             "diagnostic_path": str(diagnostic_path),
         }
+        if task_id:
+            payload["task_id"] = task_id
         try:
             _append_event(
                 jsonl_path,

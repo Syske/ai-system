@@ -19,6 +19,7 @@ from .commit_trailer import check_commit_trailer
 from .input_whitelist import check_input_whitelist
 from .spec_drift import check_spec_drift
 from .acceptance_evidence import check_acceptance_evidence
+from .verify_bound import check_verify_bound
 from .scope_guard import check_scope_guard
 from .issue_pointers import (
     check_issue_pointers,
@@ -94,6 +95,7 @@ CHANGE_CHECK_NAMES = (
     "spec_drift",
     "scope_guard",
     "acceptance_evidence",
+    "verify_bound",
 )
 
 
@@ -211,6 +213,7 @@ def _entries(workflows, commands):
         ("input_whitelist", {"repo": lambda c: check_input_whitelist(c)}),
         ("spec_drift", {"repo": lambda c: check_spec_drift(c)}),
         ("acceptance_evidence", {"repo": lambda c: check_acceptance_evidence(c)}),
+        ("verify_bound", {"repo": lambda c: check_verify_bound(c)}),
         ("scope_guard", {"repo": lambda c: check_scope_guard(c)}),
         (
             "issue_pointers",

@@ -104,6 +104,34 @@ class TestRunIdentity(RunLogTestBase):
         self.assertEqual(len(_events(first)), 1)
         self.assertEqual(len(_events(second)), 1)
 
+    def test_start_records_task_id_in_jsonl_payload(self):
+        run = self.start(task_id="T-103")
+        events = _events(run)
+        self.assertEqual(events[0]["type"], "run_started")
+        self.assertEqual(events[0]["payload"]["task_id"], "T-103")
+        self.assertEqual(
+            set(events[0]), {"type", "ts", "run_id", "certainty", "payload"}
+        )
+
+    def test_start_without_task_id_omits_or_nulls_payload_key(self):
+        run = self.start()
+        payload = _events(run)[0]["payload"]
+        self.assertIn(payload.get("task_id"), (None, ""))
+        self.assertNotIn("task_id", payload)
+
+    def test_launch_run_passes_context_task_id(self):
+        from types import SimpleNamespace
+        from cli import main as cli_main
+
+        builder = SimpleNamespace(root=self.ai_root)
+        run = cli_main._start_launch_run(
+            builder, "develop", {"Task ID": "T-104"}
+        )
+        self.assertEqual(_events(run)[0]["payload"]["task_id"], "T-104")
+
+        run_without = cli_main._start_launch_run(builder, "develop", {})
+        self.assertNotIn("task_id", _events(run_without)[0]["payload"])
+
 
 class TestEventsAndPrompt(RunLogTestBase):
 
