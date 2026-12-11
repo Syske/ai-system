@@ -103,6 +103,14 @@ Load in this order, only what the review requires:
 - Task Card → Specification → Contracts → Applied Standards
 - Implementation changes and test results for the task
 
+## Review Hard Gates
+
+Contract fields from the Task Card are **hard review items**, not advisory:
+
+- **In Scope coverage**: list the card's **In Scope** entries and confirm each was delivered; every changed path must sit inside In Scope ∪ Out of Scope.
+- **Verify all pass**: run every task-card **Verify** command and confirm each passes; record the per-command result in `review-report.md`.
+- **Out-of-scope judgement**: any scope_guard WARN (a changed path outside In Scope ∪ Out of Scope) is a hard finding — explain it or require a revert.
+
 ## Outputs
 
 - Updated Task Card (Review Result appended)
@@ -117,6 +125,7 @@ Load in this order, only what the review requires:
 Success:
 
 - Review Status = Approved for Verification
+- Hard gates satisfied: In Scope coverage verified, every Verify command passed, no unexplained out-of-scope change
 
 Stop:
 

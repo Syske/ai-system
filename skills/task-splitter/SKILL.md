@@ -18,6 +18,17 @@ artifact_target: project
 - `spike` 卡是唯一例外，且必须在卡上标注「不承诺 spec 一致」。
 - develop 前置应运行 `aic card list --stale`；不在 runtime 硬接线（由流程调用方自行执行）。
 
+## 合同字段必填（In Scope / Out of Scope / Verify）
+
+T1/T5 生成 Task Card 时**必须**填写三节，与 `templates/prompts/tasks-template.md` 及 schema 字段
+`in_scope` / `out_of_scope` / `verify` 对齐（由 `aic card new --in-scope/--out-of-scope/--verify` 写入）：
+
+- **In Scope**：本任务允许修改的文件/路径（逐条，仓库相对路径）。
+- **Out of Scope**：明确排除或允许触碰但不属于本任务的路径。
+- **Verify**：**必填可执行命令**，每行一条（逐条执行、逐条判定通过）。
+
+缺任一字段或 Verify 为空 = **卡不完整**，须在输出校验（T1/T5 的 Verify by）中显式点明，不得静默放行。
+
 ## 依赖
 
 | 依赖 | 说明 |
@@ -41,11 +52,11 @@ artifact_target: project
 
 | ID | 能力 | 触发词 | 描述 |
 |----|------|--------|------|
-| T1 | 单服务任务拆分 | "拆分 [服务名] 的任务" | 读取指定服务的 Spec 和契约中相关条目，生成 Task Card（`tasks/cards/T-{id}.md`），任务项按 Task Item Contract v0.13 分配 `(C-nn) [类型]` 稳定标注（规则 SSOT：tasks-template.md 冻结块） |
+| T1 | 单服务任务拆分 | "拆分 [服务名] 的任务" | 读取指定服务的 Spec 和契约中相关条目，生成 Task Card（`tasks/cards/T-{id}.md`），任务项按 Task Item Contract v0.13 分配 `(C-nn) [类型]` 稳定标注（规则 SSOT：tasks-template.md 冻结块）；并必填 In Scope / Out of Scope / Verify 三字段（verify 为可执行命令） |
 | T2 | 批量服务拆分 | "拆分所有受影响服务" | 对迭代涉及的所有服务依次执行 T1，并为每服务生成 `{service}-tasks.md` 索引 |
 | T3 | 全局任务编排 | "全局排序"、"整合任务" | 分析所有 Task Card 间的服务调用依赖（RPC/MQ），输出 `tasks/global-plan.md`（按"被调用方先实现"排序 + blocking 边） |
 | T4 | 契约片段注入 | （自动执行） | 拆分时为每个 Task Card 自动粘贴关联的契约条目 ID 和关键约束，确保实现不偏离；**不复写契约正文**——必要约束之外一律给引用路径/ID（`governance/standards/common/artifact-hygiene.md` Rule 3） |
-| T5 | 验收标准生成 | "验收标准"、"验收条件" | 基于 Spec 的验收场景和契约的错误处理规则，为每个 Task Card 生成 Given-When-Then 验收标准 |
+| T5 | 验收标准生成 | "验收标准"、"验收条件" | 基于 Spec 的验收场景和契约的错误处理规则，为每个 Task Card 生成 Given-When-Then 验收标准；同时补齐 Verify 可执行命令（每行一条） |
 
 ## 工作流
 

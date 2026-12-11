@@ -34,21 +34,19 @@ Implement exactly one task.
 
 ## Phases
 
-Phase execution contract is defined by the workflow configuration.
-The configured Phase contract MUST match the Runtime Phase structure.
+Phase contract comes from the workflow configuration; it MUST match the Runtime Phase structure.
 
 ## Phase Exemptions
 
-Phase 2/4=`PLAN_CRITERION`/`COMPLETION_CRITERION` in `tools/contract-eval.py`; non-two-form.
+Phase 2/4 = `PLAN_CRITERION`/`COMPLETION_CRITERION` (`contract-eval.py`), non-two-form.
 
 ## Preconditions
 
-- Dev Setup completed (Project Context and Workspace Context available)
-- Task Card exists and is not completed
-- Specification and Contracts exist for the task
+- Dev Setup done (Context available)
+- Task Card exists, not completed
+- Spec and Contracts exist for the task
 
-Never improvise around a missing precondition: missing Dev Setup → run
-`dev-setup` first, never fabricate context, never skip the stage.
+Missing Dev Setup → run `dev-setup` first; never fabricate context or skip a stage.
 
 ## Inputs
 
@@ -64,8 +62,10 @@ Optional:
 
 ## Context
 
-Load in this order, only what the task requires: Task Card → Specification →
-Contracts → Applied Standards, then related modules and tests.
+Load in order: Task Card → Spec → Contracts → Standards → related modules/tests.
+
+Read the Task Card's **In Scope** and **Verify** first; edit only within In Scope ∪
+Out of Scope (scope_guard flags others).
 
 ## Outputs
 
@@ -85,15 +85,16 @@ Success:
 
 - Task Card fully checked
 - Completion Report generated
+- Every `Verify` command run and recorded; scope_guard WARNs explained or reverted
 
 Stop:
 
-- Plan not approved → wait for confirmation
-- L2 change (approach) → stop, report, continue after confirmation
-- L3 change (specification, contract or scope) → stop and route to prepare (scoped) → spec
-- Optional recap: reusable lesson this run? → run `memory-capture` skill; none → skip
+- Plan not approved → wait
+- L2 change (approach) → stop, report, wait for confirmation
+- L3 change (spec/contract/scope) → stop; route prepare (scoped) → spec
+- Optional: reusable lesson? → `memory-capture` skill; else skip
 
-Change levels: governance/AI_OPERATING_RULES.md (Change Control).
+Change levels: governance/AI_OPERATING_RULES.md.
 ## Next
 
 - review

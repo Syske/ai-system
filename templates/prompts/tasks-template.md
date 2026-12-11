@@ -49,6 +49,20 @@
 **场景约束**:
 - {场景描述}
 
+**In Scope**: {允许修改的文件/路径1}, {允许修改的文件/路径2}
+<!-- 结构化合同（schema: frontmatter.in_scope，字符串数组）。由 `aic card new --in-scope <path>`（可重复）写入；
+     无该字段的旧卡合法。develop 据此与 Out of Scope 一起判定“改动越界”（scope_guard，仅 WARN）。
+     机器可读格式为**单行逗号分隔**（render-card 按行内列表解析）；路径写仓库相对路径。 -->
+
+**Out of Scope**: {明确排除的文件/路径1}, {明确排除的文件/路径2}
+<!-- 结构化合同（schema: frontmatter.out_of_scope）。由 `aic card new --out-of-scope <path>`（可重复）写入；
+     列为“允许触碰但不属于本任务”或“禁止触碰”的路径；与 In Scope 取并集作为合法改动域。 -->
+
+**Verify**: {可执行命令1}, {可执行命令2}
+<!-- 结构化合同（schema: frontmatter.verify）。由 `aic card new --verify <cmd>`（可重复）写入。
+     **每行一条可执行命令**（单行逗号分隔仅限不含英文逗号的命令）；develop 完成后逐条执行并记录结果，
+     review 逐条核对通过。缺本节视为卡不完整。 -->
+
 **实现后置确认**: required / skip（P50 触发标记——接口/契约面（RPC/MQ/REST 返回语义、枚举/错误码）、重构/行为变更、跨组件/跨仓契约 = required；机械类（纯 DTO/通道 bean/配置/文档） = skip）
 
 **证据等级**: E1 代码事实 / E2 文档事实 / E3 推断 / E4 假设——完成定义与验收中的技术结论须标注等级；证据不足写 `⚠️ 待确认: {owner}/{deadline}` 占位符，禁止捏造（见 ai-system/governance/standards/common/evidence-levels.md）

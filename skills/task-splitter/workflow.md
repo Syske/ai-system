@@ -36,6 +36,12 @@
 
 **场景约束**: {switch_scenarios.yml 场景ID 或 "无"}
 
+**In Scope**: {允许修改的路径1}, {允许修改的路径2}<!-- 结构化合同 in_scope（字符串数组）；`aic card new --in-scope <path>` 写入；单行逗号分隔 -->
+
+**Out of Scope**: {明确排除的路径1}, {明确排除的路径2}<!-- out_of_scope；`aic card new --out-of-scope <path>` 写入 -->
+
+**Verify**: {可执行命令1}, {可执行命令2}<!-- verify；`aic card new --verify <cmd>` 写入；**每行一条可执行命令**，develop 逐条执行、review 逐条核对 -->
+
 **实现后置确认**: required / skip（P50 触发标记——接口/契约面（RPC/MQ/REST 返回语义、枚举/错误码）、重构/行为变更、跨组件/跨仓契约 = required；机械类 DTO/通道 bean/配置/文档 = skip）
 
 **证据等级**: E1 代码事实 / E2 文档事实 / E3 推断 / E4 假设——完成定义与验收中的技术结论须标注等级；证据不足写 `⚠️ 待确认: {owner}/{deadline}` 占位符，禁止捏造（见 governance/standards/common/evidence-levels.md）
@@ -95,10 +101,10 @@
    - 必须标注依赖提示（如"依赖 T-XXX 的被调用方接口就绪"），但不在此步骤排序。
    - 若任务涉及企业库切库，必须引用 `switch_scenarios.yml` 中的场景 ID。
    - 单任务工时 4h ≤ t ≤ 8h；超 8h 继续拆分。
-6. 为每个任务分配唯一 ID `T-{3位序号}`，写入 `tasks/cards/T-{id}.md`（使用上面的 Task Card 字段结构 + 代码质量检查推导 + branch + 任务项 ID 与类型标注）。
+6. 为每个任务分配唯一 ID `T-{3位序号}`，写入 `tasks/cards/T-{id}.md`（使用上面的 Task Card 字段结构 + 代码质量检查推导 + branch + 任务项 ID 与类型标注，并必填 In Scope / Out of Scope / Verify 三字段；Verify 为可执行命令，每行一条）。
 7. 扩展 `tasks/<service-name>-tasks.md` 索引（列出本服务卡 ID 与标题）。
 
-Verify by: 每张卡可溯源到唯一 Spec 需求 + 契约条目；无遗漏需求；粒度不超过 8h 工时；卡片含 branch / 完成定义 / 代码质量检查；全部 checkbox 行带 `(C-nn) [类型]` 标注（卡内唯一、自 C-01 按序、无重复）。
+Verify by: 每张卡可溯源到唯一 Spec 需求 + 契约条目；无遗漏需求；粒度不超过 8h 工时；卡片含 branch / 完成定义 / 代码质量检查；全部 checkbox 行带 `(C-nn) [类型]` 标注（卡内唯一、自 C-01 按序、无重复）；**In Scope / Out of Scope / Verify 三字段齐全，且 Verify 每行一条可执行命令**——缺任一即判**卡不完整**并在输出中点明。
 
 拆分对象：
 
@@ -192,3 +198,5 @@ Phase 3: 集成与验证
 - 直接引用 Spec 中的验收场景（## 场景: 块）
 - 覆盖契约中的错误处理规则
 ```
+
+同时补齐该卡 `**Verify**` 字段：把验收意图落成**可执行命令**（每行一条，如 `pytest <path> -q`）；Verify 为空视为卡不完整。
