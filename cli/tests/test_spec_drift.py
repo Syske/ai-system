@@ -2,7 +2,7 @@
 """t76 / P2 spec_drift 检查的语义分层测试。
 
 覆盖：
-  * 注册：spec_drift 进入 _entries() 与 CHANGE_CHECK_NAMES（共 41 条）；
+  * 注册：spec_drift 进入 _entries() 与 CHANGE_CHECK_NAMES（共 42 条）；
   * 卡基线 sha 与 spec 文件一致 → 静默通过；
   * sha 不一致 → WARN（含卡 id 与期望/实际前缀）；
   * spec 文件缺失 → WARN；
@@ -179,11 +179,11 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("spec_drift", names)
         self.assertIn("spec_drift", CHANGE_CHECK_NAMES)
 
-    def test_entry_count_is_41(self):
+    def test_entry_count_is_42(self):
         entries = _entries({}, {})
         names = [name for name, _ in entries]
-        self.assertEqual(41, len(names))
-        self.assertEqual(41, len(set(names)))
+        self.assertEqual(42, len(names))
+        self.assertEqual(42, len(set(names)))
 
 
 if __name__ == "__main__":

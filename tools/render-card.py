@@ -57,6 +57,45 @@ BULLET_LINE = re.compile(r"^[ \t]*[-*][ \t]+(?P<rest>.*)$")
 SPEC_BASELINE_VALUE = re.compile(
     r"^(?P<path>.+?)\s+@\s+(?P<sha256>[0-9a-fA-F]{64})(?:\s+\((?P<frozen_at>[^)]*)\))?\s*$"
 )
+# 结构化合同字段：frontmatter key ↔ md 固定字段名，顺序固定。
+CONTRACT_LIST_FIELDS = (
+    ("in_scope", "In Scope"),
+    ("out_of_scope", "Out of Scope"),
+    ("verify", "Verify"),
+)
+CONTRACT_LABEL_TO_KEY = {label: key for key, label in CONTRACT_LIST_FIELDS}
+
+
+def _contract_list_line(label, values):
+    """把字符串列表渲染为固定字段行（行内逗号分隔）。"""
+
+    return f"**{label}**: {', '.join(str(value) for value in values)}"
+
+
+def _parse_contract_list(value):
+    """解析 `**In Scope**: a, b` 的行内列表；空值返回 []。"""
+
+    text = (value or "").strip()
+    if not text:
+        return []
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def _contract_anchor_index(texts):
+    """定位结构化合同字段的插入点：Spec 基线 > Spec引用 > 标题（跳过标题后空行）。"""
+
+    for prefix in ("**Spec 基线**", "**Spec引用**"):
+        index = next((i for i, text in enumerate(texts)
+                      if text.lstrip().startswith(prefix)), None)
+        if index is not None:
+            return index
+    title = next((i for i, text in enumerate(texts) if text.startswith("# ")), None)
+    if title is None:
+        return -1
+    while title + 1 < len(texts) and not texts[title + 1].strip():
+        title += 1
+    return title
+
 
 
 def _spec_baseline_from_value(value):
@@ -340,6 +379,12 @@ def parse_card(text, source_path=None):
                     fm = {}
                     card["frontmatter"] = fm
                 fm["spec_baseline"] = spec
+        elif key.strip() in CONTRACT_LABEL_TO_KEY:
+            fm = card.get("frontmatter")
+            if not isinstance(fm, dict):
+                fm = {}
+                card["frontmatter"] = fm
+            fm[CONTRACT_LABEL_TO_KEY[key.strip()]] = _parse_contract_list(field["value"])
 
     # —— 轴 → 完成定义 / 外部动作 ——
     for field in card["fields"]:
@@ -451,6 +496,19 @@ def render_card(card):
         if idx is None:
             idx = next((i for i, t in enumerate(texts) if t.startswith("# ")), -1)
         texts.insert(idx + 1, line)
+
+    # 结构化合同字段：只在 frontmatter 有非空列表、且 blocks 尚无该行时补渲染。
+    contract_lines = []
+    if isinstance(fm, dict):
+        for key, label in CONTRACT_LIST_FIELDS:
+            values = fm.get(key)
+            if isinstance(values, list) and values:
+                if not any(t.lstrip().startswith(f"**{label}**") for t in texts):
+                    contract_lines.append(_contract_list_line(label, values))
+    if contract_lines:
+        baseline_idx = _contract_anchor_index(texts)
+        for offset, contract_line in enumerate(contract_lines):
+            texts.insert(baseline_idx + 1 + offset, contract_line)
     return "\n".join(texts)
 
 

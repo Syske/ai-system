@@ -216,6 +216,73 @@ def _set_spec_baseline(card, spec_path):
     return card
 
 
+_CONTRACT_FIELDS = (
+    ("in_scope", "In Scope"),
+    ("out_of_scope", "Out of Scope"),
+    ("verify", "Verify"),
+)
+
+
+def _set_contract_fields(card, in_scope=None, out_of_scope=None, verify=None):
+    """写入结构化合同字段：frontmatter 数组 + 紧随 Spec 基线的固定 md 行。
+
+    只处理显式传入（非 None）的列表；空列表表示删除该字段。未传入的字段不动。
+    """
+    provided = {
+        "in_scope": in_scope,
+        "out_of_scope": out_of_scope,
+        "verify": verify,
+    }
+    if all(value is None for value in provided.values()):
+        return False
+
+    frontmatter = card.get("frontmatter")
+    if not isinstance(frontmatter, dict):
+        frontmatter = {}
+    for key, _label in _CONTRACT_FIELDS:
+        values = provided[key]
+        if values is None:
+            continue
+        normalized = []
+        for value in values:
+            text = str(value).strip()
+            if not text:
+                raise CardStoreError("结构化合同字段包含空值")
+            normalized.append(text)
+        if normalized:
+            frontmatter[key] = normalized
+        else:
+            frontmatter.pop(key, None)
+    card["frontmatter"] = frontmatter
+
+    render = render_module()
+    blocks = card.get("blocks", [])
+    labels = {label for _key, label in _CONTRACT_FIELDS}
+    blocks = [
+        block for block in blocks
+        if not any(str(block.get("text", "")).lstrip().startswith(f"**{label}**")
+                   for label in labels)
+    ]
+
+    lines = []
+    for key, label in _CONTRACT_FIELDS:
+        values = frontmatter.get(key)
+        if isinstance(values, list) and values:
+            lines.append((label, render._contract_list_line(label, values)))
+    if lines:
+        anchor = render._contract_anchor_index([block.get("text", "") for block in blocks])
+        new_blocks = []
+        for offset, (label, line_text) in enumerate(lines, start=1):
+            new_blocks.append({
+                "kind": "field", "key": label, "sep": ":",
+                "value": line_text.split(":", 1)[1],
+                "text": line_text, "line": anchor + 1 + offset,
+            })
+        blocks[anchor + 1:anchor + 1] = new_blocks
+    card["blocks"] = blocks
+    return True
+
+
 def generated_card_md(card_id, title, project, change=None, service=None,
                       description=None, spec=None):
     """生成新卡的初始 markdown；随后立即 parse 成 JSON，md 仅作为首次渲染物。"""
@@ -321,7 +388,7 @@ def write_card(card, json_path, md_path=None):
 
 def new_card(project, title, change=None, card_id=None, service=None,
              description=None, root=None, card_dir=None, force=False,
-             spec=None):
+             spec=None, in_scope=None, out_of_scope=None, verify=None):
     if not title or not str(title).strip():
         raise CardStoreError("必须提供非空 --title")
 
@@ -355,6 +422,7 @@ def new_card(project, title, change=None, card_id=None, service=None,
     card = md_to_card(text, md_path)
     if spec:
         _set_spec_baseline(card, spec)
+    _set_contract_fields(card, in_scope=in_scope, out_of_scope=out_of_scope, verify=verify)
     write_card(card, json_path, md_path)
     return card, json_path, md_path
 
@@ -386,7 +454,8 @@ def _set_field(card, key, value):
     raise CardStoreError(f"卡片没有字段 {key!r}")
 
 
-def edit_card(json_path, title=None, sets=None, spec=None):
+def edit_card(json_path, title=None, sets=None, spec=None, in_scope=None,
+              out_of_scope=None, verify=None):
     card = read_card(json_path)
     validate_ir(card)
     changed = False
@@ -402,8 +471,10 @@ def edit_card(json_path, title=None, sets=None, spec=None):
     if spec is not None:
         _set_spec_baseline(card, spec)
         changed = True
+    if _set_contract_fields(card, in_scope=in_scope, out_of_scope=out_of_scope, verify=verify):
+        changed = True
     if not changed:
-        raise CardStoreError("edit 至少需要 --title 或 --set KEY=VALUE 或 --spec PATH")
+        raise CardStoreError("edit 至少需要 --title / --set / --spec / --in-scope / --out-of-scope / --verify")
     md_path = Path(json_path).with_suffix(".md")
     write_card(card, json_path, md_path)
     return card, Path(json_path), md_path

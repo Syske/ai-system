@@ -217,6 +217,74 @@ class CardCliTest(unittest.TestCase):
         self.assertIn("校验失败", stderr.getvalue())
         self.assertEqual(md_path.read_text(encoding="utf-8"), original_md)
 
+    def test_new_contract_fields_write_frontmatter_and_fixed_lines(self):
+        spec = self._spec("v-contract\n")
+        card, json_path, md_path = card_store.new_card(
+            self.project, "合同字段", change=self.change, card_id="T-020",
+            root=self.workspace, spec=str(spec),
+            in_scope=["cli/a.py", "cli/b.py"],
+            out_of_scope=["tools/contract-eval.py"],
+            verify=["pytest cli/tests -q", "python3 tools/check.py"],
+        )
+        self.assertEqual(card["frontmatter"]["in_scope"], ["cli/a.py", "cli/b.py"])
+        self.assertEqual(card["frontmatter"]["out_of_scope"], ["tools/contract-eval.py"])
+        self.assertEqual(card["frontmatter"]["verify"],
+                         ["pytest cli/tests -q", "python3 tools/check.py"])
+
+        md = md_path.read_text(encoding="utf-8")
+        ref = md.index("**Spec引用**:")
+        baseline = md.index("**Spec 基线**:")
+        in_scope = md.index("**In Scope**: cli/a.py, cli/b.py")
+        out_scope = md.index("**Out of Scope**: tools/contract-eval.py")
+        verify = md.index("**Verify**: pytest cli/tests -q, python3 tools/check.py")
+        self.assertLess(ref, baseline)
+        self.assertLess(baseline, in_scope)
+        self.assertLess(in_scope, out_scope)
+        self.assertLess(out_scope, verify)
+
+        on_disk = card_store.read_card(json_path)
+        self.assertEqual(md, card_store.card_to_md(on_disk))
+
+    def test_edit_contract_lists_replace_entire_list_and_preserve_others(self):
+        _, json_path, md_path = card_store.new_card(
+            self.project, "合同编辑", change=self.change, card_id="T-021",
+            root=self.workspace,
+            in_scope=["a.py"], out_of_scope=["x.py"], verify=["make"],
+        )
+        card, _, _ = card_store.edit_card(json_path, in_scope=["z.py", "y.py"])
+        self.assertEqual(card["frontmatter"]["in_scope"], ["z.py", "y.py"])
+        self.assertEqual(card["frontmatter"]["out_of_scope"], ["x.py"])
+        self.assertEqual(card["frontmatter"]["verify"], ["make"])
+        md = md_path.read_text(encoding="utf-8")
+        self.assertIn("**In Scope**: z.py, y.py", md)
+        self.assertNotIn("**In Scope**: a.py", md)
+
+        card, _, _ = card_store.edit_card(json_path, out_of_scope=[])
+        self.assertNotIn("out_of_scope", card["frontmatter"])
+        self.assertNotIn("**Out of Scope**", md_path.read_text(encoding="utf-8"))
+
+    def test_contract_flags_in_help(self):
+        parser = card_cli.build_parser()
+        subparsers = next(a for a in parser._actions if a.dest == "command")
+        for name in ("new", "edit"):
+            help_text = subparsers.choices[name].format_help()
+            self.assertIn("--in-scope", help_text)
+            self.assertIn("--out-of-scope", help_text)
+            self.assertIn("--verify", help_text)
+
+    def test_empty_contract_value_exits_2_and_keeps_card_unchanged(self):
+        _, json_path, md_path = self._new()
+        original_md = md_path.read_text(encoding="utf-8")
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = card_cli.main([
+                "edit", str(json_path), "--in-scope", "",
+            ])
+        self.assertEqual(code, 2)
+        self.assertIn("空值", stderr.getvalue())
+        self.assertEqual(md_path.read_text(encoding="utf-8"), original_md)
+        self.assertNotIn("in_scope", card_store.read_card(json_path)["frontmatter"] or {})
+
     def _spec(self, content="spec-v1\n"):
         path = self.workspace / "openspec" / "spec.md"
         path.parent.mkdir(parents=True, exist_ok=True)

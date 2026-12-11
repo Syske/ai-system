@@ -29,6 +29,21 @@
             "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "spec 文件原始字节的 SHA-256（64 位小写十六进制）"},
             "frozen_at": {"type": "string", "description": "冻结时间（可选；缺省时不渲染括号）"}
           }
+        },
+        "in_scope": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "结构化合同：任务允许修改的文件/路径清单（可选；旧卡无此字段合法）"
+        },
+        "out_of_scope": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "结构化合同：任务明确排除的文件/路径清单（可选；旧卡无此字段合法）"
+        },
+        "verify": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "结构化合同：验收需要执行的命令清单（可选；旧卡无此字段合法）"
         }
       },
       "additionalProperties": true

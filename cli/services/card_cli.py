@@ -45,6 +45,12 @@ def build_parser():
     new.add_argument("--service", help="服务名（默认同 project）")
     new.add_argument("--description", help="完成定义/验收标准的首条描述")
     new.add_argument("--spec", help="spec 文件路径：计算并写入 spec_baseline（相对仓库根 + sha256）")
+    new.add_argument("--in-scope", dest="in_scope", action="append", metavar="PATH",
+                     help="结构化合同 in_scope 条目（可重复）")
+    new.add_argument("--out-of-scope", dest="out_of_scope", action="append", metavar="PATH",
+                     help="结构化合同 out_of_scope 条目（可重复）")
+    new.add_argument("--verify", action="append", metavar="CMD",
+                     help="结构化合同 verify 命令（可重复）")
     new.add_argument("--force", action="store_true", help="允许覆盖同 ID 既有文件")
     _add_workspace(new)
 
@@ -58,6 +64,12 @@ def build_parser():
     edit.add_argument("--set", dest="sets", action="append", metavar="KEY=VALUE",
                       help="替换顶层 **KEY**: 字段（可重复）")
     edit.add_argument("--spec", help="spec 文件路径：重算并更新 spec_baseline（相对仓库根 + sha256）")
+    edit.add_argument("--in-scope", dest="in_scope", action="append", metavar="PATH",
+                      help="整列表替换 in_scope（可重复；未传不改）")
+    edit.add_argument("--out-of-scope", dest="out_of_scope", action="append", metavar="PATH",
+                      help="整列表替换 out_of_scope（可重复；未传不改）")
+    edit.add_argument("--verify", action="append", metavar="CMD",
+                      help="整列表替换 verify（可重复；未传不改）")
     edit.add_argument("--project", help="按 T-001 查找时使用")
     edit.add_argument("--change", help="按 T-001 查找时使用")
     _add_workspace(edit)
@@ -104,6 +116,9 @@ def main(argv=None):
                 card_dir=args.card_dir,
                 force=args.force,
                 spec=args.spec,
+                in_scope=args.in_scope,
+                out_of_scope=args.out_of_scope,
+                verify=args.verify,
             )
             print(f"✓ {json_path}")
             print(f"✓ {md_path}")
@@ -120,6 +135,9 @@ def main(argv=None):
                 title=args.title,
                 sets=args.sets,
                 spec=args.spec,
+                in_scope=args.in_scope,
+                out_of_scope=args.out_of_scope,
+                verify=args.verify,
             )
             print(f"✓ {json_path}")
             print(f"✓ {md_path}")

@@ -291,11 +291,29 @@ class TestP37DeriveFields(unittest.TestCase):
         self.assertRegex(cid3, r"^\d{6}-多租户登录流程$")
 
     def test_release_version_fallback(self):
+        """无 tag 回退：hermetic，不依赖仓库真实 tag（F1）。
+
+        mock 掉 `_git_tags`（返回 []）与 `subprocess.run`（空 stdout），使该用例
+        在仓库存在 v0.2.0 等 tag 时也稳定走「无 tag 回退」分支。
+        """
+        from unittest import mock
         from cli.services import git_version
         import datetime
-        v = git_version.guess_release_version()
+        empty = mock.Mock(stdout="", stderr="", returncode=0)
+        with mock.patch.object(git_version, "_git_tags", return_value=[]), \
+                mock.patch("subprocess.run", return_value=empty):
+            v = git_version.guess_release_version()
         today = datetime.date.today().strftime("%Y%m%d")
         self.assertEqual(v, f"0.1.0-{today}")
+
+    def test_release_version_from_tag(self):
+        """对照用例：mock 出 v0.2.0 tag → patch 段自增为 0.2.1（tag 分支）。"""
+        from unittest import mock
+        from cli.services import git_version
+        empty = mock.Mock(stdout="", stderr="", returncode=0)
+        with mock.patch("subprocess.run", return_value=empty), \
+                mock.patch.object(git_version, "_git_tags", return_value=["v0.2.0"]):
+            self.assertEqual(git_version.guess_release_version(), "0.2.1")
 
     def test_spec_reference_path_derived(self):
         from cli.services import change_resume

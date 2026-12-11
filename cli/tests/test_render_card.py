@@ -178,6 +178,70 @@ class TestSpecBaseline(Base):
         self.assertEqual(rc.render_card(card), text)
 
 
+class TestContractFields(Base):
+    def _text(self):
+        return (
+            "# T-901: 合同字段测试\n\n"
+            "**服务**: demo\n\n"
+            "**Spec引用**: openspec/spec.md\n\n"
+            f"**Spec 基线**: openspec/spec.md @ {'c' * 64}\n\n"
+            "**证据等级**: E1\n"
+        )
+
+    def _assert_schema_contract_arrays(self):
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        props = schema["properties"]["frontmatter"]["properties"]
+        for key in ("in_scope", "out_of_scope", "verify"):
+            self.assertEqual(props[key]["type"], "array")
+            self.assertEqual(props[key]["items"], {"type": "string"})
+            self.assertNotIn("required", props[key])
+
+    def test_schema_contract_arrays_are_optional(self):
+        self._assert_schema_contract_arrays()
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        self.assertNotIn("in_scope", schema["required"])
+        self.assertNotIn("out_of_scope", schema["required"])
+        self.assertNotIn("verify", schema["required"])
+
+    def test_parse_and_render_contract_lines_are_byte_exact(self):
+        text = self._text().replace(
+            "**证据等级**: E1\n",
+            "**In Scope**: a.py, b.py\n"
+            "**Out of Scope**: x.py\n"
+            "**Verify**: pytest -q, make check\n\n"
+            "**证据等级**: E1\n",
+        )
+        card = rc.parse_card(text, "T-901.md")
+        self.assertEqual(card["frontmatter"]["in_scope"], ["a.py", "b.py"])
+        self.assertEqual(card["frontmatter"]["out_of_scope"], ["x.py"])
+        self.assertEqual(card["frontmatter"]["verify"], ["pytest -q", "make check"])
+        self.assertEqual(rc.render_card(card), text)
+
+    def test_render_injects_contract_lines_after_spec_baseline(self):
+        card = rc.parse_card(self._text(), "T-901.md")
+        card["frontmatter"] = {
+            "in_scope": ["a.py", "b.py"],
+            "out_of_scope": ["x.py"],
+            "verify": ["pytest -q"],
+        }
+        rendered = rc.render_card(card)
+        baseline = rendered.index("**Spec 基线**:")
+        in_scope = rendered.index("**In Scope**: a.py, b.py")
+        out_scope = rendered.index("**Out of Scope**: x.py")
+        verify = rendered.index("**Verify**: pytest -q")
+        evidence = rendered.index("**证据等级**:")
+        self.assertLess(baseline, in_scope)
+        self.assertLess(in_scope, out_scope)
+        self.assertLess(out_scope, verify)
+        self.assertLess(verify, evidence)
+
+    def test_no_contract_fields_is_unchanged(self):
+        text = self._text()
+        card = rc.parse_card(text, "T-901.md")
+        self.assertNotIn("in_scope", card.get("frontmatter") or {})
+        self.assertEqual(rc.render_card(card), text)
+
+
 class TestNonCard(Base):
     def test_non_card_rejected(self):
         with tempfile.TemporaryDirectory() as d:
