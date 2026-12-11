@@ -61,7 +61,7 @@ class TestSemantics(_Base):
     def test_missing_result_warns(self):
         card = {
             "acceptance_criteria": [_crit("alpha"), _crit("beta")],
-            "acceptance_results": [_res("alpha", "passed")],
+            "acceptance_results": [_res("alpha", "passed", "pytest cli/tests ok")],
             "stats": {"code_work_pending": 1},
         }
         self._write_json_card("T-101", card)
@@ -86,7 +86,7 @@ class TestSemantics(_Base):
 
     def test_code_complete_but_pending_warns(self):
         card = {
-            "acceptance_criteria": [_crit("alpha")],
+            "acceptance_criteria": [_crit("alpha", True)],
             "acceptance_results": [_res("alpha", "pending")],
             "stats": {"code_work_pending": 0},
         }
@@ -99,7 +99,7 @@ class TestSemantics(_Base):
     def test_compliant_card_is_clean(self):
         card = {
             "acceptance_criteria": [_crit("alpha", True), _crit("beta", True)],
-            "acceptance_results": [_res("alpha", "passed"), _res("beta", "passed")],
+            "acceptance_results": [_res("alpha", "passed", "见 pytest 输出"), _res("beta", "passed", "见 check 输出")],
             "stats": {"code_work_pending": 0},
         }
         self._write_json_card("T-104", card)
@@ -113,6 +113,49 @@ class TestSemantics(_Base):
         c = self._check()
         self.assertEqual([], c.errors)
         self.assertEqual([], c.warnings)
+
+    def test_passed_without_evidence_warns(self):
+        card = {
+            "acceptance_criteria": [_crit("alpha", True)],
+            "acceptance_results": [_res("alpha", "passed", "   ")],
+            "stats": {"code_work_pending": 0},
+        }
+        self._write_json_card("T-107", card)
+        c = self._check()
+        self.assertEqual([], c.errors)
+        self.assertEqual(1, len(c.warnings), c.warnings)
+        self.assertIn("passed 缺证据", c.warnings[0])
+        self.assertIn("alpha", c.warnings[0])
+
+    def test_code_complete_but_acceptance_unchecked_warns(self):
+        card = {
+            "acceptance_criteria": [_crit("alpha", False), _crit("beta", True)],
+            "acceptance_results": [
+                _res("alpha", "passed", "证据A"), _res("beta", "passed", "证据B"),
+            ],
+            "stats": {"code_work_pending": 0},
+        }
+        self._write_json_card("T-108", card)
+        c = self._check()
+        self.assertEqual([], c.errors)
+        self.assertEqual(1, len(c.warnings), c.warnings)
+        self.assertIn("未勾选", c.warnings[0])
+        self.assertIn("alpha", c.warnings[0])
+
+    def test_completion_definition_all_checked_but_unchecked_warns(self):
+        card = {
+            "acceptance_criteria": [_crit("alpha", False)],
+            "acceptance_results": [_res("alpha", "passed", "证据")],
+            "completion_definition": [
+                {"checked": True, "text": "- [x] done", "desc": "done", "axis": "Code Work"},
+            ],
+            "stats": {"code_work_pending": 4},  # 用 completion_definition 全勾判定代码完成
+        }
+        self._write_json_card("T-109", card)
+        c = self._check()
+        self.assertEqual([], c.errors)
+        self.assertEqual(1, len(c.warnings), c.warnings)
+        self.assertIn("未勾选", c.warnings[0])
 
     def test_bad_json_warns_not_crashes(self):
         (self.cards / "T-106.json").write_text("{not json", encoding="utf-8")

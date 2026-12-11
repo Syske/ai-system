@@ -183,6 +183,39 @@ def check_acceptance_evidence(c, root=None):
                 + "；".join(x for x in non_passed if x)
             )
 
+        # 4) passed 必须带非空 evidence（t90）
+        missing_evidence = [
+            str(r.get("criterion") or "").strip()
+            for r in results
+            if isinstance(r, dict)
+            and r.get("status") == "passed"
+            and not str(r.get("evidence") or "").strip()
+        ]
+        if missing_evidence:
+            c.warn(
+                f"acceptance_evidence: 卡 {label} 有 {len(missing_evidence)} 条 status=passed "
+                f"但 evidence 为空/纯空白（passed 缺证据）: "
+                + "；".join(x for x in missing_evidence if x)
+            )
+
+        # 5) 代码完成但验收未勾选（t90）：completion_definition 全勾 或 code_work_pending==0
+        completion = card.get("completion_definition")
+        code_done = code_pending == 0
+        if not code_done and isinstance(completion, list) and completion:
+            code_done = all(
+                isinstance(it, dict) and it.get("checked") is True for it in completion
+            )
+        unchecked = [
+            str((it.get("desc") or it.get("text") or "")).strip()
+            for it in criteria
+            if isinstance(it, dict) and it.get("checked") is False
+        ]
+        if code_done and unchecked:
+            c.warn(
+                f"acceptance_evidence: 卡 {label} 代码工作已完成但仍有 {len(unchecked)} 条"
+                f"验收标准未勾选: " + "；".join(x for x in unchecked if x)
+            )
+
     info = (
         f"acceptance_evidence: 已校验 {checked} 张带 acceptance_results 的卡；"
         f"{skipped_no_results} 张无 acceptance_results 跳过"
