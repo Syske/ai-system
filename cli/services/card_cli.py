@@ -70,6 +70,16 @@ def build_parser():
                       help="整列表替换 out_of_scope（可重复；未传不改）")
     edit.add_argument("--verify", action="append", metavar="CMD",
                       help="整列表替换 verify（可重复；未传不改）")
+    acceptance = edit.add_mutually_exclusive_group()
+    acceptance.add_argument(
+        "--acceptance-result", dest="acceptance_results", action="append",
+        metavar="CRITERION|STATUS|EVIDENCE",
+        help="整组替换验收结果（可重复；status ∈ passed/failed/pending，evidence 可为空）",
+    )
+    acceptance.add_argument(
+        "--clear-acceptance-results", action="store_true",
+        help="清空所有验收结果（删除 acceptance_results 与 md 段）",
+    )
     edit.add_argument("--project", help="按 T-001 查找时使用")
     edit.add_argument("--change", help="按 T-001 查找时使用")
     _add_workspace(edit)
@@ -138,6 +148,8 @@ def main(argv=None):
                 in_scope=args.in_scope,
                 out_of_scope=args.out_of_scope,
                 verify=args.verify,
+                acceptance_results=args.acceptance_results,
+                clear_acceptance_results=args.clear_acceptance_results,
             )
             print(f"✓ {json_path}")
             print(f"✓ {md_path}")

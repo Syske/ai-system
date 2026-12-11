@@ -48,6 +48,20 @@
       },
       "additionalProperties": true
     },
+    "acceptance_results": {
+      "type": "array",
+      "description": "结构化验收结果：criterion→status→evidence 的可选载体；仅作记录与渲染，不在此层判定（旧卡无此字段合法）",
+      "items": {
+        "type": "object",
+        "required": ["criterion", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {"type": "string", "description": "验收标准原文/标识"},
+          "status": {"type": "string", "enum": ["passed", "failed", "pending"], "description": "验收状态"},
+          "evidence": {"type": "string", "description": "支撑该状态的证据（可选）"}
+        }
+      }
+    },
     "blocks": {
       "type": "array",
       "description": "有序行块，一项对应 md 的一行；text 为该行精确文本（含缩进/尾随空格）。render = blocks[].text 以 \\n 连接，故与原文逐字节一致。",

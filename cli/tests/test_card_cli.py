@@ -285,6 +285,69 @@ class CardCliTest(unittest.TestCase):
         self.assertEqual(md_path.read_text(encoding="utf-8"), original_md)
         self.assertNotIn("in_scope", card_store.read_card(json_path)["frontmatter"] or {})
 
+    def test_edit_acceptance_results_replace_whole_group_and_show(self):
+        _, json_path, md_path = self._new(card_id="T-030")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = card_cli.main([
+                "edit", str(json_path),
+                "--acceptance-result", "验收项A|passed|pytest 证明",
+                "--acceptance-result", "验收项B|pending|",
+            ])
+        self.assertEqual(code, 0, out.getvalue())
+        card = card_store.read_card(json_path)
+        self.assertEqual(card["acceptance_results"], [
+            {"criterion": "验收项A", "status": "passed", "evidence": "pytest 证明"},
+            {"criterion": "验收项B", "status": "pending", "evidence": ""},
+        ])
+        md = md_path.read_text(encoding="utf-8")
+        self.assertIn("**验收结果**:", md)
+        self.assertIn("- 验收项A — passed；证据：pytest 证明", md)
+        self.assertLess(md.index("**验收标准**:"), md.index("**验收结果**:"))
+
+        # 整组替换：只留下新的一条
+        self.assertEqual(card_cli.main([
+            "edit", str(json_path),
+            "--acceptance-result", "验收项C|failed|证据含|竖线",
+        ]), 0)
+        card = card_store.read_card(json_path)
+        self.assertEqual(card["acceptance_results"], [
+            {"criterion": "验收项C", "status": "failed", "evidence": "证据含|竖线"},
+        ])
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(card_cli.main(["show", str(json_path)]), 0)
+        shown = json.loads(out.getvalue())
+        self.assertEqual(shown["acceptance_results"][0]["criterion"], "验收项C")
+
+        # clear 删除段与顶层字段
+        self.assertEqual(card_cli.main([
+            "edit", str(json_path), "--clear-acceptance-results",
+        ]), 0)
+        self.assertNotIn("acceptance_results", card_store.read_card(json_path))
+        self.assertNotIn("**验收结果**:", md_path.read_text(encoding="utf-8"))
+
+    def test_acceptance_result_help_and_invalid_values_fail_safe(self):
+        parser = card_cli.build_parser()
+        subparsers = next(a for a in parser._actions if a.dest == "command")
+        edit_help = subparsers.choices["edit"].format_help()
+        self.assertIn("--acceptance-result", edit_help)
+        self.assertIn("--clear-acceptance-results", edit_help)
+
+        _, json_path, md_path = self._new(card_id="T-031")
+        original = md_path.read_text(encoding="utf-8")
+        for bad in ("验收项A|unknown|证据", "缺少分隔符"):
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                code = card_cli.main([
+                    "edit", str(json_path), "--acceptance-result", bad,
+                ])
+            self.assertEqual(code, 2, bad)
+            self.assertIn("acceptance-result", stderr.getvalue())
+            self.assertEqual(md_path.read_text(encoding="utf-8"), original)
+            self.assertFalse(card_store.read_card(json_path).get("acceptance_results"))
+
     def _spec(self, content="spec-v1\n"):
         path = self.workspace / "openspec" / "spec.md"
         path.parent.mkdir(parents=True, exist_ok=True)

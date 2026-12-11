@@ -242,6 +242,61 @@ class TestContractFields(Base):
         self.assertEqual(rc.render_card(card), text)
 
 
+class TestAcceptanceResults(Base):
+    def _text(self, results_section=""):
+        return (
+            "# T-902: 验收结果测试\n\n"
+            "**服务**: demo\n\n"
+            "**验收标准**:\n"
+            "- [ ] Given demo When 执行 Then 通过\n\n"
+            f"{results_section}"
+            "**证据等级**: E2\n"
+        )
+
+    def test_schema_acceptance_results_optional_object_array(self):
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        prop = schema["properties"]["acceptance_results"]
+        self.assertEqual(prop["type"], "array")
+        item = prop["items"]
+        self.assertEqual(item["required"], ["criterion", "status"])
+        self.assertEqual(item["properties"]["status"]["enum"],
+                         ["passed", "failed", "pending"])
+        self.assertEqual(item["properties"]["criterion"]["type"], "string")
+        self.assertEqual(item["properties"]["evidence"]["type"], "string")
+        self.assertNotIn("acceptance_results", schema["required"])
+
+    def test_parse_and_render_acceptance_results_byte_exact(self):
+        section = (
+            "**验收结果**:\n"
+            "- 验收项A — passed；证据：pytest 输出\n"
+            "- 验收项B — pending；证据：\n\n"
+        )
+        text = self._text(section)
+        card = rc.parse_card(text, "T-902.md")
+        self.assertEqual(card["acceptance_results"], [
+            {"criterion": "验收项A", "status": "passed", "evidence": "pytest 输出"},
+            {"criterion": "验收项B", "status": "pending", "evidence": ""},
+        ])
+        self.assertEqual(rc.render_card(card), text)
+
+    def test_render_injects_acceptance_results_only_when_present(self):
+        card = rc.parse_card(self._text(), "T-902.md")
+        self.assertEqual(card["acceptance_results"], [])
+        self.assertEqual(rc.render_card(card), self._text())
+
+        card["acceptance_results"] = [
+            {"criterion": "验收项A", "status": "passed", "evidence": "ok"},
+        ]
+        rendered = rc.render_card(card)
+        self.assertIn("**验收结果**:", rendered)
+        self.assertIn("- 验收项A — passed；证据：ok", rendered)
+        criteria = rendered.index("**验收标准**:")
+        results = rendered.index("**验收结果**:")
+        evidence = rendered.index("**证据等级**:")
+        self.assertLess(criteria, results)
+        self.assertLess(results, evidence)
+
+
 class TestNonCard(Base):
     def test_non_card_rejected(self):
         with tempfile.TemporaryDirectory() as d:

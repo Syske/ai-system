@@ -97,6 +97,56 @@ def _contract_anchor_index(texts):
     return title
 
 
+ACCEPTANCE_RESULTS_LABEL = "验收结果"
+ACCEPTANCE_STATUSES = ("passed", "failed", "pending")
+ACCEPTANCE_RESULT_LINE = re.compile(
+    r"^[ \t]*[-*][ \t]+(?P<criterion>.+?)\s+—\s+"
+    r"(?P<status>passed|failed|pending)(?:；证据：(?P<evidence>.*))?\s*$"
+)
+
+
+def _acceptance_result_line(item):
+    """把一条验收结果渲染为固定行：`- criterion — status；证据：evidence`。"""
+
+    criterion = str(item.get("criterion", "")).strip()
+    status = str(item.get("status", "")).strip()
+    evidence = str(item.get("evidence") or "").strip()
+    return f"- {criterion} — {status}；证据：{evidence}"
+
+
+def _parse_acceptance_result_line(text):
+    """解析固定验收结果行；不合法返回 None。"""
+
+    match = ACCEPTANCE_RESULT_LINE.match(text or "")
+    if not match:
+        return None
+    return {
+        "criterion": match.group("criterion").strip(),
+        "status": match.group("status"),
+        "evidence": (match.group("evidence") or "").strip(),
+    }
+
+
+def _acceptance_anchor_index(texts):
+    """验收结果段插入点：紧随 `**验收标准**` 小节之后；否则文末。"""
+
+    acceptance_idx = next(
+        (i for i, text in enumerate(texts)
+         if text.lstrip().startswith("**验收标准**")),
+        None,
+    )
+    if acceptance_idx is None:
+        return len(texts)
+    index = acceptance_idx + 1
+    while index < len(texts):
+        stripped = texts[index].lstrip()
+        if stripped.startswith("#") or (
+                stripped.startswith("**") and FIELD_LINE.match(texts[index])):
+            break
+        index += 1
+    return index
+
+
 
 def _spec_baseline_from_value(value):
     """把 `**Spec 基线**` 字段值解析为 spec_baseline 对象；不合法返回 None。"""
@@ -311,6 +361,7 @@ def parse_card(text, source_path=None):
         "completion_definition": [],
         "external_actions": [],
         "acceptance_criteria": [],
+        "acceptance_results": [],
         "quality_checklist": [],
         "baseline_branch_point": None,
         "evidence_level": None,
@@ -385,6 +436,26 @@ def parse_card(text, source_path=None):
                 fm = {}
                 card["frontmatter"] = fm
             fm[CONTRACT_LABEL_TO_KEY[key.strip()]] = _parse_contract_list(field["value"])
+
+    # —— 验收结果段：**验收结果**: 后的固定 bullet 行 ——
+    for i, block in enumerate(blocks):
+        if block.get("kind") != "field" or block.get("key", "").strip() != ACCEPTANCE_RESULTS_LABEL:
+            continue
+        results = []
+        j = i + 1
+        while j < n:
+            candidate = blocks[j]
+            if candidate["kind"] in ("blank", "comment"):
+                j += 1
+                continue
+            if candidate["kind"] not in ("bullet", "item", "text"):
+                break
+            parsed = _parse_acceptance_result_line(candidate["text"])
+            if parsed is not None:
+                results.append(parsed)
+            j += 1
+        card["acceptance_results"] = results
+        break
 
     # —— 轴 → 完成定义 / 外部动作 ——
     for field in card["fields"]:
@@ -509,6 +580,27 @@ def render_card(card):
         baseline_idx = _contract_anchor_index(texts)
         for offset, contract_line in enumerate(contract_lines):
             texts.insert(baseline_idx + 1 + offset, contract_line)
+
+    # 结构化验收结果：只在顶层 acceptance_results 有值、且 blocks 尚无该段时补渲染。
+    results = card.get("acceptance_results")
+    if isinstance(results, list) and results and not any(
+            t.lstrip().startswith(f"**{ACCEPTANCE_RESULTS_LABEL}**") for t in texts):
+        result_lines = [
+            _acceptance_result_line(item)
+            for item in results
+            if isinstance(item, dict) and item.get("criterion") and item.get("status")
+        ]
+        if result_lines:
+            section = [f"**{ACCEPTANCE_RESULTS_LABEL}**:"] + result_lines
+            anchor = _acceptance_anchor_index(texts)
+            if anchor >= len(texts):
+                if texts and texts[-1].strip():
+                    section = [""] + section
+                texts.extend(section)
+            else:
+                if texts[anchor].strip():
+                    section = section + [""]
+                texts[anchor:anchor] = section
     return "\n".join(texts)
 
 

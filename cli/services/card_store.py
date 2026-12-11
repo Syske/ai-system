@@ -283,6 +283,80 @@ def _set_contract_fields(card, in_scope=None, out_of_scope=None, verify=None):
     return True
 
 
+_ACCEPTANCE_STATUSES = ("passed", "failed", "pending")
+
+
+def _parse_acceptance_result_arg(value):
+    """解析 `criterion|status|evidence`；坏格式/坏 status 抛 CardStoreError。"""
+
+    text = str(value or "").strip()
+    parts = text.split("|", 2)
+    if len(parts) != 3:
+        raise CardStoreError(
+            '--acceptance-result 需要 "criterion|status|evidence": %r' % (value,)
+        )
+    criterion, status, evidence = (part.strip() for part in parts)
+    if not criterion:
+        raise CardStoreError("--acceptance-result 的 criterion 不能为空")
+    status = status.lower()
+    if status not in _ACCEPTANCE_STATUSES:
+        raise CardStoreError(
+            '--acceptance-result 的 status 必须是 passed/failed/pending: %r' % (status,)
+        )
+    return {"criterion": criterion, "status": status, "evidence": evidence}
+
+
+def _set_acceptance_results(card, raw_results=None, clear=False):
+    """写入/替换/清空顶层 acceptance_results，并同步 `**验收结果**` 段。"""
+    if raw_results is None and not clear:
+        return False
+    results = [] if clear else [_parse_acceptance_result_arg(item) for item in raw_results]
+
+    render = render_module()
+    blocks = card.get("blocks", [])
+    label = render.ACCEPTANCE_RESULTS_LABEL
+    start = next(
+        (i for i, block in enumerate(blocks)
+         if block.get("kind") == "field" and block.get("key", "").strip() == label),
+        None,
+    )
+    if start is not None:
+        end = start + 1
+        while end < len(blocks) and blocks[end].get("kind") in ("bullet", "item", "text"):
+            end += 1
+        del blocks[start:end]
+        if not results and start > 0 and start < len(blocks):
+            if blocks[start - 1].get("kind") == "blank" and blocks[start].get("kind") == "blank":
+                del blocks[start]
+
+    if results:
+        section = [{
+            "kind": "field", "key": label, "sep": ":",
+            "value": "", "text": f"**{label}**:", "line": 1,
+        }]
+        section.extend({
+            "kind": "bullet", "text": render._acceptance_result_line(item), "line": 1,
+        } for item in results)
+        anchor = render._acceptance_anchor_index([block.get("text", "") for block in blocks])
+        if anchor >= len(blocks):
+            if blocks and blocks[-1].get("kind") != "blank":
+                section.insert(0, {"kind": "blank", "text": "", "line": 1})
+            blocks.extend(section)
+        else:
+            if blocks[anchor].get("kind") != "blank":
+                section.append({"kind": "blank", "text": "", "line": 1})
+            blocks[anchor:anchor] = section
+        for offset, block in enumerate(blocks):
+            block["line"] = offset + 1
+
+    card["blocks"] = blocks
+    if results:
+        card["acceptance_results"] = results
+    else:
+        card.pop("acceptance_results", None)
+    return True
+
+
 def generated_card_md(card_id, title, project, change=None, service=None,
                       description=None, spec=None):
     """生成新卡的初始 markdown；随后立即 parse 成 JSON，md 仅作为首次渲染物。"""
@@ -455,7 +529,8 @@ def _set_field(card, key, value):
 
 
 def edit_card(json_path, title=None, sets=None, spec=None, in_scope=None,
-              out_of_scope=None, verify=None):
+              out_of_scope=None, verify=None, acceptance_results=None,
+              clear_acceptance_results=False):
     card = read_card(json_path)
     validate_ir(card)
     changed = False
@@ -473,8 +548,14 @@ def edit_card(json_path, title=None, sets=None, spec=None, in_scope=None,
         changed = True
     if _set_contract_fields(card, in_scope=in_scope, out_of_scope=out_of_scope, verify=verify):
         changed = True
+    if _set_acceptance_results(
+            card, raw_results=acceptance_results, clear=clear_acceptance_results):
+        changed = True
     if not changed:
-        raise CardStoreError("edit 至少需要 --title / --set / --spec / --in-scope / --out-of-scope / --verify")
+        raise CardStoreError(
+            "edit 至少需要 --title / --set / --spec / --in-scope / --out-of-scope "
+            "/ --verify / --acceptance-result / --clear-acceptance-results"
+        )
     md_path = Path(json_path).with_suffix(".md")
     write_card(card, json_path, md_path)
     return card, Path(json_path), md_path

@@ -2,7 +2,8 @@
 """P112 check.py scope 分层契约测试（Repository / Environment）。
 
 覆盖：
-- 42 条检查无遗漏、无重复；4 条混合检查各拆成 repo / environment 两腿；
+- 注册表一致性（名唯一、change ⊆ entries、每条至少一腿）由 check_registry 派生校验，无硬编码个数；
+- 4 条混合检查各拆成 repo / environment 两腿；
 - scope 选择与默认 all 兼容、非法 scope 拒绝、`--lane` 兼容别名；
 - SKIP 语义：不计 error/warn、汇总行带 skipped、整层未执行必须明示；
 - cli_tests 的 repo / environment 模块计划：新模块默认进 repo，声明不陈旧，无静默排除；
@@ -32,6 +33,8 @@ from checks.issue_pointers import (  # noqa: E402
     check_issue_pointers_repo,
 )
 from checks.workflow import discover  # noqa: E402
+sys.path.insert(0, str(REPO / "cli" / "tests"))
+from check_registry import assert_registry_consistent, registry_problems  # noqa: E402
 
 
 def _run(scope, entries, profile="full"):
@@ -47,14 +50,13 @@ class TestRegistry(unittest.TestCase):
         self.workflows, self.commands = discover()
         self.entries = _entries(self.workflows, self.commands)
 
-    def test_42_items_are_covered(self):
-        self.assertEqual(42, len(self.entries))
-        names = [name for name, _ in self.entries]
-        self.assertEqual(42, len(set(names)), "检查条目名不得重复")
+    def test_registry_consistency(self):
+        # 派生校验：名唯一 + change ⊆ entries + 每条有腿；无魔法数字
+        assert_registry_consistent(self, self.entries)
 
     def test_repo_scope_covers_every_item(self):
         repo_names = [name for name, legs in self.entries if "repo" in legs]
-        self.assertEqual(42, len(repo_names))
+        self.assertEqual(len(self.entries), len(repo_names), "每条登记检查都应有 repo 腿")
 
     def test_environment_scope_is_only_the_four_split_checks(self):
         b_names = sorted(
@@ -388,6 +390,34 @@ class TestArgparseCompat(unittest.TestCase):
     def test_change_profile_rejects_environment_scope(self):
         out = self._run_cli("--profile=change", "--scope=environment")
         self.assertEqual(2, out.returncode, out.stderr[-400:])
+
+
+
+class TestRegistryDrift(unittest.TestCase):
+    """反例：伪造注册表的「多/少/重名」漂移，证明 check_registry 校验非恒真。"""
+
+    def test_extra_registered_name_detected(self):
+        problems = registry_problems(["a", "b", "c"], ["a", "b"], expected=["a", "b"])
+        self.assertTrue(any("多出" in p for p in problems), problems)
+
+    def test_missing_expected_name_detected(self):
+        problems = registry_problems(["a"], ["a"], expected=["a", "b"])
+        self.assertTrue(any("缺少" in p for p in problems), problems)
+
+    def test_hanging_change_name_detected(self):
+        problems = registry_problems(["a", "b"], ["a", "b", "ghost"])
+        self.assertTrue(any("悬挂" in p for p in problems), problems)
+
+    def test_duplicate_entry_name_detected(self):
+        problems = registry_problems(["a", "a"], ["a"])
+        self.assertTrue(any("重复" in p for p in problems), problems)
+
+    def test_duplicate_change_name_detected(self):
+        problems = registry_problems(["a"], ["a", "a"])
+        self.assertTrue(any("重名" in p for p in problems), problems)
+
+    def test_clean_fake_has_no_problems(self):
+        self.assertEqual([], registry_problems(["a", "b"], ["a"], expected=["a", "b"]))
 
 
 if __name__ == "__main__":

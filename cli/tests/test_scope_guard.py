@@ -2,7 +2,7 @@
 """t81 / P2 scope_guard 检查的语义分层测试。
 
 覆盖：
-  * 注册：scope_guard 进入 _entries() 与 CHANGE_CHECK_NAMES（共 42 条）；
+  * 注册：scope_guard 进入 _entries() 与 CHANGE_CHECK_NAMES（由 check_registry 派生校验，无硬编码计数）；
   * 越界改动 → 恰好 1 条 WARN（含卡 id + 越界路径），0 error；
   * 合规改动（在 in_scope 或在 out_of_scope 内）→ 0 WARN；
   * 无 in_scope 字段的卡 → 跳过、0 WARN 0 error（legacy / batch2 口径）；
@@ -25,6 +25,9 @@ sys.path.insert(0, str(REPO / "tools"))
 from checks import CHANGE_CHECK_NAMES, _entries  # noqa: E402
 from checks.base import Checker  # noqa: E402
 from checks.scope_guard import check_scope_guard  # noqa: E402
+sys.path.insert(0, str(REPO / "cli" / "tests"))
+from check_registry import assert_registry_consistent  # noqa: E402
+
 
 WS_YAML = """environment:
   repository_root: projects
@@ -167,10 +170,8 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("scope_guard", names)
         self.assertIn("scope_guard", CHANGE_CHECK_NAMES)
 
-    def test_entry_count_is_42(self):
-        names = [name for name, _ in _entries({}, {})]
-        self.assertEqual(42, len(names))
-        self.assertEqual(42, len(set(names)))
+    def test_registry_consistency(self):
+        assert_registry_consistent(self)
 
 
 if __name__ == "__main__":

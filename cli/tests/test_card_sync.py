@@ -2,7 +2,7 @@
 """t43 / P2-3′ 第③步：card_sync 检查的语义分层测试。
 
 覆盖：
-  * 注册：card_sync 进入 _entries() 与 CHANGE_CHECK_NAMES（共 42 条）；
+  * 注册：card_sync 进入 _entries() 与 CHANGE_CHECK_NAMES（由 check_registry 派生校验，无硬编码计数）；
   * JSON-backed 一致 → 静默（0 error / 0 warning）；
   * JSON-backed 手改 md 未回写 → ERROR（提示用 render-card 重渲染）；
   * 无 JSON 源的遗留卡 → 只 INFO 跳过，**不产生 error**；
@@ -26,6 +26,9 @@ sys.path.insert(0, str(REPO / "tools"))
 from checks import CHANGE_CHECK_NAMES, _entries  # noqa: E402
 from checks.base import Checker  # noqa: E402
 from checks.card_sync import check_card_sync, scan_md_cards, sidecar_for  # noqa: E402
+sys.path.insert(0, str(REPO / "cli" / "tests"))
+from check_registry import assert_registry_consistent  # noqa: E402
+
 
 
 def _load_render_card():
@@ -92,7 +95,7 @@ class TestRegistration(_Fixture):
         names = [name for name, _ in _entries({}, {})]
         self.assertIn("card_sync", names)
         self.assertIn("card_sync", CHANGE_CHECK_NAMES)
-        self.assertEqual(42, len(names))
+        assert_registry_consistent(self)
 
 
 class TestSemantics(_Fixture):
