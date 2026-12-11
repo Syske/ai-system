@@ -15,7 +15,24 @@
     "schema_version": {"const": 1, "description": "IR 版本，当前固定 1"},
     "source_path": {"type": ["string", "null"], "description": "解析来源 md 路径（渲染不依赖它）"},
     "title": {"type": ["string", "null"], "description": "首个一级标题的文本（去 `# ` 前缀）；无则 null"},
-    "frontmatter": {"type": ["object", "null"], "description": "文件以 `---` 开头时解析出的 YAML 键值（朴素解析，仅供消费；渲染用 blocks 原文）"},
+    "frontmatter": {
+      "type": ["object", "null"],
+      "description": "文件以 `---` 开头时解析出的 YAML 键值（朴素解析，仅供消费；渲染用 blocks 原文）；也可承载卡片级冻结元数据 `spec_baseline`",
+      "properties": {
+        "spec_baseline": {
+          "type": "object",
+          "description": "spec 冻结基线：卡片生成/重算时记录 spec 的相对路径与原始字节 sha256，用于机检 spec 变更是否使卡失效；旧卡无此字段合法。",
+          "required": ["path", "sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "path": {"type": "string", "minLength": 1, "description": "相对仓库根的 spec 路径（POSIX 分隔符）"},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "spec 文件原始字节的 SHA-256（64 位小写十六进制）"},
+            "frozen_at": {"type": "string", "description": "冻结时间（可选；缺省时不渲染括号）"}
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "blocks": {
       "type": "array",
       "description": "有序行块，一项对应 md 的一行；text 为该行精确文本（含缩进/尾随空格）。render = blocks[].text 以 \\n 连接，故与原文逐字节一致。",

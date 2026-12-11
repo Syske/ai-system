@@ -7,6 +7,7 @@ render-card.py，避免出现第二套卡片格式实现。
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -143,13 +144,86 @@ def allocate_card_id(cards_dir, requested=None):
     return f"T-{max(used, default=0) + 1:03d}"
 
 
+def spec_baseline_metadata(spec_path):
+    """计算 spec 冻结基线：相对仓库根路径 + 原始字节 sha256。"""
+    path = Path(spec_path).expanduser()
+    if not path.is_file():
+        raise CardStoreError(f"spec 文件不存在: {spec_path}")
+    resolved = path.resolve()
+    try:
+        relative = os.path.relpath(resolved, REPO)
+    except ValueError:
+        relative = str(resolved)
+    return {
+        "path": Path(relative).as_posix(),
+        "sha256": hashlib.sha256(resolved.read_bytes()).hexdigest(),
+    }
+
+
+def _set_spec_baseline(card, spec_path):
+    """把 spec_baseline 写入卡片 IR：frontmatter 元数据 + `**Spec引用**` 下一行。"""
+    metadata = spec_baseline_metadata(spec_path)
+    frontmatter = card.get("frontmatter")
+    if not isinstance(frontmatter, dict):
+        frontmatter = {}
+    frontmatter["spec_baseline"] = metadata
+    card["frontmatter"] = frontmatter
+
+    render = render_module()
+    line_text = render._spec_baseline_line(metadata)
+    blocks = card.get("blocks", [])
+
+    existing = next(
+        (i for i, block in enumerate(blocks)
+         if str(block.get("text", "")).lstrip().startswith("**Spec 基线**")),
+        None,
+    )
+    if existing is not None:
+        block = blocks[existing]
+        block["text"] = line_text
+        block["kind"] = "field"
+        block["key"] = "Spec 基线"
+        block["sep"] = ":"
+        block["value"] = line_text.split(":", 1)[1]
+        return card
+
+    ref_index = next(
+        (i for i, block in enumerate(blocks)
+         if str(block.get("text", "")).lstrip().startswith("**Spec引用**")),
+        None,
+    )
+    if ref_index is None:
+        title_index = next(
+            (i for i, block in enumerate(blocks)
+             if str(block.get("text", "")).startswith("# ")),
+            -1,
+        )
+        ref_block = {
+            "kind": "field", "key": "Spec引用", "sep": ":",
+            "value": " " + metadata["path"],
+            "text": f"**Spec引用**: {metadata['path']}",
+            "line": title_index + 2,
+        }
+        blocks.insert(title_index + 1, ref_block)
+        ref_index = title_index + 1
+
+    baseline_block = {
+        "kind": "field", "key": "Spec 基线", "sep": ":",
+        "value": line_text.split(":", 1)[1],
+        "text": line_text, "line": ref_index + 2,
+    }
+    blocks.insert(ref_index + 1, baseline_block)
+    return card
+
+
 def generated_card_md(card_id, title, project, change=None, service=None,
-                      description=None):
+                      description=None, spec=None):
     """生成新卡的初始 markdown；随后立即 parse 成 JSON，md 仅作为首次渲染物。"""
 
     service = service or project
     change_line = f"- 归属: change {change}" if change else "- 归属: （未指定）"
     desc = description or title
+    spec_lines = [f"**Spec引用**: {spec}", ""] if spec else []
     return "\n".join(
         [
             f"# {card_id}: {title}",
@@ -164,6 +238,7 @@ def generated_card_md(card_id, title, project, change=None, service=None,
             change_line,
             "- 状态: ⛔ 未记录",
             "",
+            *spec_lines,
             "**证据等级**: E1",
             "",
             "**完成定义**（**Code Work 轴**）:",
@@ -245,9 +320,14 @@ def write_card(card, json_path, md_path=None):
 
 
 def new_card(project, title, change=None, card_id=None, service=None,
-             description=None, root=None, card_dir=None, force=False):
+             description=None, root=None, card_dir=None, force=False,
+             spec=None):
     if not title or not str(title).strip():
         raise CardStoreError("必须提供非空 --title")
+
+    spec_relative = None
+    if spec:
+        spec_relative = spec_baseline_metadata(spec)["path"]
 
     cards_dir = resolve_cards_dir(
         project=project,
@@ -270,8 +350,11 @@ def new_card(project, title, change=None, card_id=None, service=None,
         change=change,
         service=service,
         description=description,
+        spec=spec_relative,
     )
     card = md_to_card(text, md_path)
+    if spec:
+        _set_spec_baseline(card, spec)
     write_card(card, json_path, md_path)
     return card, json_path, md_path
 
@@ -303,7 +386,7 @@ def _set_field(card, key, value):
     raise CardStoreError(f"卡片没有字段 {key!r}")
 
 
-def edit_card(json_path, title=None, sets=None):
+def edit_card(json_path, title=None, sets=None, spec=None):
     card = read_card(json_path)
     validate_ir(card)
     changed = False
@@ -316,8 +399,11 @@ def edit_card(json_path, title=None, sets=None):
         key, value = assignment.split("=", 1)
         _set_field(card, key.strip(), value)
         changed = True
+    if spec is not None:
+        _set_spec_baseline(card, spec)
+        changed = True
     if not changed:
-        raise CardStoreError("edit 至少需要 --title 或 --set KEY=VALUE")
+        raise CardStoreError("edit 至少需要 --title 或 --set KEY=VALUE 或 --spec PATH")
     md_path = Path(json_path).with_suffix(".md")
     write_card(card, json_path, md_path)
     return card, Path(json_path), md_path
@@ -391,4 +477,45 @@ def list_cards(project=None, change=None, root=None, card_dir=None,
         if entry.get("error"):
             status = f" [ERROR: {entry['error']}]"
         lines.append(f"{entry['id']}\t{entry.get('title') or ''}{status}")
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+def list_stale(project=None, change=None, root=None, card_dir=None):
+    """列出 spec_baseline 已失效（mismatch）或 spec 文件缺失（missing）的卡。
+
+    输出固定 `card_id<TAB>path<TAB>status`，无 spec_baseline 的旧卡不计。
+    卡片目录不存在时输出 `no cards` 并返回空，不视为错误。
+    """
+    try:
+        cards_dir = resolve_cards_dir(
+            project=project, change=change, root=root, card_dir=card_dir
+        )
+    except CardStoreError:
+        return "no cards\n"
+    if not cards_dir.is_dir():
+        return "no cards\n"
+
+    lines = []
+    for json_path in sorted(cards_dir.glob("T-*.json")):
+        try:
+            card = read_card(json_path)
+        except CardStoreError:
+            continue
+        frontmatter = card.get("frontmatter")
+        baseline = frontmatter.get("spec_baseline") if isinstance(frontmatter, dict) else None
+        if not isinstance(baseline, dict):
+            continue
+        relative = str(baseline.get("path") or "").strip()
+        expected = str(baseline.get("sha256") or "").strip().lower()
+        if not relative or not expected:
+            continue
+        spec_path = Path(relative)
+        if not spec_path.is_absolute():
+            spec_path = REPO / spec_path
+        if not spec_path.is_file():
+            lines.append(f"{json_path.stem}\t{relative}\tmissing")
+            continue
+        actual = hashlib.sha256(spec_path.read_bytes()).hexdigest()
+        if actual != expected:
+            lines.append(f"{json_path.stem}\t{relative}\tmismatch")
     return "\n".join(lines) + ("\n" if lines else "")

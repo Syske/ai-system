@@ -60,6 +60,12 @@ it never omits risk or unresolved items.
   - Do not copy `<context>`, `<rules>`, `<project_context>` blocks into artifacts
   - They guide how you write, but should not appear in the output
 
+**流程纪律（spec 冻结与任务卡）**
+
+- spec 未冻结（无 version + 判据）不切卡；先补 spec，再生成/更新任务卡。
+- `spike` 卡是唯一例外，且卡片须标注「不承诺 spec 一致」。
+- develop 前置应运行 `aic card list --stale`（不在 runtime 硬接线）；任务卡的 `spec_baseline` 由 `aic card new/edit --spec` 写入。
+
 **Guardrails**
 - Create all artifacts required for implementation (per the schema's `apply.requires`)
 - Always read dependency artifacts before creating new ones

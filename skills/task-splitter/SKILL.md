@@ -12,6 +12,12 @@ artifact_target: project
 
 将已确认的 OpenSpec 规范和 `interop_contract.yml` 契约转化为**可独立执行、可验证、严格遵循契约约束**的原子开发任务（Task Card），并按服务依赖关系编排为全局有序的执行计划。Task Card 是主链 develop/dev-setup 的统一消费单位，必须与 `templates/prompts/tasks-template.md` 格式一致。
 
+## 流程纪律：spec 冻结门槛
+
+- **spec 未冻结（无 version + 判据）不切卡**；spec 变更后任务卡以 `spec_baseline` 机检失效。
+- `spike` 卡是唯一例外，且必须在卡上标注「不承诺 spec 一致」。
+- develop 前置应运行 `aic card list --stale`；不在 runtime 硬接线（由流程调用方自行执行）。
+
 ## 依赖
 
 | 依赖 | 说明 |

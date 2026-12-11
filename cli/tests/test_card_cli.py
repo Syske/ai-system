@@ -3,6 +3,7 @@
 
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -215,6 +216,157 @@ class CardCliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("校验失败", stderr.getvalue())
         self.assertEqual(md_path.read_text(encoding="utf-8"), original_md)
+
+    def _spec(self, content="spec-v1\n"):
+        path = self.workspace / "openspec" / "spec.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def _expected_sha(self, path):
+        import hashlib
+
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def test_new_with_spec_writes_baseline_after_spec_reference(self):
+        spec = self._spec("spec-v1\n")
+        _, json_path, md_path = card_store.new_card(
+            self.project, "带基线", change=self.change, card_id="T-010",
+            root=self.workspace, spec=str(spec),
+        )
+        card = card_store.read_card(json_path)
+        baseline = card["frontmatter"]["spec_baseline"]
+        expected_path = Path(os.path.relpath(spec.resolve(), card_store.REPO)).as_posix()
+        self.assertEqual(baseline["path"], expected_path)
+        self.assertFalse(os.path.isabs(baseline["path"]))
+        self.assertEqual(baseline["sha256"], self._expected_sha(spec))
+
+        md = md_path.read_text(encoding="utf-8")
+        self.assertIn(f"**Spec 基线**: {expected_path} @ {baseline['sha256']}", md)
+        ref = md.index("**Spec引用**:")
+        base = md.index("**Spec 基线**:")
+        self.assertLess(ref, base)
+        self.assertIn("\n", md[ref:base])
+
+    def test_new_without_spec_does_not_emit_baseline_field(self):
+        _, _, md_path = self._new()
+        md = md_path.read_text(encoding="utf-8")
+        self.assertNotIn("**Spec 基线**", md)
+        self.assertNotIn("**Spec引用**", md)
+
+    def test_edit_spec_recomputes_baseline_and_render_roundtrip(self):
+        spec = self._spec("v1\n")
+        _, json_path, md_path = self._new()
+        card, _, _ = card_store.edit_card(json_path, spec=str(spec))
+        first = self._expected_sha(spec)
+        self.assertEqual(card["frontmatter"]["spec_baseline"]["sha256"], first)
+        self.assertIn(first, md_path.read_text(encoding="utf-8"))
+
+        spec.write_text("v2\n", encoding="utf-8")
+        card, _, _ = card_store.edit_card(json_path, spec=str(spec))
+        self.assertEqual(card["frontmatter"]["spec_baseline"]["sha256"], self._expected_sha(spec))
+        self.assertIn(self._expected_sha(spec), md_path.read_text(encoding="utf-8"))
+
+    def test_list_stale_reports_missing_and_mismatch_but_skips_plain_cards(self):
+        spec = self._spec("v1\n")
+        card_store.new_card(
+            self.project, "带基线", change=self.change, card_id="T-011",
+            root=self.workspace, spec=str(spec),
+        )
+        self._new(title="无基线", card_id="T-012")
+
+        spec.unlink()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                card_cli.main([
+                    "list", "--stale", "--workspace", str(self.workspace),
+                    "--project", self.project, "--change", self.change,
+                ]),
+                0,
+            )
+        lines = out.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("T-011", lines[0])
+        self.assertTrue(lines[0].endswith("\tmissing"))
+        self.assertNotIn("T-012", out.getvalue())
+
+        spec.write_text("changed\n", encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                card_cli.main([
+                    "list", "--stale", "--workspace", str(self.workspace),
+                    "--project", self.project, "--change", self.change,
+                ]),
+                0,
+            )
+        self.assertIn("T-011", out.getvalue())
+        self.assertIn("\tmismatch", out.getvalue())
+
+    def test_list_stale_no_cards_directory_is_not_an_error(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = card_cli.main([
+                "list", "--stale", "--workspace", str(self.workspace),
+                "--project", "absent", "--change", "nope",
+            ])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.getvalue(), "no cards\n")
+
+    def test_spec_baseline_rendered_from_json_with_optional_frozen_at(self):
+        _, json_path, md_path = self._new()
+        card = card_store.read_card(json_path)
+        card["frontmatter"] = {
+            "spec_baseline": {
+                "path": "openspec/spec.md",
+                "sha256": "a" * 64,
+                "frozen_at": "2026-12-11T00:00:00Z",
+            }
+        }
+        json_path.write_text(json.dumps(card), encoding="utf-8")
+        card_store.write_card(card, json_path, md_path)
+        md = md_path.read_text(encoding="utf-8")
+        self.assertIn(
+            f"**Spec 基线**: openspec/spec.md @ {'a' * 64} (2026-12-11T00:00:00Z)",
+            md,
+        )
+
+    def test_missing_spec_file_exits_2_without_writing(self):
+        missing = self.workspace / "no-such-spec.md"
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = card_cli.main([
+                "new", "--workspace", str(self.workspace),
+                "--project", self.project, "--change", self.change,
+                "--title", "缺文件", "--id", "T-013", "--spec", str(missing),
+            ])
+        self.assertEqual(code, 2)
+        self.assertIn("spec 文件不存在", stderr.getvalue())
+        card_dir = self.workspace / self.project / "openspec" / "changes" / self.change / "tasks" / "cards"
+        self.assertFalse((card_dir / "T-013.json").exists())
+        self.assertFalse((card_dir / "T-013.md").exists())
+
+    def test_show_exposes_spec_baseline(self):
+        spec = self._spec("v-show\n")
+        card_store.new_card(
+            self.project, "展示基线", change=self.change, card_id="T-014",
+            root=self.workspace, spec=str(spec),
+        )
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                card_cli.main([
+                    "show", "T-014", "--workspace", str(self.workspace),
+                    "--project", self.project, "--change", self.change,
+                ]),
+                0,
+            )
+        shown = json.loads(out.getvalue())
+        self.assertEqual(
+            shown["frontmatter"]["spec_baseline"]["sha256"],
+            self._expected_sha(spec),
+        )
 
 
 if __name__ == "__main__":

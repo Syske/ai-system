@@ -44,6 +44,7 @@ def build_parser():
     new.add_argument("--id", dest="card_id", help="指定卡片 ID（默认自动取 max+1，如 T-001）")
     new.add_argument("--service", help="服务名（默认同 project）")
     new.add_argument("--description", help="完成定义/验收标准的首条描述")
+    new.add_argument("--spec", help="spec 文件路径：计算并写入 spec_baseline（相对仓库根 + sha256）")
     new.add_argument("--force", action="store_true", help="允许覆盖同 ID 既有文件")
     _add_workspace(new)
 
@@ -56,6 +57,7 @@ def build_parser():
     edit.add_argument("--title", help="替换一级标题")
     edit.add_argument("--set", dest="sets", action="append", metavar="KEY=VALUE",
                       help="替换顶层 **KEY**: 字段（可重复）")
+    edit.add_argument("--spec", help="spec 文件路径：重算并更新 spec_baseline（相对仓库根 + sha256）")
     edit.add_argument("--project", help="按 T-001 查找时使用")
     edit.add_argument("--change", help="按 T-001 查找时使用")
     _add_workspace(edit)
@@ -78,6 +80,7 @@ def build_parser():
     )
     lst.add_argument("--project", help="项目 ID / workspace 目录")
     lst.add_argument("--change", help="OpenSpec change ID")
+    lst.add_argument("--stale", action="store_true", help="只列 spec_baseline 不一致或 spec 文件缺失的卡")
     lst.add_argument("--json", action="store_true", help="输出 JSON 数组")
     _add_workspace(lst)
 
@@ -100,6 +103,7 @@ def main(argv=None):
                 root=args.workspace,
                 card_dir=args.card_dir,
                 force=args.force,
+                spec=args.spec,
             )
             print(f"✓ {json_path}")
             print(f"✓ {md_path}")
@@ -115,6 +119,7 @@ def main(argv=None):
                 ),
                 title=args.title,
                 sets=args.sets,
+                spec=args.spec,
             )
             print(f"✓ {json_path}")
             print(f"✓ {md_path}")
@@ -133,6 +138,16 @@ def main(argv=None):
             return 0
 
         if args.command == "list":
+            if args.stale:
+                sys.stdout.write(
+                    card_store.list_stale(
+                        project=args.project,
+                        change=args.change,
+                        root=args.workspace,
+                        card_dir=args.card_dir,
+                    )
+                )
+                return 0
             sys.stdout.write(
                 card_store.list_cards(
                     project=args.project,

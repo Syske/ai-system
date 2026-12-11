@@ -53,6 +53,40 @@ ITEM_LINE = re.compile(
 ITEM_ID = re.compile(r"\((?P<id>C-\d+)\)\s*\[(?P<type>[a-z-]+)\]\s*$")
 HEADING = re.compile(r"^(?P<hashes>#{1,6})[ \t]+(?P<text>.*)$")
 BULLET_LINE = re.compile(r"^[ \t]*[-*][ \t]+(?P<rest>.*)$")
+# spec 冻结基线：`**Spec 基线**: <path> @ <sha256> (<frozen_at>)`；frozen_at 可省略。
+SPEC_BASELINE_VALUE = re.compile(
+    r"^(?P<path>.+?)\s+@\s+(?P<sha256>[0-9a-fA-F]{64})(?:\s+\((?P<frozen_at>[^)]*)\))?\s*$"
+)
+
+
+def _spec_baseline_from_value(value):
+    """把 `**Spec 基线**` 字段值解析为 spec_baseline 对象；不合法返回 None。"""
+
+    m = SPEC_BASELINE_VALUE.match((value or "").strip())
+    if not m:
+        return None
+    data = {"path": m.group("path").strip(), "sha256": m.group("sha256").lower()}
+    frozen = m.group("frozen_at")
+    if frozen is not None and frozen.strip():
+        data["frozen_at"] = frozen.strip()
+    return data
+
+
+def _spec_baseline_line(spec_baseline):
+    """把 spec_baseline 对象渲染为固定 md 字段行；不完整返回 None。"""
+
+    if not isinstance(spec_baseline, dict):
+        return None
+    path = str(spec_baseline.get("path") or "").strip()
+    sha256 = str(spec_baseline.get("sha256") or "").strip()
+    if not path or not sha256:
+        return None
+    line = f"**Spec 基线**: {path} @ {sha256}"
+    frozen = spec_baseline.get("frozen_at")
+    if frozen not in (None, ""):
+        line += f" ({frozen})"
+    return line
+
 
 # 派生视图不采信的行块类型（注释/代码/frontmatter 内部不参与语义抽取）
 _NON_SEMANTIC = {
@@ -298,6 +332,14 @@ def parse_card(text, source_path=None):
                 field["_items"].append(_item_from_match(ITEM_LINE.match(nb["text"]), nb["line"], nb["text"]))
             j += 1
         card["fields"].append(field)
+        if key.strip() == "Spec 基线":
+            spec = _spec_baseline_from_value(field["value"])
+            if spec is not None:
+                fm = card.get("frontmatter")
+                if not isinstance(fm, dict):
+                    fm = {}
+                    card["frontmatter"] = fm
+                fm["spec_baseline"] = spec
 
     # —— 轴 → 完成定义 / 外部动作 ——
     for field in card["fields"]:
@@ -394,8 +436,22 @@ def parse_card(text, source_path=None):
 
 
 def render_card(card):
-    """把 IR 渲染回 md。以 \\n 连接每行精确文本 → 与 parse 的输入逐字节一致。"""
-    return "\n".join(b["text"] for b in card["blocks"])
+    """把 IR 渲染回 md。以 \\n 连接每行精确文本 → 与 parse 的输入逐字节一致。
+
+    兼容 JSON 原生卡：若 frontmatter.spec_baseline 存在但 blocks 里还没有对应
+    字段行（例如 CLI 刚写入 metadata），则在 `**Spec引用**` 后补一行；若 blocks
+    已含该行则原样输出，绝不重复。无 spec_baseline 的旧卡完全走原路径。
+    """
+    texts = [b["text"] for b in card["blocks"]]
+    fm = card.get("frontmatter")
+    spec_baseline = fm.get("spec_baseline") if isinstance(fm, dict) else None
+    line = _spec_baseline_line(spec_baseline)
+    if line is not None and not any(t.lstrip().startswith("**Spec 基线**") for t in texts):
+        idx = next((i for i, t in enumerate(texts) if t.lstrip().startswith("**Spec引用**")), None)
+        if idx is None:
+            idx = next((i for i, t in enumerate(texts) if t.startswith("# ")), -1)
+        texts.insert(idx + 1, line)
+    return "\n".join(texts)
 
 
 def is_card(path, text):
@@ -449,6 +505,24 @@ def validate_card(card, schema=None):
             errs.append(f"block[{i}].text 非字符串")
     if not isinstance(card.get("fields"), list):
         errs.append("fields 必须为数组")
+    fm = card.get("frontmatter")
+    if fm is not None:
+        if not isinstance(fm, dict):
+            errs.append("frontmatter 必须为对象或 null")
+        elif fm.get("spec_baseline") is not None:
+            sb = fm["spec_baseline"]
+            if not isinstance(sb, dict):
+                errs.append("frontmatter.spec_baseline 必须为对象")
+            else:
+                path = sb.get("path")
+                sha = sb.get("sha256")
+                if not isinstance(path, str) or not path.strip():
+                    errs.append("spec_baseline.path 必须为非空字符串")
+                if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+                    errs.append("spec_baseline.sha256 必须为 64 位小写十六进制")
+                frozen = sb.get("frozen_at")
+                if frozen is not None and not isinstance(frozen, str):
+                    errs.append("spec_baseline.frozen_at 必须为字符串")
     axes = card.get("axes")
     if not isinstance(axes, dict) or "code_work" not in axes or "external_work" not in axes:
         errs.append("axes 缺 code_work/external_work")

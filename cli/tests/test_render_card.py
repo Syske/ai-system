@@ -147,6 +147,37 @@ class TestRoundtrip(Base):
             self.assertEqual(rc.render_card(card), text, p)
 
 
+class TestSpecBaseline(Base):
+    def _card_text(self, baseline=""):
+        return (
+            "# T-900: 基线测试\n\n"
+            "**服务**: demo\n\n"
+            "**Spec引用**: openspec/spec.md\n\n"
+            f"{baseline}"
+            "**证据等级**: E1\n"
+        )
+
+    def test_parse_collects_baseline_and_render_is_byte_exact(self):
+        line = f"**Spec 基线**: openspec/spec.md @ {'b' * 64} (2026-12-11T00:00:00Z)\n\n"
+        text = self._card_text(line)
+        card = rc.parse_card(text, "T-900.md")
+        self.assertEqual(
+            card["frontmatter"]["spec_baseline"],
+            {
+                "path": "openspec/spec.md",
+                "sha256": "b" * 64,
+                "frozen_at": "2026-12-11T00:00:00Z",
+            },
+        )
+        self.assertEqual(rc.render_card(card), text)
+
+    def test_no_baseline_is_not_injected(self):
+        text = self._card_text()
+        card = rc.parse_card(text, "T-900.md")
+        self.assertNotIn("spec_baseline", card.get("frontmatter") or {})
+        self.assertEqual(rc.render_card(card), text)
+
+
 class TestNonCard(Base):
     def test_non_card_rejected(self):
         with tempfile.TemporaryDirectory() as d:

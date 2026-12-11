@@ -40,6 +40,9 @@
 
 **Spec引用**: {spec文件}
 
+**Spec 基线**: {spec 相对仓库根路径} @ {sha256} ({frozen_at，可省略})
+<!-- 可选字段：由 `aic card new --spec <文件>` 写入、`aic card edit --spec <文件>` 重算；路径相对仓库根，sha256 取 spec 原始字节。spec 未冻结（无 version+判据）不切卡，`spike` 卡是唯一例外且须标注「不承诺 spec 一致」；develop 前置应运行 `aic card list --stale`（不在 runtime 硬接线）。 -->
+
 **契约约束**:
 - {契约条目}
 
