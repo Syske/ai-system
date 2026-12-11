@@ -79,10 +79,18 @@ def check_spec_drift(c, root=None):
     md_cards = []
     json_cards = []
     for d in card_dirs:
+        md_stems = {p.stem for p in d.glob("*.md")}
         md_cards.extend(sorted(d.glob("*.md")))
         for j in sorted(d.glob("T-*.json")):
-            if not j.name.endswith(SIDECAR_SUFFIX):
-                json_cards.append(j)
+            if j.name.endswith(SIDECAR_SUFFIX):
+                continue
+            # 修法 (a)：`aic card new` 产物的 JSON 原生卡写作 `<card_id>.json`，
+            # 与渲染的 `<card_id>.md` 同 stem。同一张卡只评估一次——以 .md 当卡、
+            # .json 当源；若同目录已存在 `<stem>.md` 则跳过 `<id>.json`，避免
+            # 重复 WARN 与「带基线」计数虚高。仅 json（无 md）的卡仍在下方正常评估。
+            if j.stem in md_stems:
+                continue
+            json_cards.append(j)
     if not md_cards and not json_cards:
         c.skip("spec_drift", f"no task cards under {cards_glob_base}")
         return
@@ -125,12 +133,15 @@ def check_spec_drift(c, root=None):
     for md in md_cards:
         label = md.stem
         rel = _rel(md, workspace)
+        # JSON 源优先级：旁车 `<stem>.card.json` > card_store 原生 `<stem>.json` > md 内联字段
         sidecar = md.with_name(md.stem + SIDECAR_SUFFIX)
-        if sidecar.is_file():
+        native_json = md.with_name(md.stem + ".json")
+        source_json = sidecar if sidecar.is_file() else (native_json if native_json.is_file() else None)
+        if source_json is not None:
             try:
-                baseline = _baseline_from_json(sidecar)
+                baseline = _baseline_from_json(source_json)
             except Exception as exc:  # 坏 JSON 不得让 check.py 崩溃
-                c.warn(f"spec_drift: {rel} 的 JSON 源 {sidecar.name} 解析失败，跳过: {exc}")
+                c.warn(f"spec_drift: {rel} 的 JSON 源 {source_json.name} 解析失败，跳过: {exc}")
                 continue
         else:
             try:

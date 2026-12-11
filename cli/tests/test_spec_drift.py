@@ -130,6 +130,35 @@ class TestSemantics(_Base):
         self.assertTrue(any("T-007" in w and "已漂移" in w for w in c.warnings), c.warnings)
 
 
+class TestDeduplication(_Base):
+    """t78 / t77-F1 回归：同 stem 的 <id>.md + <id>.json 只评估一次。"""
+
+    def test_same_stem_md_and_json_warn_once(self):
+        # aic card new 产物：<id>.md 当卡、<id>.json 当源；基线不一致应恰好 1 条 WARN
+        self._write_card("T-008", "")  # md 本身无基线行
+        payload = {"frontmatter": {"spec_baseline": {"path": str(self.spec), "sha256": "c" * 64}}}
+        (self.cards / "T-008.json").write_text(json.dumps(payload), encoding="utf-8")
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            c = self._check()
+        self.assertEqual([], c.errors)
+        self.assertEqual(1, len(c.warnings), c.warnings)
+        self.assertIn("T-008", c.warnings[0])
+        # 「带基线」计数每卡一次（不因 md+json 各算一次而虚高）
+        self.assertIn("1 张带 spec_baseline", buf.getvalue())
+
+    def test_json_only_card_still_evaluated(self):
+        # 只有 .json 无 .md：仍正常评估、恰好 1 条 WARN
+        payload = {"frontmatter": {"spec_baseline": {"path": str(self.spec), "sha256": "d" * 64}}}
+        (self.cards / "T-009.json").write_text(json.dumps(payload), encoding="utf-8")
+        c = self._check()
+        self.assertEqual([], c.errors)
+        self.assertEqual(1, len(c.warnings), c.warnings)
+        self.assertIn("T-009", c.warnings[0])
+
+
 class TestSkips(_Base):
 
     def test_no_workspaces_dir_skips(self):
