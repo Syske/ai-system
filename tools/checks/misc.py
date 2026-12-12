@@ -2,6 +2,7 @@
 
 import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -480,6 +481,24 @@ def _test_module_plan(tests_dir):
     return repo, runtime, unclassified, stale
 
 
+def _nested_test_env():
+    """跑 cli/tests 子进程用的环境：剥离埋点变量（T11）。
+
+    嵌套执行的 `cli/tests` 是独立会话，其中的 `check.main()` 调用不属于外层
+    run；若继承 `AIC_RUN_JSONL`/`AIC_RUN_ID`，外层埋点会把它误记成"又一次
+    真实 check"（幻影 check_run：per_check={}、duration≈0），污染命中率。
+    剥离后嵌套测试零写入，`--stats` 只统计真实运行；测试自身仍可在干净的
+    环境下验证埋点行为（嵌套标记一并剥离）。
+    """
+
+    env = dict(os.environ)
+    # AIC_CHECK_INSTRUMENTED 也要清：嵌套测试自身会验证"有 env 时恰好 1 条"，
+    # 继承外层的嵌套标记会让这些验证被跳过（测试环境必须是干净起点）。
+    for key in ("AIC_RUN_JSONL", "AIC_RUN_ID", "AIC_CHECK_INSTRUMENTED"):
+        env.pop(key, None)
+    return env
+
+
 def check_cli_tests(c, selection="all"):
     """CLI service unit tests (C1 test base) must pass.
 
@@ -541,6 +560,7 @@ def check_cli_tests(c, selection="all"):
         text=True,
         timeout=180,
         cwd=str(ROOT),
+        env=_nested_test_env(),
     )
 
     out = result.stdout + result.stderr

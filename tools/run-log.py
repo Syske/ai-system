@@ -287,6 +287,150 @@ def _gate(args):
     return GATE_VERDICT_EXIT[verdict]
 
 
+# ---------------------------------------------------------------------------
+# check_run 事件：check.py 每完成一次执行追加 1 条，供 `check.py --stats` 聚合。
+#
+# `check_run` 尚未进入事实层事件枚举（cli/services/run_log.py:EVENT_TYPES，
+# 该文件不在本任务范围内），因此写入不经 `_event_line` 的枚举校验；但行形态、
+# 编码与落盘语义（单行、ensure_ascii=False、compact separators、flush+fsync）
+# 完全沿用 `run_log._append_event`，保持 run 日志的可追加、可逐行解析。
+# ---------------------------------------------------------------------------
+
+CHECK_RUN_EVENT = "check_run"
+
+
+def append_check_run(jsonl_path, run_id, payload, now=None):
+    """向 run 日志追加一条 `check_run` 事件，返回写入的 event dict。
+
+    只做单行追加：既有内容一律不改写。路径不可写 / 父目录缺失时抛 OSError，
+    JSON 可序列化失败时抛 TypeError —— 由调用方决定是否吞掉（check.py 只提示
+    到 stderr，不改变退出码）。
+    """
+    if not isinstance(payload, dict):
+        raise TypeError("event payload must be a dict")
+    if not isinstance(run_id, str) or not run_id.strip():
+        raise ValueError("run_id must be a non-empty string")
+    event = {
+        "type": CHECK_RUN_EVENT,
+        "ts": run_log._iso_now(now),
+        "run_id": run_id,
+        "certainty": "machine",
+        "payload": payload,
+    }
+    line = json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n"
+    with Path(jsonl_path).open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(line)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return event
+
+
+def read_jsonl_tolerant(path):
+    """读取单个 JSONL 文件 → (events, bad_lines)。
+
+    与 `run_log.read_events` 不同，这里**不抛错**：损坏的行只计数并跳过，让
+    `--stats` 在历史被截断/手改过的情况下仍可用。文件不可读同样只计 1 条坏行。
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return [], 1
+    events = []
+    bad = 0
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            bad += 1
+            continue
+        if not isinstance(event, dict):
+            bad += 1
+            continue
+        events.append(event)
+    return events, bad
+
+
+def _count(value):
+    """事件计数归一：只接受非负整数（bool 不算），其余按 0。"""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return 0
+    return value
+
+
+def aggregate_check_runs(paths):
+    """聚合若干 run 日志的 `check_run` 事件 → (per_check, meta)。
+
+    per_check[name] = {runs_seen, fired, warnings, errors, last_fired_at}
+    - runs_seen：出现过该检查的**不同 run** 数（同一 run 的重复事件只算一次）；
+    - fired：该检查 warn+error>0 的 run 数；
+    - warnings/errors：按 (run_id, name) 去重后的计数之和（同一 run 的重复事件
+      取 ts 较新者，避免重试写两次被重复计入）；
+    - last_fired_at：最近一次触发时的 ts（未触发为 None）。
+
+    meta = {files, events, runs, bad_lines}：files 为扫描的文件数，events 为认出
+    的 check_run 事件数（去重前），runs 为不同 run_id 数，bad_lines 为被跳过的
+    坏行/坏事件数。空历史 → ({}, files=N, events=0, runs=0, bad_lines=0)。
+    """
+    meta = {"files": 0, "events": 0, "runs": 0, "bad_lines": 0}
+    records = {}
+    run_ids = set()
+    for path in paths:
+        meta["files"] += 1
+        events, bad = read_jsonl_tolerant(path)
+        meta["bad_lines"] += bad
+        for event in events:
+            if event.get("type") != CHECK_RUN_EVENT:
+                continue
+            run_id = event.get("run_id")
+            payload = event.get("payload")
+            if (
+                not isinstance(run_id, str)
+                or not run_id.strip()
+                or not isinstance(payload, dict)
+                or not isinstance(payload.get("per_check"), dict)
+            ):
+                meta["bad_lines"] += 1
+                continue
+            meta["events"] += 1
+            run_ids.add(run_id)
+            ts = event.get("ts") if isinstance(event.get("ts"), str) else ""
+            for name, counts in payload["per_check"].items():
+                if not isinstance(name, str) or not isinstance(counts, dict):
+                    meta["bad_lines"] += 1
+                    continue
+                key = (run_id, name)
+                previous = records.get(key)
+                if previous is not None and previous["ts"] > ts:
+                    continue
+                records[key] = {
+                    "warn": _count(counts.get("warn")),
+                    "error": _count(counts.get("error")),
+                    "ts": ts,
+                }
+
+    per_check = {}
+    for (run_id, name), record in records.items():
+        row = per_check.setdefault(
+            name,
+            {"runs_seen": 0, "fired": 0, "warnings": 0, "errors": 0,
+             "last_fired_at": None},
+        )
+        row["runs_seen"] += 1
+        row["warnings"] += record["warn"]
+        row["errors"] += record["error"]
+        if record["warn"] + record["error"] > 0:
+            row["fired"] += 1
+            last = row["last_fired_at"]
+            if record["ts"] and (last is None or record["ts"] > last):
+                row["last_fired_at"] = record["ts"]
+
+    meta["runs"] = len(run_ids)
+    return per_check, meta
+
+
+# ---------------------------------------------------------------------------
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="run-log.py",

@@ -12,6 +12,7 @@
 """
 import contextlib
 import io
+import os
 import pathlib
 import subprocess
 import sys
@@ -35,6 +36,20 @@ from checks.issue_pointers import (  # noqa: E402
 from checks.workflow import discover  # noqa: E402
 sys.path.insert(0, str(REPO / "cli" / "tests"))
 from check_registry import assert_registry_consistent, registry_problems  # noqa: E402
+
+
+@contextlib.contextmanager
+def _no_check_run_env():
+    """临时清掉埋点 env（T11：嵌套测试里的 main() 调用不得写幻影事件）。"""
+
+    saved = {key: os.environ.pop(key, None)
+             for key in ("AIC_RUN_JSONL", "AIC_RUN_ID")}
+    try:
+        yield
+    finally:
+        for key, value in saved.items():
+            if value is not None:
+                os.environ[key] = value
 
 
 def _run(scope, entries, profile="full"):
@@ -363,13 +378,15 @@ class TestPathAuditScope(unittest.TestCase):
 class TestArgparseCompat(unittest.TestCase):
 
     def test_bare_cli_keeps_full_all_default(self):
-        with mock.patch.object(check_entry, "run_all", return_value=0) as run:
-            self.assertEqual(0, check_entry.main([]))
+        with _no_check_run_env():
+            with mock.patch.object(check_entry, "run_all", return_value=0) as run:
+                self.assertEqual(0, check_entry.main([]))
         run.assert_called_once_with(scope="all", profile="full")
 
     def test_change_cli_defaults_to_repo_scope(self):
-        with mock.patch.object(check_entry, "run_all", return_value=0) as run:
-            self.assertEqual(0, check_entry.main(["--profile=change"]))
+        with _no_check_run_env():
+            with mock.patch.object(check_entry, "run_all", return_value=0) as run:
+                self.assertEqual(0, check_entry.main(["--profile=change"]))
         run.assert_called_once_with(scope="repo", profile="change")
 
     def _run_cli(self, *args):
