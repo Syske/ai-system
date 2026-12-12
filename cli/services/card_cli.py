@@ -62,7 +62,7 @@ def build_parser():
     edit.add_argument("card", help="T-001 或 card.json 路径")
     edit.add_argument("--title", help="替换一级标题")
     edit.add_argument("--set", dest="sets", action="append", metavar="KEY=VALUE",
-                      help="替换顶层 **KEY**: 字段（可重复）")
+                      help="替换 **KEY**: / - **KEY**: 字段（可重复；行内多字段行只替换该字段值）")
     edit.add_argument("--spec", help="spec 文件路径：重算并更新 spec_baseline（相对仓库根 + sha256）")
     edit.add_argument("--in-scope", dest="in_scope", action="append", metavar="PATH",
                       help="整列表替换 in_scope（可重复；未传不改）")

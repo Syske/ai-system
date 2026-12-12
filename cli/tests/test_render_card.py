@@ -133,6 +133,29 @@ class TestRoundtrip(Base):
             self.assertIsInstance(card["frontmatter"], dict)
             self.assertEqual(rc.render_card(card).encode("utf-8"), Path(p).read_bytes())
 
+    def test_bullet_prefixed_field_lines_roundtrip(self):
+        # G1：真实 md 风格的 `- **Key**:` 项目符号字段必须逐字节保留。
+        text = (
+            "# T-901: 子弹字段\n\n"
+            "- **Change**: chg\n"
+            "- **Status**: ready\n"
+            "\n**服务**: demo\n"
+        )
+        card = rc.parse_card(text, Path(self.cards[0]).parent / "T-901.md")
+        self.assertIn("bullet", [b["kind"] for b in card["blocks"]])
+        self.assertEqual(rc.render_card(card), text)
+
+    def test_inline_multi_field_row_is_preserved_verbatim(self):
+        # G2：行内多字段行（` / ` 分隔）必须逐字节保留，供 edit 就地替换单个字段值。
+        text = (
+            "# T-902: 行内多字段\n\n"
+            "- **Priority**: P1 / **Status**: ready / **前序**: T-001\n"
+        )
+        card = rc.parse_card(text, Path(self.cards[0]).parent / "T-902.md")
+        rendered = rc.render_card(card)
+        self.assertEqual(rendered, text)
+        self.assertIn("- **Priority**: P1 / **Status**: ready / **前序**: T-001", rendered)
+
     def test_cli_roundtrip_exit_zero(self):
         r = subprocess.run([sys.executable, str(TOOL), "--roundtrip", "--quiet"],
                            cwd=str(REPO), capture_output=True, text=True)

@@ -498,6 +498,141 @@ class CardCliTest(unittest.TestCase):
             shown["frontmatter"]["spec_baseline"]["sha256"],
             self._expected_sha(spec),
         )
+class BulletFieldEditTest(unittest.TestCase):
+    """G1/G2/G4：`- **Key**:` 项目符号字段、行内多字段行、新卡 Status、键名提示。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _raw_card(self, card_id, body_lines):
+        md_path = self.workspace / "cards" / f"{card_id}.md"
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        text = "\n".join(
+            [f"# {card_id}: 演练卡", ""] + list(body_lines) + ["", "**服务**: demo", ""]
+        )
+        card = card_store.md_to_card(text, md_path)
+        json_path = md_path.with_suffix(".json")
+        card_store.write_card(card, json_path, md_path)
+        return json_path, md_path
+
+    def _assert_roundtrip_identical(self, md_path):
+        identical, detail = card_store.render_module().roundtrip_file(md_path)
+        self.assertTrue(identical, detail)
+        self.assertEqual(detail, "identical")
+
+    def test_new_card_has_bullet_status_line_and_show_reads_it(self):
+        _, _, md_path = card_store.new_card(
+            "demo", "新卡", change="chg", card_id="T-100", root=self.workspace,
+        )
+        self.assertIn("- **Status**: ready", md_path.read_text(encoding="utf-8"))
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = card_cli.main([
+                "show", "T-100", "--workspace", str(self.workspace),
+                "--project", "demo", "--change", "chg",
+            ])
+        self.assertEqual(code, 0)
+        shown = json.loads(out.getvalue())
+        self.assertIn("- **Status**: ready", json.dumps(shown, ensure_ascii=False))
+        self.assertEqual(
+            md_path.read_text(encoding="utf-8"),
+            card_store.card_to_md(card_store.read_card(md_path.with_suffix(".json"))),
+        )
+
+    def test_edit_bullet_status_rerenders_md_and_json_and_roundtrips(self):
+        json_path, md_path = self._raw_card("T-101", ["- **Status**: ready"])
+
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            code = card_cli.main(["edit", str(json_path), "--set", "Status=done"])
+        self.assertEqual(code, 0)
+
+        md = md_path.read_text(encoding="utf-8")
+        self.assertIn("- **Status**: done", md)
+        self.assertNotIn("ready", md)
+        self.assertEqual(
+            md,
+            card_store.card_to_md(card_store.read_card(json_path)),
+        )
+        on_disk = card_store.read_card(json_path)
+        self.assertIn("- **Status**: done", json.dumps(on_disk, ensure_ascii=False))
+        self.assertEqual(card_store.render_module().validate_card(on_disk), [])
+        self._assert_roundtrip_identical(md_path)
+
+    def test_edit_inline_multi_field_row_replaces_only_target_field(self):
+        json_path, md_path = self._raw_card(
+            "T-102", ["- **Priority**: P1 / **Status**: ready / **前序**: T-001"],
+        )
+
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            code = card_cli.main(["edit", str(json_path), "--set", "Status=done"])
+        self.assertEqual(code, 0)
+
+        expected = "- **Priority**: P1 / **Status**: done / **前序**: T-001"
+        self.assertIn(expected, md_path.read_text(encoding="utf-8"))
+        self.assertIn(
+            expected,
+            json.dumps(card_store.read_card(json_path), ensure_ascii=False),
+        )
+        self._assert_roundtrip_identical(md_path)
+
+    def test_edit_inline_row_without_separator_is_refused(self):
+        json_path, md_path = self._raw_card(
+            "T-103", ["- **Status**: ready **Priority**: P1"],
+        )
+        original = md_path.read_text(encoding="utf-8")
+
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            code = card_cli.main(["edit", str(json_path), "--set", "Status=done"])
+        self.assertEqual(code, 2)
+        self.assertIn("拒绝编辑", stderr.getvalue())
+        self.assertEqual(md_path.read_text(encoding="utf-8"), original)
+
+    def test_edit_duplicate_field_is_ambiguous_and_refused(self):
+        json_path, md_path = self._raw_card(
+            "T-104", ["- **Status**: ready", "- **Status**: ready"],
+        )
+        original = md_path.read_text(encoding="utf-8")
+
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            code = card_cli.main(["edit", str(json_path), "--set", "Status=done"])
+        self.assertEqual(code, 2)
+        self.assertIn("歧义", stderr.getvalue())
+        self.assertIn("2 处", stderr.getvalue())
+        self.assertEqual(md_path.read_text(encoding="utf-8"), original)
+
+    def test_edit_unknown_key_hints_available_keys(self):
+        json_path, md_path = self._raw_card("T-105", ["- **Status**: ready"])
+
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            code = card_cli.main(["edit", str(json_path), "--set", "status=done"])
+        self.assertEqual(code, 2)
+        message = stderr.getvalue()
+        self.assertIn("可用键", message)
+        self.assertIn("Status", message)
+        self.assertIn("区分大小写", message)
+        self.assertIn("- **Status**: ready", md_path.read_text(encoding="utf-8"))
+
+    def test_edit_anchored_field_style_unchanged(self):
+        json_path, md_path = self._raw_card(
+            "T-106", ["**证据等级**: E1", "- **Status**: ready"],
+        )
+
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            code = card_cli.main(["edit", str(json_path), "--set", "证据等级=E2"])
+        self.assertEqual(code, 0)
+
+        md = md_path.read_text(encoding="utf-8")
+        self.assertIn("**证据等级**: E2", md)
+        self.assertIn("- **Status**: ready", md)
+        self._assert_roundtrip_identical(md_path)
 
 
 if __name__ == "__main__":

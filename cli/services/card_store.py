@@ -369,6 +369,8 @@ def generated_card_md(card_id, title, project, change=None, service=None,
         [
             f"# {card_id}: {title}",
             "",
+            "- **Status**: ready",
+            "",
             f"**服务**: {service}",
             "",
             "**起点提交（branch point）**:",
@@ -512,20 +514,121 @@ def _replace_title(card, title):
     raise CardStoreError("卡片没有可编辑的一级标题")
 
 
-def _set_field(card, key, value):
-    pattern = re.compile(
-        r"^(?P<head>[ \t]*\*\*" + re.escape(key) + r"\*\*[：:])(?P<value>.*)$"
-    )
+# —— 字段行编辑（G1/G2/G4）——
+# 字段标记 `**Key**:`；同一行可写多个字段 `- **Priority**: P1 / **Status**: ready / ...`。
+# 非语义行块（注释/代码/frontmatter）不参与字段编辑。
+_FIELD_MARKER_ANY = re.compile(r"\*\*(?P<key>[^*\n]+)\*\*[：:]")
+_ANCHOR_PREFIX = re.compile(r"^[ \t]*(?:[-*][ \t]+)?$")
+_NON_EDITABLE_KINDS = {
+    "comment", "comment_delim", "code", "code_fence_delim",
+    "frontmatter", "frontmatter_delim",
+}
+
+
+def _field_marker(key):
+    return re.compile(r"\*\*" + re.escape(key) + r"\*\*[：:]")
+
+
+def _is_field_start(text, pos):
+    """pos 之后是否紧跟另一个 `**Key**:` 字段标记（用于识别行内多字段分隔符）。"""
+
+    return _FIELD_MARKER_ANY.match(text, pos) is not None
+
+
+def _available_field_keys(card):
+    """列出卡内实际存在的字段键（含 `- **Key**:` 与行内多字段形式），供报错提示。"""
+
+    keys = []
+    for field in card.get("fields", []):
+        key = str(field.get("key") or "").strip()
+        if key and key not in keys:
+            keys.append(key)
     for block in card.get("blocks", []):
-        m = pattern.match(block.get("text", ""))
-        if m:
-            gap = " " if not value.startswith((" ", "\t")) else ""
-            block["text"] = m.group("head") + gap + value
-            for field in card.get("fields", []):
-                if field.get("key") == key:
-                    field["value"] = value
-            return
-    raise CardStoreError(f"卡片没有字段 {key!r}")
+        if block.get("kind") in _NON_EDITABLE_KINDS:
+            continue
+        for match in _FIELD_MARKER_ANY.finditer(str(block.get("text", ""))):
+            key = match.group("key").strip()
+            if key and key not in keys:
+                keys.append(key)
+    return keys
+
+
+def _no_field_error(card, key):
+    available = _available_field_keys(card)
+    keys_text = ", ".join(available) if available else "（无可编辑字段）"
+    hint = ""
+    if any(item.lower() == str(key).lower() for item in available):
+        hint = "（注意键名区分大小写）"
+    return CardStoreError(f"卡片没有字段 {key!r}；可用键: {keys_text}{hint}")
+
+
+def _field_value_bounds(text, marker_match):
+    """定位字段值在当前行内的结束下标。
+
+    行内多字段以「 / 」分隔且分隔符后紧跟另一个 `**Key**:` 标记；命中则只替换
+    本字段的值段（返回 (end, True)）。否则值延伸至行尾（返回 (len, False)）。
+    """
+
+    start = marker_match.end()
+    search_from = start
+    while True:
+        sep = text.find(" / ", search_from)
+        if sep == -1:
+            return len(text), False
+        if _is_field_start(text, sep + 3):
+            return sep, True
+        search_from = sep + 3
+
+
+def _set_field(card, key, value):
+    """替换字段值；支持行首 `**Key**:`、项目符号 `- **Key**:` 与行内多字段行。
+
+    多处出现（歧义）或无法安全定位值边界时抛 CardStoreError，绝不静默改坏其它字段。
+    """
+
+    marker = _field_marker(key)
+    matches = []
+    for block in card.get("blocks", []):
+        if block.get("kind") in _NON_EDITABLE_KINDS:
+            continue
+        text = str(block.get("text", ""))
+        for match in marker.finditer(text):
+            matches.append((block, match))
+    if not matches:
+        raise _no_field_error(card, key)
+    if len(matches) > 1:
+        lines = ", ".join(str(block.get("line")) for block, _ in matches)
+        raise CardStoreError(
+            f"字段 {key!r} 在卡片中出现 {len(matches)} 处（行 {lines}），"
+            "歧义无法确定目标，拒绝编辑（避免写坏其它字段）"
+        )
+
+    block, match = matches[0]
+    text = str(block.get("text", ""))
+    value_end, inline = _field_value_bounds(text, match)
+    segment = text[match.end():value_end]
+    if _FIELD_MARKER_ANY.search(segment):
+        raise CardStoreError(
+            f"字段 {key!r} 所在行混有其它字段且缺少「 / 」分隔，无法安全定位其值边界，"
+            f"拒绝编辑: {text!r}"
+        )
+    gap = " " if not value.startswith((" ", "\t")) else ""
+    prefix = text[:match.start()]
+    if inline:
+        # 行内多字段：只替换本字段的值段，保留同一行其它字段。
+        block["text"] = text[:match.end()] + gap + value + text[value_end:]
+    elif _ANCHOR_PREFIX.match(prefix):
+        # 单字段行（可带项目符号/缩进）：替换冒号后到行尾的全部内容。
+        block["text"] = text[:match.end()] + gap + value
+    else:
+        raise CardStoreError(
+            f"字段 {key!r} 不在行首且无法识别行内多字段分隔，拒绝编辑: {text!r}"
+        )
+    for field in card.get("fields", []):
+        if field.get("key") == key:
+            field["value"] = value
+            field["key_raw"] = block["text"]
+    return block["text"]
 
 
 def edit_card(json_path, title=None, sets=None, spec=None, in_scope=None,
