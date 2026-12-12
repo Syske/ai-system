@@ -417,5 +417,200 @@ class ProcessTests(unittest.TestCase):
             ce.main(["--criterion", "always true"])
 
 
+# ---------------------------------------------------------------------------
+# AIC 第 47 项：completion_evidence 检查器（卡上「证据」的机械校验，report-only）
+#
+# 与上面 contract-eval 的完成判定互补：contract-eval 判「结果与标准对不对得上」，
+# 本检查器判「结果是否真有证据」——空 evidence、退出码自相矛盾、产物路径不存在
+# 都是假完成，必须留下带 `卡:行` 的 WARN，而**不带**证据字段的历史卡安静跳过。
+# ---------------------------------------------------------------------------
+
+AI_SYSTEM = REPO_ROOT  # 本文件的 REPO_ROOT 就是 ai-system/
+for _path in (str(AI_SYSTEM / "tools"), str(AI_SYSTEM / "cli" / "tests")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from check_registry import assert_registry_consistent  # noqa: E402
+from checks import CHANGE_CHECK_NAMES, Checker, _entries  # noqa: E402
+from checks.completion_evidence import check_completion_evidence  # noqa: E402
+
+
+class CardTree:
+    """临时 workspace：`workspaces/<proj>/openspec/changes/<chg>/tasks/cards/`。"""
+
+    def __init__(self, tmp):
+        self.root = Path(tmp)
+        self.repo_root = self.root / "ai-system"
+        self.repo_root.mkdir(parents=True, exist_ok=True)
+        self.ws = self.root / "workspaces" / "proj"
+        self.cards = self.ws / "openspec" / "changes" / "chg" / "tasks" / "cards"
+        self.cards.mkdir(parents=True, exist_ok=True)
+
+    def sidecar(self, name, payload):
+        """md 卡 + `<stem>.card.json` 旁车（生产同一张卡的两种落盘形态）。"""
+        (self.cards / (name + ".md")).write_text("# 卡\n", encoding="utf-8")
+        target = self.cards / (name + ".card.json")
+        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return target
+
+    def native(self, name, payload):
+        target = self.cards / (name + ".json")
+        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return target
+
+    def md(self, name, text):
+        target = self.cards / (name + ".md")
+        target.write_text(text, encoding="utf-8")
+        return target
+
+    def artifact(self, rel):
+        target = self.ws / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("done\n", encoding="utf-8")
+        return target
+
+    def run(self):
+        checker = Checker()
+        check_completion_evidence(checker, root=str(self.repo_root))
+        return checker
+
+
+class CompletionEvidenceRegistrationTests(unittest.TestCase):
+    """第 47 项必须作为 change 档 repo 条目注册（计数全部派生，不写死）。"""
+
+    def test_registered_as_change_profile_repo_item(self):
+        entries = dict(_entries({}, {}))
+        self.assertIn("completion_evidence", entries)
+        self.assertEqual({"repo"}, set(entries["completion_evidence"]))
+        self.assertIn("completion_evidence", CHANGE_CHECK_NAMES)
+        assert_registry_consistent(self)
+
+    def test_entry_table_docstring_is_not_a_magic_count(self):
+        source = (AI_SYSTEM / "tools" / "checks" / "__init__.py").read_text(encoding="utf-8")
+        self.assertNotIn("39 条检查", source)
+
+    def test_real_tree_has_zero_warnings(self):
+        """正例：当前树的卡都不带证据字段 → 0 WARN，只留一条 INFO 汇总。"""
+        checker = Checker()
+        check_completion_evidence(checker, root=str(AI_SYSTEM))
+        self.assertEqual([], checker.errors, checker.errors)
+        self.assertEqual([], [w for w in checker.warnings if "completion_evidence" in w])
+
+
+class CompletionEvidenceNegativeTests(unittest.TestCase):
+    """三类负例：各恰 1 条 WARN，且必须带 `卡:行`。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tree = CardTree(tmp.name)
+
+    def test_passed_without_evidence_warns_once_with_card_and_line(self):
+        self.tree.sidecar("T-901", {"acceptance_results": [
+            {"criterion": "单测通过", "status": "passed", "evidence": ""},
+        ]})
+        checker = self.tree.run()
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        warn = checker.warnings[0]
+        self.assertIn("T-901.md:", warn)
+        self.assertIn("单测通过", warn)
+        self.assertIn("evidence 为空", warn)
+
+    def test_passed_command_with_nonzero_exit_code_warns_once(self):
+        target = self.tree.sidecar("T-902", {"commands_run": [
+            {"command": "pytest -q", "status": "passed", "exitCode": 3},
+        ]})
+        checker = self.tree.run()
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        warn = checker.warnings[0]
+        self.assertIn("T-902.md:", warn)
+        self.assertIn("exitCode=3", warn)
+        self.assertIn("自相矛盾", warn)
+
+    def test_missing_artifact_path_warns_once_and_names_the_path(self):
+        self.tree.sidecar("T-903", {"acceptance_results": [
+            {"criterion": "报告落盘", "status": "passed", "evidence": "release/report.md"},
+        ]})
+        checker = self.tree.run()
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        warn = checker.warnings[0]
+        self.assertIn("T-903.md:", warn)
+        self.assertIn("release/report.md", warn)
+        self.assertIn("不存在", warn)
+
+    def test_md_card_field_form_is_checked_too(self):
+        """md 卡（无旁车）走 render-card 解析：同样的负例照样被抓住，行号对齐原文。"""
+        self.tree.md("T-904", """# T-904
+
+**验收结果**:
+- 单测通过 — passed；证据：release/fine.md
+- 报告落盘 — passed；证据：release/gone.md
+""")
+        self.tree.artifact("release/fine.md")
+        checker = self.tree.run()
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        warn = checker.warnings[0]
+        self.assertIn("T-904.md:5", warn)
+        self.assertIn("release/gone.md", warn)
+
+    def test_native_json_card_is_checked(self):
+        self.tree.native("T-905", {"acceptance_results": [
+            {"criterion": "产物存在", "status": "failed", "evidence": "release/report.md"},
+        ]})
+        checker = self.tree.run()
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        self.assertIn("T-905.json:", checker.warnings[0])
+        self.assertIn("不存在", checker.warnings[0])
+
+
+class CompletionEvidenceSkipTests(unittest.TestCase):
+    """不带证据字段 / 坏源 / 无 workspace 的卡：安静跳过，绝不 error、绝不崩。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tree = CardTree(tmp.name)
+
+    def test_card_without_evidence_fields_is_info_skipped(self):
+        self.tree.sidecar("T-910", {"title": "无证据字段的历史卡", "status": "completed"})
+        checker = self.tree.run()
+        self.assertEqual([], checker.warnings, checker.warnings)
+        self.assertEqual([], checker.errors, checker.errors)
+        self.assertEqual(1, len(checker.infos), checker.infos)
+        self.assertIn("无证据字段跳过", checker.infos[0])
+
+    def test_broken_json_source_warns_but_never_errors(self):
+        self.tree.md("T-911", "# 卡\n")
+        (self.tree.cards / "T-911.card.json").write_text("{not json", encoding="utf-8")
+        checker = self.tree.run()
+        self.assertEqual([], checker.errors, checker.errors)
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        self.assertIn("解析失败", checker.warnings[0])
+
+    def test_no_workspace_is_a_skip(self):
+        empty = Path(tempfile.mkdtemp()) / "ai-system"
+        empty.mkdir(parents=True)
+        checker = Checker()
+        check_completion_evidence(checker, root=str(empty))
+        self.assertEqual([], checker.warnings)
+        self.assertEqual(1, len(checker.skips))
+        self.assertIn("no workspaces/", checker.skips[0][1] if isinstance(checker.skips[0], tuple) else checker.skips[0])
+
+    def test_clean_card_passes_with_info_summary(self):
+        self.tree.artifact("release/report.md")
+        self.tree.sidecar("T-912", {
+            "acceptance_results": [
+                {"criterion": "报告落盘", "status": "passed", "evidence": "release/report.md"},
+            ],
+            "commands_run": [
+                {"command": "pytest -q", "status": "passed", "exitCode": 0},
+            ],
+        })
+        checker = self.tree.run()
+        self.assertEqual([], checker.warnings, checker.warnings)
+        self.assertEqual([], checker.errors, checker.errors)
+        self.assertIn("已校验 1 张", checker.infos[0])
+
+
 if __name__ == "__main__":
     unittest.main()

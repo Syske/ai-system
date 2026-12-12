@@ -93,6 +93,13 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual({"repo"}, set(legs))
         self.assertIn("capability_refs", CHANGE_CHECK_NAMES)
 
+    def test_completion_evidence_is_a_change_profile_repo_leg(self):
+        # 第 47 项：卡上证据的机械校验（report-only）进入 change 档，只登记 repo 腿
+        # （派生断言：按名取腿，不写死条目总数）。
+        legs = dict(self.entries)["completion_evidence"]
+        self.assertEqual({"repo"}, set(legs))
+        self.assertIn("completion_evidence", CHANGE_CHECK_NAMES)
+
 
 class TestScopeSelection(unittest.TestCase):
 

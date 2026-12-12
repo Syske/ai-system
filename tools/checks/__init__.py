@@ -23,6 +23,7 @@ from .verify_bound import check_verify_bound
 from .scope_guard import check_scope_guard
 from .language_gate_evidence import check_language_gate_evidence
 from .capability_refs import check_capability_refs
+from .completion_evidence import check_completion_evidence
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -100,6 +101,7 @@ CHANGE_CHECK_NAMES = (
     "verify_bound",
     "language_gate_evidence",
     "capability_refs",
+    "completion_evidence",
 )
 
 
@@ -147,7 +149,7 @@ def _change_preflight(c, files):
 
 
 def _entries(workflows, commands):
-    """39 条检查的 scope 归属表（P112：Repository / Environment）。
+    """检查条目的 scope 归属表（P112：Repository / Environment；条目数由本表派生，不写死）。
 
     每条 = ``(名称, {scope: 执行函数})``。单腿条目只登记 ``"repo"``；混合检查按
     **子职责**拆成 repo/environment 两腿（cli_tests / path_audit / bugfix_modes /
@@ -230,6 +232,7 @@ def _entries(workflows, commands):
         ("secret_scan", {"repo": lambda c: check_secret_scan(c)}),
         ("desensitize", {"repo": lambda c: check_desensitize(c)}),
         ("capability_refs", {"repo": lambda c: check_capability_refs(c)}),
+        ("completion_evidence", {"repo": lambda c: check_completion_evidence(c)}),
     ]
 
 
@@ -237,7 +240,7 @@ def run_all(scope="all", entries=None, profile="full", baseline=None,
             baseline_path=None, ratchet_files=None, git_ref=None):
     """按 scope 与 profile 执行；裸调用保持 full + all 的既有行为。
 
-    `entries` 仅用于测试注入（默认按 `_entries()` 构建 39 条真实条目），
+    `entries` 仅用于测试注入（默认按 `_entries()` 构建真实条目，条数由表派生），
     生产调用不传。change 档只接受 repo scope，并额外执行变更文件预检。
     """
 
