@@ -115,6 +115,13 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual({"repo"}, set(legs))
         self.assertIn("completion_evidence", CHANGE_CHECK_NAMES)
 
+    def test_review_independence_is_a_change_profile_repo_leg(self):
+        # 第 48 项：review 独立性（自审/伪独立机检）进入 change 档，只登记 repo 腿
+        # （派生断言：按名取腿，不写死条目总数）。
+        legs = dict(self.entries)["review_independence"]
+        self.assertEqual({"repo"}, set(legs))
+        self.assertIn("review_independence", CHANGE_CHECK_NAMES)
+
 
 class TestScopeSelection(unittest.TestCase):
 

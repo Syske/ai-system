@@ -24,6 +24,7 @@ from .scope_guard import check_scope_guard
 from .language_gate_evidence import check_language_gate_evidence
 from .capability_refs import check_capability_refs
 from .completion_evidence import check_completion_evidence
+from .review_independence import check_review_independence
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -102,6 +103,7 @@ CHANGE_CHECK_NAMES = (
     "language_gate_evidence",
     "capability_refs",
     "completion_evidence",
+    "review_independence",
 )
 
 
@@ -233,6 +235,7 @@ def _entries(workflows, commands):
         ("desensitize", {"repo": lambda c: check_desensitize(c)}),
         ("capability_refs", {"repo": lambda c: check_capability_refs(c)}),
         ("completion_evidence", {"repo": lambda c: check_completion_evidence(c)}),
+        ("review_independence", {"repo": lambda c: check_review_independence(c)}),
     ]
 
 
