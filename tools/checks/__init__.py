@@ -22,6 +22,7 @@ from .acceptance_evidence import check_acceptance_evidence
 from .verify_bound import check_verify_bound
 from .scope_guard import check_scope_guard
 from .language_gate_evidence import check_language_gate_evidence
+from .capability_refs import check_capability_refs
 from .issue_pointers import (
     check_issue_pointers,
     check_issue_pointers_reachability,
@@ -98,6 +99,7 @@ CHANGE_CHECK_NAMES = (
     "acceptance_evidence",
     "verify_bound",
     "language_gate_evidence",
+    "capability_refs",
 )
 
 
@@ -227,6 +229,7 @@ def _entries(workflows, commands):
         ),
         ("secret_scan", {"repo": lambda c: check_secret_scan(c)}),
         ("desensitize", {"repo": lambda c: check_desensitize(c)}),
+        ("capability_refs", {"repo": lambda c: check_capability_refs(c)}),
     ]
 
 

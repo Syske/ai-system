@@ -111,6 +111,31 @@ python3 tools/repo-metrics.py --repo-root .
 python3 tools/dependency-graph.py --repo-root .
 ```
 
+### 能力查询（只读 Capability Router）
+
+不确定某个 skill / workflow / check / command / hook / gate 的入口在哪时，不要问人、不要猜名：
+
+```shell
+# 列出全部能力（每项只含指针：id/kind/entrypoint/path/status/aliases/evidence_level/verified_at）
+python3 cli/main.py capabilities list --json
+python3 cli/main.py capabilities list --kind skill
+
+# 精确解析唯一入口（id 优先，其次 alias 全等）
+python3 cli/main.py capabilities query skill:implement
+python3 cli/main.py capabilities query implement --json
+
+# 校验指针：id 唯一、entrypoint/path 可解析
+python3 cli/main.py capabilities verify
+```
+
+注册表在每次调用时从既有 SSOT 现算（`skills/*/SKILL.md`、`config/workflow-registry.yaml`、
+`tools/checks` 注册表、`cli/commands/aic-*.md`、`config/hooks.yaml`、
+`config/main-chain-capabilities.yaml`），**不新建第二份清单、不写任何状态**。
+`path` / `entrypoint` 均相对 ai-system 根；系统外资产显式写 `../extensions/...`。
+未知 id（如 `foo:bar`）→ exit 2 并明确拒绝，绝不输出「最接近猜测」；同一别名命中多个能力
+（如 `review`）同样 exit 2 并列出候选 id，请改用限定 id。`deprecated` 条目按原 id 返回自身，
+不会被静默映射到替代入口。
+
 ## 技术栈
 
 | 项 | 说明 |

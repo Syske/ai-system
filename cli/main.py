@@ -784,6 +784,13 @@ def main():
         spec.loader.exec_module(module)
         raise SystemExit(module.main(sys.argv[2:]))
 
+    # `aic capabilities list|query|verify` 是只读能力路由（从既有 SSOT 派生）。
+    # 独立 argparse、无 Wizard 语义，必须在主 parser 前分流；否则 `query <id>`
+    # 会被当成未知位置参数。
+    if len(sys.argv) > 1 and sys.argv[1] == "capabilities":
+        from cli.services import capabilities
+        raise SystemExit(capabilities.main(sys.argv[2:]))
+
     # `aic workflow <name>` 是面向脚本/agent 的别名：`workflow` 本身也是维护命令，
     # 仅当第二个 token 不是 flag 时才归一化为目标 workflow（如 workflow develop）。
     if (

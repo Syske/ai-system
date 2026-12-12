@@ -86,6 +86,13 @@ class TestRegistry(unittest.TestCase):
         self.assertNotIn("build", CHANGE_CHECK_NAMES)
         self.assertNotIn("wizard_dry_run", CHANGE_CHECK_NAMES)
 
+    def test_capability_refs_is_a_change_profile_repo_leg(self):
+        # 第 46 项：report-only 引用名校验进入 change 档，且只登记 repo 腿
+        # （派生断言：按名取腿，不写死条目总数）。
+        legs = dict(self.entries)["capability_refs"]
+        self.assertEqual({"repo"}, set(legs))
+        self.assertIn("capability_refs", CHANGE_CHECK_NAMES)
+
 
 class TestScopeSelection(unittest.TestCase):
 
