@@ -426,6 +426,46 @@ Status = Blocked
 
 ---
 
+# Review Independence (hard gate, spec stage)
+
+Specification artifacts are authored by one session and must be checked by
+another. The canonical contract is `templates/runtime/runtime-review.md` →
+`# Review Independence (hard gate)`; this section states what is spec-specific.
+
+## Three spec checks (spec 三查) — no task card is cut on an unpassed check
+
+Task cards may leave the spec stage (hand-off to Dev Setup Runtime) only after all
+three checks pass:
+
+1. **Consistency check** — Phase 7: Requirement → Proposal → Design → Specification
+   → Contracts → Scenarios → Tasks is internally consistent.
+2. **Card self-check** — §6.Y: spec coverage, placeholder scan, type consistency.
+3. **Readiness check** — Phase 8: every readiness item ✓.
+
+Any failed check → **do not cut cards** (`不切卡`): return to the failing phase,
+record the reason in the Consistency Report, and re-run all three checks after the
+fix. Cutting cards early and repairing them in develop is not permitted.
+
+## Independence and review state
+
+- The three checks above, and the review of a spec artifact produced by another
+  session, must run in a **separate session/subagent**. The authoring session must
+  not sign off its own spec: self-review is void (`independence = false`, never
+  `passed`).
+- Reviewer input = the spec artifacts under review + raw evidence from a separate
+  process + the files needed to judge them. The authoring session's self-report is
+  not evidence (`runtime-review.md` Rule 2); a verdict resting on it is
+  `UNDETERMINED`.
+- `review_state ∈ pending | in_progress | passed | needs_revision | rejected`.
+  Only `passed` allows 切卡 / hand-off. `needs_revision` returns to the failing
+  phase with `round + 1` (max 2 revision rounds, then escalate); `rejected` stops
+  and escalates to the user.
+- Close every spec review with exactly one `review_completed` event via
+  `python3 tools/run-log.py review-completed` (fields and env gate as in
+  `runtime-review.md` Rule 4).
+
+---
+
 # Outputs
 
 The Runtime produces Specification Artifacts.

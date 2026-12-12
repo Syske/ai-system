@@ -121,6 +121,49 @@ not confirm it. Before recording any PASS, work through this checklist:
 - [ ] The reviewed commit SHA is recorded; a later head move makes the verdict
       stale (see Branch-Level Review).
 
+### Independence Gate (hard rule)
+
+- Run the review in a **separate session/subagent** from the implementation
+  session. Self-review is void: `independence = false`, and the verdict can never
+  be `passed`.
+- Input whitelist: contract/Task Card, the diff + reviewed commit SHA, raw evidence
+  from a separate process (command/gate output), and the files needed to judge the
+  diff. Producer self-report, narrative or chat summary is **not** evidence — with
+  only that material the verdict is `UNDETERMINED`.
+- Record the reviewed SHA and the round. When the branch head moves after the
+  review, the verdict is stale for the new revision.
+
+### Review State Machine (only `passed` advances)
+
+`review_state ∈ pending | in_progress | passed | needs_revision | rejected`.
+
+- `passed` — the only state that routes to verify.
+- `needs_revision` — back to develop with `round + 1`; never completed, never
+  forwarded.
+- `rejected` — stop and escalate to the user (not fixable / out of contract).
+- Cap = **2 revision rounds** (`round` 0 = first review, 1–2 = re-review). The next
+  `needs_revision` escalates with all rounds' findings — never auto-approve.
+
+### Evidence Event (review_completed)
+
+Close every review by appending exactly one event:
+
+```bash
+python3 tools/run-log.py review-completed \
+  --reviewed-task-id <task-id> \
+  --verdict pass|changes_required|reject \
+  --review-state passed|needs_revision|rejected \
+  --round <0|1|2> \
+  --independence \
+  --reviewed-path <repo-relative-path> [--reviewed-path ...]
+```
+
+Payload: `reviewer_run_id` / `reviewed_task_id` / `verdict` / `review_state` /
+`round` / `independence` / `reviewed_paths`. Env-gated by `AIC_RUN_JSONL` +
+`AIC_RUN_ID` (launcher); outside a run nothing is written and a repeat call for the
+same (reviewer, task, round) does not duplicate. `--independence` is required for
+`passed`.
+
 ### UNDETERMINED Conclusion
 
 When the external evidence needed to decide is missing (no artifact, no diff,
@@ -164,3 +207,6 @@ above without a concrete need.
 | Genuine defect | → bugfix |
 | Requirement gap | → spec re-entry |
 | Code quality problems (lint, naming, style) | → develop |
+
+`needs_revision` routes to develop with `round + 1` (cap 2 rounds, then escalate);
+`rejected` stops and escalates to the user instead of re-routing.

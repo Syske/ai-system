@@ -431,6 +431,230 @@ def aggregate_check_runs(paths):
 
 
 # ---------------------------------------------------------------------------
+# review_completed 事件：独立 review 会话在 review 结束时追加 1 条，作为
+# 「review 必须独立」的可机检证据（SSOT：templates/runtime/runtime-review.md
+# §Review Independence (hard gate)）。与 check_run 同理，该事件尚未进入
+# cli/services/run_log.py:EVENT_TYPES（不在本文件范围内），因此写入不经
+# `_event_line` 的枚举校验；行形态与落盘语义（单行、ensure_ascii=False、
+# compact separators、flush+fsync）完全沿用 `run_log._append_event`。
+# ---------------------------------------------------------------------------
+
+REVIEW_COMPLETED_EVENT = "review_completed"
+
+# review 状态机（SSOT：runtime-review.md §Review Independence → Rule 3）。
+# 只有 passed 允许进入下一步；needs_revision 回修复；rejected 停止升级。
+REVIEW_STATES = ("pending", "in_progress", "passed", "needs_revision", "rejected")
+
+# 同一任务的修订轮次上限：round 0 = 首次 review，1–2 = 修复后重审；
+# 再次 needs_revision（round >= 2）即升级用户，不自动放行。
+MAX_REVISION_ROUNDS = 2
+
+REVIEW_PAYLOAD_KEYS = (
+    "reviewer_run_id",
+    "reviewed_task_id",
+    "verdict",
+    "review_state",
+    "round",
+    "independence",
+    "reviewed_paths",
+)
+
+
+def next_action(review_state, round_no=0):
+    """review_state（+ round）→ 下一步动作，review 门禁的唯一判定入口。
+
+    返回值：
+    - "advance"  —— 只有 passed：允许进入下一步（verify）；
+    - "fix"      —— needs_revision 且 round < MAX_REVISION_ROUNDS：回到修复并
+                    round+1；禁止标记完成、禁止进入下一步；
+    - "escalate" —— rejected，或 needs_revision 已超轮次上限：停止并升级用户，
+                    不得自动放行；
+    - "stop"     —— pending / in_progress：尚未形成结论，不得完成或继续。
+    """
+    if review_state not in REVIEW_STATES:
+        raise ValueError(f"invalid review_state: {review_state!r}")
+    if review_state == "passed":
+        return "advance"
+    if review_state == "needs_revision":
+        return "fix" if round_no < MAX_REVISION_ROUNDS else "escalate"
+    if review_state == "rejected":
+        return "escalate"
+    return "stop"
+
+
+def can_advance(review_state):
+    """只有 passed 允许进入下一步；needs_revision / rejected / pending 一律否。"""
+    return next_action(review_state) == "advance"
+
+
+def _normalize_review_payload(payload):
+    """校验并归一化 review_completed 的七字段 payload，非法输入抛错。"""
+    if not isinstance(payload, dict):
+        raise TypeError("review payload must be a dict")
+    missing = [key for key in REVIEW_PAYLOAD_KEYS if key not in payload]
+    if missing:
+        raise ValueError(
+            "review payload missing field(s): " + ", ".join(missing)
+        )
+
+    reviewer_run_id = payload["reviewer_run_id"]
+    if not isinstance(reviewer_run_id, str) or not reviewer_run_id.strip():
+        raise ValueError("reviewer_run_id must be a non-empty string")
+    task_id = payload["reviewed_task_id"]
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ValueError("reviewed_task_id must be a non-empty string")
+    verdict = payload["verdict"]
+    if not isinstance(verdict, str) or not verdict.strip():
+        raise ValueError("verdict must be a non-empty string")
+    state = payload["review_state"]
+    if state not in REVIEW_STATES:
+        raise ValueError(f"invalid review_state: {state!r}")
+    round_no = payload["round"]
+    if isinstance(round_no, bool) or not isinstance(round_no, int) or round_no < 0:
+        raise ValueError("round must be a non-negative integer")
+    independence = payload["independence"]
+    if not isinstance(independence, bool):
+        raise ValueError("independence must be a boolean")
+    paths = payload["reviewed_paths"]
+    if not isinstance(paths, list) or not all(
+        isinstance(item, str) and item.strip() for item in paths
+    ):
+        raise ValueError(
+            "reviewed_paths must be a list of non-empty strings"
+        )
+    # 禁止自审：非独立 review 永远不能 passed（Rule 1）。
+    if state == "passed" and not independence:
+        raise ValueError(
+            "passed requires independence=true (self-review cannot pass)"
+        )
+    return {
+        "reviewer_run_id": reviewer_run_id.strip(),
+        "reviewed_task_id": task_id.strip(),
+        "verdict": verdict.strip(),
+        "review_state": state,
+        "round": round_no,
+        "independence": independence,
+        "reviewed_paths": [item.strip() for item in paths],
+    }
+
+
+def _review_key(payload):
+    """去重键：同一 reviewer run 对同一任务的同一轮只记录一次。"""
+    if not isinstance(payload, dict):
+        return None
+    return (
+        payload.get("reviewer_run_id"),
+        payload.get("reviewed_task_id"),
+        payload.get("round"),
+    )
+
+
+def _review_already_recorded(path, normalized):
+    events, _bad = read_jsonl_tolerant(path)
+    key = _review_key(normalized)
+    for event in events:
+        if event.get("type") != REVIEW_COMPLETED_EVENT:
+            continue
+        if _review_key(event.get("payload")) == key:
+            return True
+    return False
+
+
+def append_review_completed(jsonl_path, run_id, payload, now=None):
+    """向 run 日志追加 1 条 `review_completed`，重复调用不重复写。
+
+    返回写入的 event dict；同一 (reviewer_run_id, reviewed_task_id, round) 已存在
+    时返回 None（零写入）。结构非法抛 ValueError/TypeError，路径不可写抛 OSError
+    —— 由调用方决定是否吞掉（CLI 只提示到 stderr、以退出码表达失败）。
+    """
+    if not isinstance(run_id, str) or not run_id.strip():
+        raise ValueError("run_id must be a non-empty string")
+    normalized = _normalize_review_payload(payload)
+    path = Path(jsonl_path)
+    if _review_already_recorded(path, normalized):
+        return None
+    event = {
+        "type": REVIEW_COMPLETED_EVENT,
+        "ts": run_log._iso_now(now),
+        "run_id": run_id,
+        "certainty": "machine",
+        "payload": normalized,
+    }
+    line = json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n"
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(line)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return event
+
+
+def review_target(run_path=None):
+    """解析 review_completed 的写入目标 → (Path, run_id) 或 None（无 env）。
+
+    与 `check.py` 的 `check_run_target()` 同构：AIC_RUN_JSONL 决定路径、
+    AIC_RUN_ID 决定 reviewer run；两者都没有时返回 None（零写入）。
+    caller 未给 run_id 时可用 run_started 事件补齐（CLI 里做）。
+    """
+    raw_path = run_path or os.environ.get("AIC_RUN_JSONL")
+    if not raw_path:
+        return None
+    return Path(raw_path).expanduser(), os.environ.get("AIC_RUN_ID")
+
+
+def _review_completed(args):
+    """把一次 review 的结论写成 `review_completed` 事件（env-gated）。"""
+    target = review_target(args.run)
+    if target is None:
+        print(
+            "INFO: review_completed 未记录：不在 run 内"
+            "（AIC_RUN_JSONL / AIC_RUN_ID 未设置）",
+            file=sys.stderr,
+        )
+        return 0
+    path, run_id = target
+    if not run_id:
+        try:
+            context, _task = _gate_run_context(path)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(
+                f"ERROR: cannot resolve reviewer run id: {exc}",
+                file=sys.stderr,
+            )
+            return 2
+        run_id = context.run_id
+
+    payload = {
+        "reviewer_run_id": args.reviewer_run_id or run_id,
+        "reviewed_task_id": args.reviewed_task_id,
+        "verdict": args.verdict,
+        "review_state": args.review_state,
+        "round": args.round,
+        "independence": bool(args.independence and not args.self_review),
+        "reviewed_paths": list(args.reviewed_path or []),
+    }
+    try:
+        event = append_review_completed(path.resolve(), run_id, payload)
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"ERROR: review_completed not recorded: {exc}", file=sys.stderr)
+        return 2
+
+    if event is None:
+        print(
+            f"OK: review_completed 已存在，不重复写 "
+            f"(task={payload['reviewed_task_id']} round={payload['round']})",
+        )
+        return 0
+
+    action = next_action(payload["review_state"], payload["round"])
+    print(
+        f"OK: review_completed 记录 run={run_id} "
+        f"task={payload['reviewed_task_id']} "
+        f"state={payload['review_state']} round={payload['round']} "
+        f"independence={str(payload['independence']).lower()} next={action}"
+    )
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="run-log.py",
@@ -510,6 +734,60 @@ def main(argv=None):
     )
     gate.add_argument("--task-id", default=None, help="Optional task id.")
     gate.set_defaults(func=_gate)
+
+    review = subparsers.add_parser(
+        "review-completed",
+        help="Append a review_completed event (independent-review evidence).",
+    )
+    review.add_argument(
+        "--run",
+        default=None,
+        help="Run JSONL path (default: $AIC_RUN_JSONL).",
+    )
+    review.add_argument(
+        "--reviewed-task-id",
+        required=True,
+        help="Task id under review.",
+    )
+    review.add_argument(
+        "--verdict",
+        required=True,
+        help="Review verdict text: pass | changes_required | reject.",
+    )
+    review.add_argument(
+        "--review-state",
+        required=True,
+        choices=REVIEW_STATES,
+        help="State machine value (only passed advances).",
+    )
+    review.add_argument(
+        "--round",
+        type=int,
+        default=0,
+        help="Revision round: 0 = first review, 1-2 = re-review (max 2).",
+    )
+    review.add_argument(
+        "--independence",
+        action="store_true",
+        help="Reviewer ran in a separate session/subagent (required for passed).",
+    )
+    review.add_argument(
+        "--self-review",
+        action="store_true",
+        help="Explicitly mark a non-independent review (can never be passed).",
+    )
+    review.add_argument(
+        "--reviewer-run-id",
+        default=None,
+        help="Reviewer run id (default: $AIC_RUN_ID).",
+    )
+    review.add_argument(
+        "--reviewed-path",
+        action="append",
+        default=None,
+        help="Reviewed repo-relative path; repeatable.",
+    )
+    review.set_defaults(func=_review_completed)
 
     args = parser.parse_args(argv)
     return args.func(args)

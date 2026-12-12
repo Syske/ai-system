@@ -109,6 +109,79 @@ Review Scope
 
 ---
 
+# Review Independence (hard gate)
+
+Independence is a precondition of the review, not a preference. A review that
+violates it is **void**: `independence = false`, and its verdict can never be
+`passed`.
+
+## Rule 1 — Independent session
+
+- The review runs in a **separate session or subagent** from the one that produced
+  the implementation. One session must never review its own work.
+- The producing session may prepare evidence (diff, command output) but must not
+  produce the verdict, the review reports or the routing decision.
+- When delegation is impossible, stop and report "review independence unavailable"
+  to the user — self-review is not an acceptable fallback.
+
+## Rule 2 — Input whitelist
+
+Reviewer input is limited to the four admissible classes in Phase 1 (Input
+Whitelist): the artifacts under review, the diff / reviewed commit SHA, raw
+evidence produced by a **separate process**, and the files needed to judge the
+diff. The producing session's self-report, narrative reasoning or chat summary is
+**not** evidence — it may be read only to locate evidence, never to conclude it.
+A verdict resting on it alone is `UNDETERMINED`, never `PASS`.
+
+## Rule 3 — Review state machine
+
+`review_state` is one of `pending` | `in_progress` | `passed` | `needs_revision` | `rejected`:
+
+| state | meaning | next step |
+|---|---|---|
+| `pending` | not started | nothing may advance |
+| `in_progress` | review running | nothing may advance |
+| `passed` | approved | **only this state advances** (to verify) |
+| `needs_revision` | fixable findings | return to develop, `round + 1`; completion is forbidden |
+| `rejected` | not fixable / out of contract | stop and escalate to the user |
+
+- `needs_revision` must go back to the fix loop: it may never be marked completed
+  and never continue to the next stage.
+- `rejected` stops the flow and escalates to the user; the reviewer must not
+  re-route it silently.
+- Revision rounds are capped at **2** per task (`round` 0 = first review, 1–2 =
+  re-review after a fix). A further `needs_revision` is a **stop**: escalate with
+  all rounds' findings — never auto-approve to break the loop. The §Fix-Reverify
+  Circuit cap below states the same limit for routing.
+- Every transition must be backed by the evidence event in Rule 4; a state claimed
+  without it is unverifiable.
+
+## Rule 4 — `review_completed` evidence event
+
+At the end of the review append **exactly one** `review_completed` event to the
+current run log:
+
+```bash
+python3 tools/run-log.py review-completed \
+  --reviewed-task-id <task-id> \
+  --verdict pass|changes_required|reject \
+  --review-state passed|needs_revision|rejected \
+  --round <0|1|2> \
+  --independence \
+  --reviewed-path <repo-relative-path> [--reviewed-path ...]
+```
+
+- Payload fields: `reviewer_run_id` (the reviewer's own run), `reviewed_task_id`,
+  `verdict`, `review_state`, `round`, `independence`, `reviewed_paths`.
+- The launcher injects `AIC_RUN_JSONL` / `AIC_RUN_ID`. Outside a run nothing is
+  written (exit 0 with a notice) — the state gate in Rule 3 still applies.
+- A repeat call for the same (reviewer run, task, round) does not write twice.
+- `--independence` is mandatory for `review_state=passed`; a non-independent review
+  is rejected at write time (Rule 1). `--self-review` exists only to record a
+  non-independent run honestly — it can never pass.
+
+---
+
 # Phase 2 — Design Review
 
 Review:
@@ -313,6 +386,9 @@ Sync Review Status to Task Card:
 ## Review Result
 
 **Status**: Approved / Changes Required
+**Review State**: passed / needs_revision / rejected
+**Round**: {round}
+**Independence**: separate session (reviewer_run_id: {reviewer_run_id})
 **Date**: {date}
 **Baseline**: governance/standards/common/task-quality-checklist.md
 
@@ -359,11 +435,17 @@ triage step's job, not the candidate's.
 If Critical findings exist:
 
 Status = Changes Required
+Review State = needs_revision (back to develop, `round + 1`; completion forbidden)
 Task Card → Review Failed, return to develop
+
+Not fixable within the task contract (out of scope / contradicts spec):
+
+Review State = rejected → stop and escalate to the user with the findings
 
 Otherwise:
 
 Status = Approved for Verification
+Review State = passed (only state that may advance)
 Task Card → Review Approved
 
 ---
@@ -388,4 +470,6 @@ back to spec) — prevents review-fix spin (2026-09-17, absorbed from SenSpec's
 correction-quota idea). Every round's fix must be re-verified fresh (re-run the
 checks); never reuse the previous round's conclusion.
 
-Fallback: Status = Changes Required defaults to return to develop.
+Fallback: Status = Changes Required defaults to return to develop — as
+`needs_revision` with `round + 1`; a third `needs_revision` escalates to the user
+(no auto-approval). `rejected` never returns to develop: it stops and escalates.

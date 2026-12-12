@@ -417,6 +417,34 @@ Never:
 
 ---
 
+## Review Independence (hard rule)
+
+Implementation and review never share a session. The canonical contract is
+`templates/runtime/runtime-review.md` → `# Review Independence (hard gate)`; this
+section binds it to the develop lifecycle.
+
+- **No self-review.** The review verdict is produced in a **separate
+  session/subagent**. A review started in the authoring session is void: stop and
+  open an independent session (delegation unavailable → report to the user, do not
+  review yourself).
+- **Reviewer input whitelist.** Contract/Task Card + diff (and reviewed SHA) + raw
+  evidence produced by a separate process (command / gate output) + the files
+  needed to judge the diff. The developer's own narrative, chat summary or
+  completion report is **not** evidence — presenting it as the review input is a
+  violation (verdict `UNDETERMINED`).
+- **State gate on completion.** `review_state ∈ pending | in_progress | passed |
+  needs_revision | rejected`. A task may be marked complete only with
+  `review_state = passed`; `pending` / `in_progress` allow neither completion nor
+  advance. `needs_revision` → return to Phase 3 (fix) with `round + 1`; never mark
+  the card complete and never advance to verify. `rejected` → stop and escalate to
+  the user.
+- **Revision cap.** 2 rounds per task (`round` 0 = first review, 1–2 = re-review);
+  a further `needs_revision` stops the loop and escalates with all rounds'
+  findings — no auto-approval.
+- **Evidence.** The review session closes with exactly one `review_completed` event
+  (`python3 tools/run-log.py review-completed ...`, fields and env gate per
+  runtime-review.md Rule 4); outside a run nothing is written.
+
 ## Reflection
 
 Before declaring completion, execute Reflection according to governance/REFLECTION_RULES.md.
