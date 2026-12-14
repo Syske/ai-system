@@ -122,6 +122,13 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual({"repo"}, set(legs))
         self.assertIn("review_independence", CHANGE_CHECK_NAMES)
 
+    def test_contract_yaml_is_a_change_profile_repo_leg(self):
+        # 第 49 项：契约 YAML 可解析（report-only WARN）进入 change 档，只登记 repo 腿
+        # （派生断言：按名取腿，不写死条目总数）。
+        legs = dict(self.entries)["contract_yaml"]
+        self.assertEqual({"repo"}, set(legs))
+        self.assertIn("contract_yaml", CHANGE_CHECK_NAMES)
+
 
 class TestScopeSelection(unittest.TestCase):
 

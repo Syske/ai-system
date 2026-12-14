@@ -49,6 +49,7 @@ from .misc import (
 )
 from .menu import check_hidden_registry, check_menu, check_wizard_dry_run
 from .config_yaml import check_config_yaml
+from .contract_yaml import check_contract_yaml
 from .jdt_ignore import check_jdt_ignore
 from .memory import check_memory
 from .protected_paths import check_protected_paths
@@ -104,6 +105,7 @@ CHANGE_CHECK_NAMES = (
     "capability_refs",
     "completion_evidence",
     "review_independence",
+    "contract_yaml",
 )
 
 
@@ -236,6 +238,7 @@ def _entries(workflows, commands):
         ("capability_refs", {"repo": lambda c: check_capability_refs(c)}),
         ("completion_evidence", {"repo": lambda c: check_completion_evidence(c)}),
         ("review_independence", {"repo": lambda c: check_review_independence(c)}),
+        ("contract_yaml", {"repo": lambda c: check_contract_yaml(c)}),
     ]
 
 

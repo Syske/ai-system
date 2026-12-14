@@ -315,3 +315,18 @@
 | Boundary | 不加/不改既有日志的业务字段语义；不改登录链路行为；不改 `LogSafeJsonUtil` 公共工具（跨服务） |
 | Acceptance | 4 处改为 `sampleToString()` 白名单投影（或等价显式白名单），且断言投影输出不含 `accessToken`/口令字段/`longToken`；`SampleToStringSafetyTest` 扩展覆盖这 4 处调用点 |
 | Gate Baseline | `LoginLogChangeTest` 8/0/0、`SampleToStringSafetyTest` 3/0/0 @ `c91248b`；全量 133 例 1F/7E 与基线同签名 |
+
+---
+
+## ISSUE-20261214-01 — 主链任务卡 Verify 命令用 `-pl … -am … -Dtest=<单类>` 且缺 `-DfailIfNoTests=false`，原样执行必然失败
+
+| Field | Value |
+|---|---|
+| Status | open |
+| Disposition | - |
+| Source | review（`logs/workflow-review-20261214-150120-5d35449d.md`；T-002 评审 round 1，报告 `workspaces/202612-agent-mcp-capability-batch2/review/T-002/review-report.md` §1.2 / C-1） |
+| Evidence | ① 卡面原文命令（`workspaces/202612-agent-mcp-capability-batch2/openspec/changes/202612-agent-mcp-capability-batch2/tasks/cards/T-002.md:7`）：`mvn -pl training-manage-dao,training-manage-service -am test -Dtest=McpStudyProjectQueryFacadeServiceTest` 在 `training-manage-api` 提交 `cebbc85454` 的独立快照（`git archive` 检出，非共享 worktree）执行 → **EXIT=1**，失败模块 `training-manage-facade`，输出 `No tests were executed! (Set -DfailIfNoTests=false to ignore this error.)`（`/tmp/t002rev/verify-isolated.log:56-70`）；同命令追加 `-DfailIfNoTests=false` → **EXIT=0**，`Tests run: 13, Failures: 0, Errors: 0, Skipped: 0`（`/tmp/t002rev/verify-isolated2.log`）；② 同写法在本次变更内多点存在（均为 `:7`）：`T-003.md`、`T-004.md`、`T-005.md`、`T-006.md`、`T-007.md`、`T-016.md`、`T-017.md`、`T-018.md`（`grep -n 'Dtest=' tasks/cards/*.md`）；③ 根因：`-am` 把 `training-manage-facade` 等上游模块带入 reactor，surefire 2.22.1 在 `-Dtest` 过滤器无匹配时按失败处理，而非 `failIfNoTests` 默认（仅无测试源时才跳过） |
+| Target | other: `202612-agent-mcp-capability-batch2` 任务卡 Verify 行（T-002…T-007、T-016…T-018） |
+| Boundary | 不改实现与测试代码；不改各卡 Verify 的测试类选择与验收意图；不改 `pom.xml`/surefire 配置；不在本记录内批量改卡（各卡按其 develop/verify 流程处理） |
+| Acceptance | 受影响卡片按「卡面命令原样执行 → exit 0」可复现（补 `-DfailIfNoTests=false` 或去掉 `-am` 改为精确模块）；至少在 T-002 与另一张卡上留下执行输出作为证据 |
+| Gate Baseline | `training-manage-api` @ `cebbc85454`：卡面原文命令 exit 1 / 加 flag exit 0（13/13）；`review_completed` 已记 `state=needs_revision, round=1`（run `workflow-review-20261214-150120-5d35449d`） |
