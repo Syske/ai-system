@@ -173,12 +173,41 @@ python3 tools/run-log.py review-completed \
 
 - Payload fields: `reviewer_run_id` (the reviewer's own run), `reviewed_task_id`,
   `verdict`, `review_state`, `round`, `independence`, `reviewed_paths`.
+- Snapshot binding fields (§3.3 — pass them on the same command):
+  `reviewed_commit`, `card_sha256`, `spec_sha256`, `evidence_refs` (paths must
+  stay under `review/<task>/<round>/`), `parent_run_id`, and
+  `payload.provenance = {actor, role, parent_run_id}`. CLI flags:
+  `--reviewed-commit`, `--card-sha256`, `--spec-sha256`, `--evidence-ref`,
+  `--parent-run-id` (also fills `provenance`), `--provenance-actor`.
 - The launcher injects `AIC_RUN_JSONL` / `AIC_RUN_ID`. Outside a run nothing is
   written (exit 0 with a notice) — the state gate in Rule 3 still applies.
-- A repeat call for the same (reviewer run, task, round) does not write twice.
+- Uniqueness key (§3.1): `(task_id, reviewed_commit, round)`. A repeat call for
+  the same key does not write twice. Concurrency is allowed only across
+  different tasks / reviewed commits / rounds — never the same triple.
 - `--independence` is mandatory for `review_state=passed`; a non-independent review
   is rejected at write time (Rule 1). `--self-review` exists only to record a
   non-independent run honestly — it can never pass.
+
+## Rule 5 — Immutable review package and machine adjudication
+
+Before launching a reviewer the machine assembles an immutable package:
+`task_id`, `branch`, `reviewed_commit`, `worktree_path`, `card_sha256`,
+`spec_sha256`, `in_scope_paths`, `round`, `expected_reviewer_role`,
+`parent_run_id`. The reviewer may write only `review/<task>/<round>/` reports.
+A reviewer's `pass` is an **input**, not an acceptance: the machine accepts a
+verdict only after all seven checks pass —
+
+1. `reviewer_run_id` exists and matches the expected reviewer;
+2. `parent_run_id` points at the workflow run that launched the review;
+3. `reviewed_commit` equals the task's current commit under acceptance;
+4. `card_sha256` / `spec_sha256` equal the current files;
+5. this is the latest round for that commit;
+6. every blocker is closed by a later commit with independent re-verify evidence;
+7. every output evidence path is under `review/<task>/<round>/`.
+
+If any item fails the verdict is **stale** or **invalid** and must not be used as
+a basis for acceptance. `tools/run-log.py`'s `adjudicate_review_verdict(payload,
+...)` implements these checks (`valid` | `stale` | `invalid`, with reasons).
 
 ---
 

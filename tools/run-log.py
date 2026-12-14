@@ -9,6 +9,7 @@ skill，缺任一即退出 1 并打印缺失项；齐全退出 0。只读事件�
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -459,6 +460,17 @@ REVIEW_PAYLOAD_KEYS = (
     "reviewed_paths",
 )
 
+# 「独立 review 治理」快照绑定字段（§3.2/3.3）：reviewer 收到的不可变审查包 +
+# 身份链。写入时可选（老事件没有这些字段）；机器裁决（adjudicate_review_verdict）
+# 把它们当作可接受 verdict 的必要条件。
+REVIEW_BINDING_KEYS = (
+    "reviewed_commit",
+    "card_sha256",
+    "spec_sha256",
+    "evidence_refs",
+    "parent_run_id",
+)
+
 
 def next_action(review_state, round_no=0):
     """review_state（+ round）→ 下一步动作，review 门禁的唯一判定入口。
@@ -485,6 +497,57 @@ def next_action(review_state, round_no=0):
 def can_advance(review_state):
     """只有 passed 允许进入下一步；needs_revision / rejected / pending 一律否。"""
     return next_action(review_state) == "advance"
+
+
+def _normalize_review_binding(payload):
+    """校验并归一化 review 快照绑定字段（§3.3；均为可选，出现即校验）。"""
+    binding = {}
+
+    commit = payload.get("reviewed_commit")
+    if commit is not None:
+        if not isinstance(commit, str) or not commit.strip():
+            raise ValueError("reviewed_commit must be a non-empty string")
+        binding["reviewed_commit"] = commit.strip()
+
+    for key in ("card_sha256", "spec_sha256"):
+        value = payload.get(key)
+        if value is not None:
+            text = str(value).strip().lower()
+            if not re.fullmatch(r"[0-9a-f]{64}", text):
+                raise ValueError(f"{key} must be a 64-character hex sha256")
+            binding[key] = text
+
+    refs = payload.get("evidence_refs")
+    if refs is not None:
+        if not isinstance(refs, list) or not all(
+            isinstance(item, str) and item.strip() for item in refs
+        ):
+            raise ValueError("evidence_refs must be a list of non-empty strings")
+        binding["evidence_refs"] = [item.strip() for item in refs]
+
+    parent_run_id = payload.get("parent_run_id")
+    if parent_run_id is not None:
+        if not isinstance(parent_run_id, str) or not parent_run_id.strip():
+            raise ValueError("parent_run_id must be a non-empty string")
+        binding["parent_run_id"] = parent_run_id.strip()
+
+    provenance = payload.get("provenance")
+    if provenance is not None:
+        if not isinstance(provenance, dict):
+            raise ValueError("provenance must be an object")
+        missing = [
+            key
+            for key in ("actor", "role", "parent_run_id")
+            if not str(provenance.get(key) or "").strip()
+        ]
+        if missing:
+            raise ValueError("provenance missing field(s): " + ", ".join(missing))
+        binding["provenance"] = {
+            "actor": str(provenance["actor"]).strip(),
+            "role": str(provenance["role"]).strip(),
+            "parent_run_id": str(provenance["parent_run_id"]).strip(),
+        }
+    return binding
 
 
 def _normalize_review_payload(payload):
@@ -527,7 +590,7 @@ def _normalize_review_payload(payload):
         raise ValueError(
             "passed requires independence=true (self-review cannot pass)"
         )
-    return {
+    normalized = {
         "reviewer_run_id": reviewer_run_id.strip(),
         "reviewed_task_id": task_id.strip(),
         "verdict": verdict.strip(),
@@ -536,17 +599,115 @@ def _normalize_review_payload(payload):
         "independence": independence,
         "reviewed_paths": [item.strip() for item in paths],
     }
+    normalized.update(_normalize_review_binding(payload))
+    return normalized
 
 
 def _review_key(payload):
-    """去重键：同一 reviewer run 对同一任务的同一轮只记录一次。"""
+    """去重/唯一性键（§3.1）＝ ``(task_id, reviewed_commit, round)``。
+
+    同一三元组只允许一条 review（并发被限定在不同任务/commit/轮次）。
+    老事件没有 ``reviewed_commit``，回退到旧键 (reviewer_run_id, task, round)。
+    """
     if not isinstance(payload, dict):
         return None
+    commit = payload.get("reviewed_commit")
+    if commit:
+        return (
+            payload.get("reviewed_task_id"),
+            commit,
+            payload.get("round"),
+        )
     return (
         payload.get("reviewer_run_id"),
         payload.get("reviewed_task_id"),
         payload.get("round"),
     )
+
+
+def review_binding_problems(payload):
+    """列出 review_completed payload 的绑定字段缺口（§3.3）。"""
+    if not isinstance(payload, dict):
+        return ["payload 不是对象"]
+    problems = []
+    for key in ("reviewer_run_id", "reviewed_commit", "card_sha256", "spec_sha256"):
+        if not str(payload.get(key) or "").strip():
+            problems.append(f"缺 {key}")
+    if not payload.get("evidence_refs"):
+        problems.append("缺 evidence_refs")
+    if not str(payload.get("parent_run_id") or "").strip():
+        problems.append("缺 parent_run_id")
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict) or not all(
+        str(provenance.get(key) or "").strip()
+        for key in ("actor", "role", "parent_run_id")
+    ):
+        problems.append("缺 provenance（actor/role/parent_run_id）")
+    return problems
+
+
+def adjudicate_review_verdict(
+    payload,
+    *,
+    expected_reviewer=None,
+    parent_run_id=None,
+    current_commit=None,
+    card_sha256=None,
+    spec_sha256=None,
+    latest_round=None,
+    blockers_closed=None,
+):
+    """§3.4 机器裁决：reviewer 的 pass 只是输入，机器接受前逐条核对 7 条规则。
+
+    返回 ``(status, reasons)``：``valid`` 才可作为通过依据；``stale``（reviewed
+    commit 不是当前待验收 commit，或 round 不是该 commit 的最新轮）与 ``invalid``
+    （身份/快照缺失或不匹配等）都不得作为通过依据。传 None 的基线项视为调用方
+    未提供，该条跳过（但“未提供”不等于通过）。
+    """
+    if not isinstance(payload, dict):
+        return "invalid", ["payload 不是对象"]
+
+    reasons = list(review_binding_problems(payload))
+    if payload.get("review_state") != "passed":
+        reasons.append(f"review_state={payload.get('review_state')!r} 不是 passed")
+    if expected_reviewer is not None and payload.get("reviewer_run_id") != expected_reviewer:
+        reasons.append(
+            f"reviewer_run_id={payload.get('reviewer_run_id')!r} 未匹配 expected reviewer {expected_reviewer!r}"
+        )
+    if parent_run_id is not None and payload.get("parent_run_id") != parent_run_id:
+        reasons.append(
+            f"parent_run_id={payload.get('parent_run_id')!r} 不是发起 review 的 workflow run {parent_run_id!r}"
+        )
+
+    stale = False
+    if current_commit is not None and payload.get("reviewed_commit") != current_commit:
+        reasons.append(
+            f"reviewed_commit={payload.get('reviewed_commit')!r} 不是当前待验收 commit {current_commit!r}（stale）"
+        )
+        stale = True
+    if latest_round is not None and payload.get("round") != latest_round:
+        reasons.append(
+            f"round={payload.get('round')!r} 不是该 commit 的最新 round {latest_round!r}（stale）"
+        )
+        stale = True
+    if card_sha256 is not None and payload.get("card_sha256") != card_sha256:
+        reasons.append("card_sha256 与当前卡不一致")
+    if spec_sha256 is not None and payload.get("spec_sha256") != spec_sha256:
+        reasons.append("spec_sha256 与当前 spec 不一致")
+    if blockers_closed is False:
+        reasons.append("仍有 blocker 未由后续 commit 关闭并独立复验")
+
+    task = str(payload.get("reviewed_task_id") or "")
+    round_text = str(payload.get("round"))
+    prefix = f"review/{task}/{round_text}/"
+    for ref in payload.get("evidence_refs") or []:
+        text = str(ref).replace("\\", "/")
+        if prefix not in text:
+            reasons.append(f"evidence_refs 路径不在 {prefix} 下：{ref!r}")
+
+    if reasons:
+        return ("stale" if stale else "invalid"), reasons
+    return "valid", []
 
 
 def _review_already_recorded(path, normalized):
@@ -632,6 +793,21 @@ def _review_completed(args):
         "independence": bool(args.independence and not args.self_review),
         "reviewed_paths": list(args.reviewed_path or []),
     }
+    if args.reviewed_commit:
+        payload["reviewed_commit"] = args.reviewed_commit
+    if args.card_sha256:
+        payload["card_sha256"] = args.card_sha256
+    if args.spec_sha256:
+        payload["spec_sha256"] = args.spec_sha256
+    if args.evidence_ref:
+        payload["evidence_refs"] = list(args.evidence_ref)
+    if args.parent_run_id:
+        payload["parent_run_id"] = args.parent_run_id
+        payload["provenance"] = {
+            "actor": args.provenance_actor or "reviewer",
+            "role": args.provenance_role or "reviewer",
+            "parent_run_id": args.parent_run_id,
+        }
     try:
         event = append_review_completed(path.resolve(), run_id, payload)
     except (OSError, ValueError, TypeError) as exc:
@@ -786,6 +962,42 @@ def main(argv=None):
         action="append",
         default=None,
         help="Reviewed repo-relative path; repeatable.",
+    )
+    review.add_argument(
+        "--reviewed-commit",
+        default=None,
+        help="Reviewed commit sha (snapshot binding, §3.3).",
+    )
+    review.add_argument(
+        "--card-sha256",
+        default=None,
+        help="sha256 of the task card at review time (snapshot binding).",
+    )
+    review.add_argument(
+        "--spec-sha256",
+        default=None,
+        help="sha256 of the spec at review time (snapshot binding).",
+    )
+    review.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=None,
+        help="review/<task>/<round>/ evidence path; repeatable.",
+    )
+    review.add_argument(
+        "--parent-run-id",
+        default=None,
+        help="workflow run that launched this review (also payload.provenance).",
+    )
+    review.add_argument(
+        "--provenance-actor",
+        default=None,
+        help="provenance.actor (default: reviewer).",
+    )
+    review.add_argument(
+        "--provenance-role",
+        default=None,
+        help="provenance.role (default: reviewer).",
     )
     review.set_defaults(func=_review_completed)
 
