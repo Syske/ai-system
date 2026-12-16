@@ -67,22 +67,25 @@ artifact_target: project
 
    如果用户选择同步，使用 Task tool（subagent_type: "general-purpose", prompt: "Use Skill tool to invoke openspec-sync-specs for change '<name>'. Delta spec analysis: <include the analyzed delta spec summary>"）。无论选择如何，都继续归档。
 
-5. **执行归档**
+5. **执行归档（用 CLI，不用 `mv`）**
 
-   如果归档目录不存在，则创建它：
-   ```bash
-   mkdir -p openspec/changes/archive
-   ```
-
-   使用当前日期生成目标名称：`YYYY-MM-DD-<change-name>`
-
-   **检查目标是否已存在：**
-   - 如果是：失败并报错，建议重命名现有归档或使用不同日期
-   - 如果否：将变更目录移动到归档
+   在含 `openspec/` 的目录（workspace 根）运行：
 
    ```bash
-   mv openspec/changes/<name> openspec/changes/archive/YYYY-MM-DD-<name>
+   openspec-cn archive "<name>" -y --json
    ```
+
+   CLI 自己建 `openspec/changes/archive/YYYY-MM-DD-<name>/`，并把 delta 合并进
+   `openspec/specs/<capability>/spec.md`（主 spec 的唯一合法合并路径；主 spec 不存在时
+   自动新建并写 `## Purpose TBD` 占位，归档后需补）。解析返回 JSON 的 `archivedAs` /
+   `specsUpdated` 等字段回报。
+
+   - 用户选「归档而不同步」→ 加 `--skip-specs`（不合并主 spec）
+   - 归档目标已存在 → CLI 报错：换日期或先处理已存在归档
+   - `--no-validate` 只在用户明确要求时使用（默认先 validate）
+
+   > 注：上游已把 CLI 的确定性 spec 合并标为 maintenance mode
+   > （Fission-AI/OpenSpec#2033）；flag/行为变化时以 `openspec-cn archive --help` 为准。
 
 6. **显示摘要**
 
@@ -110,7 +113,6 @@ artifact_target: project
 - 如果未提供变更，始终提示选择
 - 使用产出物图（openspec-cn status --json）进行完成度检查
 - 不要在警告时阻止归档 - 只需告知并确认
-- 移动到归档时保留 .openspec.yaml（它与目录一起移动）
-- 显示清晰的操作摘要
-- 如果请求同步，使用 openspec-sync-specs 方法（代理驱动）
+- 归档用 `openspec-cn archive`（不用 `mv`），delta → 主 spec 的合并由 CLI 完成
+- `openspec-sync-specs` 只作辅助（CLI 已合并时跳过）
 - 如果存在增量规格说明，始终运行同步评估并在提示前显示综合摘要

@@ -426,6 +426,33 @@ Status = Blocked
 
 ---
 
+# Phase 9 — Spec Validation
+
+Objective:
+
+Every change-level delta spec passes `openspec-cn validate`.
+
+Run (from the workspace root that holds `openspec/`):
+
+```bash
+openspec-cn validate --changes --no-interactive
+```
+
+Verify:
+
+✓ every `specs/<capability>/spec.md` carries a delta section (`## 新增需求` / `## 修改需求` / …)
+
+✓ every requirement has at least one `#### 场景：`
+
+✓ zero ERROR (WARNING is allowed; only `--strict` turns them into failure)
+
+If ERROR:
+
+Stop and fix the delta spec (`skills/spec-updater/SKILL.md` → `Delta 语言`);
+the same rule is machine-checked as `tools/checks/openspec_validate.py` (check.py item 50).
+
+---
+
 # Review Independence (hard gate, spec stage)
 
 Specification artifacts are authored by one session and must be checked by

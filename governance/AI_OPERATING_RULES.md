@@ -19,6 +19,7 @@ The following governance documents are binding for all Workflows and Runtimes:
 - **Attention Management**: `governance/ATTENTION_MANAGEMENT.md` — Attention decay signals, mid-task checkpoints, interruption rules
 - **Language Convention**: `governance/LANGUAGE_CONVENTION.md` — English for AI control flow, Chinese for user-facing reports
 - **AI-User Responsibility Contract**: `governance/AI_USER_RESPONSIBILITY_CONTRACT.md` — Division of labor, decision rights matrix (D1-D10), escalation ladder; who decides what (per ADR-0009)
+- **Entry Routing**: `skills/aic/SKILL.md` — AI 入口路由（开工三步 / 能力路由 / 规则指针；只指针，不复述正文）
 
 ---
 

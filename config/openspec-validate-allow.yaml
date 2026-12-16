@@ -1,0 +1,131 @@
+# openspec_validate 存量债 allowlist（第 50 项，2026-12-15 采集）
+#
+# 用途：`tools/checks/openspec_validate.py` 跑 `openspec-cn validate --changes` 时，
+# 未换 delta 语言的存量 change 会稳定报错（2026-12-15：18 个 workspace 根 / 38 个
+# change / 73 ERROR + 273 WARNING）。按「一条 change 一条」登记，命中即压住该 change
+# 的全部 finding；**未登记的 change 新增违规照常 error/warn**。
+#
+# 条目格式：
+#   allow:
+#     - workspace: <workspace 目录名>     # workspaces/ 下一级
+#       change: <change id>               # openspec/changes/<change id>
+#       why: "..."                        # 必填：为何允许（存量债 / 迁移中 / 待重写）
+#
+# 纪律：**条目过期要报** —— change 已通过 validate 但条目还在 → 检查器报 WARN 并提示
+# 删除该条。换完 delta 语言（Step 1）后逐条删除，只减不增。
+#
+# 全部条目均为存量债：散文/表格 spec，未换 delta 语言；2026-12-15 实测采集。
+
+version: 1
+allow:
+  - workspace: 202609-error-log-reduction
+    change: 202609-error-log-reduction
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202609-error-log-reduction
+    change: 202610-path-guard-upgrade
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202609-error-log-reduction
+    change: 202611-redis-null-value-write
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202609-error-log-reduction
+    change: 202612-exception-observability
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202609-housekeeping-log-volume-reduction
+    change: log-volume-reduction
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202609-rpc_log-graceful_shutdown
+    change: 202609-rpc_log-graceful_shutdown
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 20260901-cool-test
+    change: 20260901-cool-test
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202610-cool-italent-sync-plus
+    change: 202610-cool-italent-sync-plus
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202610-housekeeping-oss-backup-cleanup
+    change: housekeeping-oss-backup-cleanup
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202610-public-security-storage-no-ai-parse-optimization
+    change: 202610-public-security-storage-no-ai-parse-optimization
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202610-qa-housekeeping-optimization
+    change: qa-housekeeping-optimization
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202611-workbuddy-wecom-login
+    change: 202611-workbuddy-wecom-login
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202612-agent-mcp-capability-batch1
+    change: 202612-agent-mcp-capability-batch1
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202612-agent-mcp-optimize
+    change: 202612-agent-mcp-optimize
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: 202612-api-v3-conversion
+    change: 202612-api-v3-conversion
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: pywechat-live-2608
+    change: 2026-08-11-record-empty-resource-list-sql-defect
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: pywechat-live-2608
+    change: 2026-08-11-wecom-live-create-type-general
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: pywechat-live-2608
+    change: 2026-08-17-live-status-truncation
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: pywechat-live-2608
+    change: live-audit-log-mq
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: pywechat-live-2608
+    change: wecom-live-integration
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: pywechat-live-2608
+    change: wecom-replay-status-api
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-credential-externalization
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-pi-client-support
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-senspec-baseline-recovery
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-senspec-maintainer-onboarding
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-tr3-skill-path-reference
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-verification-hardening
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261103-zcode-fix-subflow
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261104-agent-adaptation-phase0
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261104-agent-adaptation-phase1
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261104-agent-adaptation-phase1b
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261110-zcode-search-alignment
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261111-searchreplace-to-edit
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261111-task-to-agent
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: sen-backend-spec
+    change: 20261111-zcode-rules-index
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: syskedown
+    change: syskedown-refactor
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"
+  - workspace: syskedown
+    change: syskedown-rust-rewrite
+    why: "存量债：spec 为散文/表格，未换 delta 语言（2026-12-15 实测采集）"

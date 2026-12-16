@@ -1,5 +1,13 @@
 # Skills Index
 
+## Entry Routing (1)
+
+入口技能：不属于任何 workflow，由全局软链自动发现，只提供指针、不含规则正文。
+
+| Skill | Purpose | Invocation |
+|---|---|---|
+| aic | ai-system（AIC）入口路由：开工三步 / 能力路由 / 规则指针 | Auto（全局软链 `~/.agents/skills/aic` → `skills/aic`） |
+
 ## Workflow-Bound Skills (17)
 
 These skills are directly invoked by at least one Workflow Runtime.

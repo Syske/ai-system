@@ -56,6 +56,12 @@ workflow:
       # Readiness is a decision over the Phase 6/7 artifacts; it writes no file
       # of its own, so the criterion is the observable input pair.
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md && test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
+    - id: "9"
+      name: "Spec Validation"
+      # Change-level spec files are delta language (## 新增需求 / ### 需求： /
+      # #### 场景：) or the change declares `.openspec.yaml: skip_specs: true`.
+      # Same rule as tools/checks/openspec_validate.py (check.py item 50).
+      pass_criterion: "cmd: cd workspaces/<project-id> && openspec-cn validate <change-id> --no-interactive"
 ---
 # Workflow: Spec
 
@@ -123,6 +129,7 @@ Success:
 
 - Development Readiness = Ready
 - Specification, Contracts, Scenarios and Tasks internally consistent
+- Phase 9: `openspec-cn validate <change-id>` passes (delta specs valid)
 
 Stop:
 

@@ -67,6 +67,28 @@ the `aic-propose` command; can also be invoked directly.
 
    c. If an artifact needs user input: AskUserQuestion, then continue.
 
+   d. **`specs` artifact = delta 语言（中文标题）**
+      `openspec-cn instructions specs` 给的 `template` 是英文标题
+      （`## ADDED Requirements`）；本仓库用中文节标题（两者等价，`validate` 都认）：
+
+      ```markdown
+      # <capability> 增量规范
+
+      ## 新增需求
+
+      ### 需求：<一句话行为>
+
+      <需求正文：含 SHALL，≤500 字符>
+
+      #### 场景：<名称>
+      - **WHEN** …
+      - **THEN** …
+      ```
+
+      字段名/类型/必填/枚举/上下限/默认值 → `contracts/`（不写进 spec）。
+      写完后跑 `openspec-cn validate "<name>" --no-interactive`，必须零 ERROR；
+      硬规则（场景、≤500 字符、`skip_specs: true` 等）见 `skills/spec-updater/SKILL.md` → `Delta 语言`。
+
 5. **Show final status**
    ```bash
    openspec-cn status --change "<name>"

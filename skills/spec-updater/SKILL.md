@@ -12,6 +12,40 @@ artifact_target: project
 
 解决两个问题：**"改了什么"** 和 **"改完之后怎么办"**。在 OpenSpec-CN 体系下充当自动化的变更追踪器，确保每次需求迭代被准确记录，并联动触发下游契约和任务更新。
 
+## Delta 语言（change 级 `specs/<capability>/spec.md` 的唯一格式）
+
+change 级 `spec.md` 只写**行为**的增量，用 `openspec-cn` 认的 delta 语言；散文 + 表格的 spec 在 `openspec-cn validate` 眼里是「没有 delta 章节」，归档时不会并入主 spec。
+
+模板（中文节标题是 `openspec-cn` 内置关键字，等价于英文 `## ADDED Requirements`）：
+
+```markdown
+# <capability> 增量规范
+
+## 新增需求
+
+### 需求：<一句话行为>
+
+<需求正文：含 SHALL，≤500 字符，不写表格>
+
+#### 场景：<名称>
+- **WHEN** …
+- **THEN** …
+- **AND** …
+```
+
+硬规则（`openspec-cn validate` 实测输出）：
+
+1. `### 需求：` 每条至少 1 个 `#### 场景：`，场景要有 WHEN + THEN 行。
+2. 需求正文 ≤ 500 字符（超了报「需求文本过长」），超了拆需求或挪进场景。
+3. 需求正文保留 `SHALL`（只写「应」会报 WARNING）。
+4. 第一个 `## ` 之前只留 H1 标题，其它散文会被判「不会并入主 spec」。
+5. 同节内需求名不重复；需求名不要写成一句话。
+6. 只写行为；字段名/类型/必填/枚举/上下限/默认值 → `contracts/`（那里是唯一权威，spec 只提字段名，不复述类型）。
+7. 改既有 capability 写 `## 修改需求`（整块替换：把原场景一起写上）；新 capability 写 `## 新增需求`。
+8. 确实无行为变更的 change：`.openspec.yaml` 写 `skip_specs: true`（`openspec-cn` 的官方出口）。
+
+写完后必须 `openspec-cn validate <change-name>` 零 ERROR（`workflows/spec.md` Phase 9 判据；`tools/checks/openspec_validate.py` 第 50 项同规则）。
+
 ## `openspec-cn` 集成原则
 
 **核心思路：用 `openspec-cn` 命令替代手工编辑，让 AI 直接通过 CLI 操作规范文件，从而保证格式、一致性，并自动触发下游更新。**
@@ -123,9 +157,10 @@ openspec/changes/<change-name>/
 执行步骤：
 1. 根据用户描述，将需求拆解为符合 OpenSpec-CN 的原子条目。
 2. 定位到 `openspec/changes/<change-name>/specs/<service>/spec.md`
-3. 写入 `## 新增需求` / `## 修改需求` 章节（OpenSpec-CN 格式要求）：
-   - 每个需求必须包含 `SHALL`/`MUST`/`必须`/`禁止` 关键词
-   - 每个需求必须有 `#### 场景:` 块
+3. 写入 delta 章节（`## 新增需求` / `## 修改需求` / `## 移除需求` / `## 重命名需求`，见上文 `Delta 语言` 模板）：
+   - 需求标题 `### 需求：<名>`，场景标题 `#### 场景：<名>`
+   - 需求正文含 `SHALL`（≤500 字符）；每条需求至少 1 个场景（`- **WHEN** …` / `- **THEN** …`）
+   - 字段/类型/枚举/上限不写进 spec → `contracts/`
 4. 修改后立即运行 `openspec-cn validate <change-name>` 校验。
 5. 如果校验失败，根据错误提示修正源文件，直到通过。
 6. 展示生成的修改摘要让我确认。
