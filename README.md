@@ -136,6 +136,17 @@ python3 cli/main.py capabilities verify
 （如 `review`）同样 exit 2 并列出候选 id，请改用限定 id。`deprecated` 条目按原 id 返回自身，
 不会被静默映射到替代入口。
 
+### 子代理任务书（`aic prompt subagent`）
+
+```shell
+# 按 subagent 维度生成任务书：reviewer / worker / verifier / researcher（别名 review / develop / verify / research）
+python3 cli/main.py prompt subagent --role review --task-file task.md \
+  --workspace <id> --change <id> --task-id T-019 --scope <path> --skill review
+```
+
+只写 stdout（不派发、不写文件）：内联 `templates/prompts/worker-contract.md`（现读）+ 角色要求
+（`templates/prompts/subagent-roles.md`）+ 规则指针（公共 3 条 + 角色 1 条，绝对路径去重）。
+
 ## 技术栈
 
 | 项 | 说明 |

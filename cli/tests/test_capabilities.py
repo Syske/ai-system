@@ -64,6 +64,7 @@ class TestRegistryDerivation(unittest.TestCase):
         self.assertEqual(counts.get("hook"), 5)
         self.assertEqual(counts.get("gate"), 4)
         self.assertEqual(counts.get("main-chain"), 5)
+        self.assertEqual(counts.get("machine"), 3)
 
     def test_items_are_pointers_only(self):
 

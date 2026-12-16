@@ -49,6 +49,7 @@ python3 tools/aic-invoke.py --capability <id> ...
 
 - 规则只引用、不复制：要引用就写来源路径，不在本文件或新文档里复述正文。
 - 能力不枚举：要列就 `capabilities list`，要详情就 `capabilities query <id>`。
+- 派子代理前：用 `python3 cli/main.py prompt subagent --role <review|develop|verify|research> --task-file <path>` 生成任务书（内联 worker-contract + 规则指针），不要手写任务书。
 - 命令从 ai-system 根跑（`python3 tools/check.py`、`python3 cli/main.py`）。
 - `PASS: 0 error(s), N warning(s)` 不等于「没问题」——WARN 是待办清单，要读。
 - `--profile=change` 是改动期快反馈；结构性改动 / 合并 / 发布前用 `--profile=full --scope=all`（默认）。

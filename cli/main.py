@@ -791,6 +791,12 @@ def main():
         from cli.services import capabilities
         raise SystemExit(capabilities.main(sys.argv[2:]))
 
+    # `aic prompt subagent` 生成子代理任务书（只读 stdout，不派发、不写文件）。
+    # 独立 argparse，必须在主 parser 前分流；否则 `subagent` 会被当成未知位置参数。
+    if len(sys.argv) > 1 and sys.argv[1] == "prompt":
+        from cli.services import subagent_prompt
+        raise SystemExit(subagent_prompt.main(sys.argv[2:]))
+
     # `aic workflow <name>` 是面向脚本/agent 的别名：`workflow` 本身也是维护命令，
     # 仅当第二个 token 不是 flag 时才归一化为目标 workflow（如 workflow develop）。
     if (

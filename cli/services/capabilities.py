@@ -9,7 +9,8 @@
   `tools/checks` 注册表（`checks._entries`）、
   `cli/commands/*.md`、
   `config/hooks.yaml`、
-  `config/main-chain-capabilities.yaml`（外部技能 + 门禁），
+  `config/main-chain-capabilities.yaml`（外部技能 + 门禁）、
+  `config/capability-registry.yaml`（机器能力：gate-set / contract-eval / skill-artifact），
   以及 `config/menu.yaml`（仅用于 status：hidden_* → internal）。
 - **只存指针**：每个条目只有 id / kind / entrypoint / path / status / aliases /
   evidence_level / verified_at，不复制任何说明、描述或正文。
@@ -48,6 +49,7 @@ KINDS = (
     "hook",
     "gate",
     "main-chain",
+    "machine",
 )
 
 #: 每个条目必须携带的字段（验收口径）。
@@ -540,6 +542,38 @@ def _derive_main_chain(root):
     return entries
 
 
+def _derive_machine(root):
+    """机器能力（`config/capability-registry.yaml`，即 `aic-invoke.py --capability <id>`）。
+
+    与 `tools/aic-invoke.py` 共用同一份清单（只存指针）；id 前缀 `machine:`，
+    别名保留裸 id（如 `gate-set`），让 `aic capabilities query gate-set` 可命中。
+    """
+
+    data = _load_yaml(root / "config" / "capability-registry.yaml")
+
+    entries = []
+
+    for item in data.get("capabilities") or []:
+        cid = item.get("id")
+
+        if not cid:
+            continue
+
+        entries.append(
+            _entry(
+                f"machine:{cid}",
+                "machine",
+                item.get("entrypoint") or "tools/aic-invoke.py",
+                "config/capability-registry.yaml",
+                item.get("status") or STATUS_AVAILABLE,
+                [cid],
+                root,
+            )
+        )
+
+    return entries
+
+
 # ---------------------------------------------------------------------------
 # 公共 API
 # ---------------------------------------------------------------------------
@@ -558,6 +592,7 @@ def derive_registry(ai_root=None):
     entries.extend(_derive_hooks(root))
     entries.extend(_derive_gates(root))
     entries.extend(_derive_main_chain(root))
+    entries.extend(_derive_machine(root))
 
     return entries
 
