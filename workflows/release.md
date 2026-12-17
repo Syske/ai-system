@@ -5,8 +5,8 @@ workflow:
   inputs:
     required: []
     optional:
-      - name: Workspace ID    # auto-derived (main chain has set project/workspace)
-      - name: Release Version # auto-generated (git tag / derived from last version, editable)
+      - name: Workspace ID
+      - name: Release Version
       - name: Environment
   next: [develop]
   outputs:

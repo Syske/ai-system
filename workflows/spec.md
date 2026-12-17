@@ -11,8 +11,6 @@ workflow:
   next: [dev-setup]
   outputs:
     base: "workspaces/<project-id>"
-  # Re-entry points (policy §8 C12): a failed Spec Validation returns to the
-  # Specification phase and must record why (reason_required).
   loops:
     - from: "9"
       to: "3"
@@ -20,18 +18,12 @@ workflow:
   phases:
     - id: "1"
       name: "Requirement Discovery"
-      # Phase 1 is analysis-only: it writes no new artifact, so its completion
-      # fact is "the Prepare inputs it consumes actually exist".
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md"
     - id: "2"
       name: "Architecture Analysis"
-      # Reuses Prepare's Impact Report; only gaps are analysed.
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/prepare/impact-report.md"
     - id: "2.5"
       name: "Design Decision Pressure Test (Optional)"
-      # Explicit exemption (P0-1): this phase is optional and produces no file.
-      # The `|| true` makes the skip observable instead of inventing a
-      # deliverable; see "## Phase 2.5 — explicit exemption" in the body.
       pass_criterion: "cmd: test -d workspaces/<project-id>/openspec/changes/<change-id>/design-decisions || true"
     - id: "3"
       name: "Specification"
@@ -45,7 +37,6 @@ workflow:
       skills: [contract-maintainer]
     - id: "5"
       name: "Business Scenarios"
-      # Layout varies by change: a single scenarios.md or a scenarios/ directory.
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/scenarios.md || test -d workspaces/<project-id>/openspec/changes/<change-id>/scenarios"
     - id: "6"
       name: "Task Planning"
@@ -59,14 +50,9 @@ workflow:
       skills: [spec-updater]
     - id: "8"
       name: "Development Readiness"
-      # Readiness is a decision over the Phase 6/7 artifacts; it writes no file
-      # of its own, so the criterion is the observable input pair.
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md && test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
     - id: "9"
       name: "Spec Validation"
-      # Change-level spec files are delta language (## 新增需求 / ### 需求： /
-      # #### 场景：) or the change declares `.openspec.yaml: skip_specs: true`.
-      # Same rule as tools/checks/openspec_validate.py (check.py item 50).
       pass_criterion: "cmd: cd workspaces/<project-id> && openspec-cn validate <change-id> --no-interactive"
 ---
 # Workflow: Spec

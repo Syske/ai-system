@@ -1,6 +1,6 @@
 ---
 name: external-review
-description: Run an independent external blind review of an artifact with cross-vendor judges, verify every finding against the repository, and curate the durable report.
+description: "Run an independent external blind review of an artifact with cross-vendor judges, verify every finding against the repository, and curate the durable report."
 workflow:
   inputs:
     required: []

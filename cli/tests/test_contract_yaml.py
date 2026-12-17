@@ -289,7 +289,7 @@ class ContractYamlTest(unittest.TestCase):
     def test_registered_as_item_49_change_profile_repo_leg(self):
         workflows, commands = discover()
         entries = dict(_entries(workflows, commands))
-        self.assertEqual(50, len(entries))
+        self.assertEqual(51, len(entries))
         self.assertIn("contract_yaml", entries)
         self.assertEqual({"repo"}, set(entries["contract_yaml"]))
         self.assertIn("contract_yaml", CHANGE_CHECK_NAMES)

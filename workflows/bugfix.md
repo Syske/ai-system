@@ -3,18 +3,14 @@ name: bugfix
 description: Diagnose and fix software defects.
 workflow:
   inputs:
-    required:
-      - Project ID
-      - Bug Description
+    required: [Project ID, Bug Description]
     optional:
       - name: Issue ID
       - name: Logs
       - name: Stack Trace
       - name: Mode
         default: standard
-  next:
-    - review
-    - hotfix-test-doc
+  next: [review, hotfix-test-doc]
   outputs:
     base: "workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/"
   phases:

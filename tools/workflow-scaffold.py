@@ -1,4 +1,4 @@
-r"""Scaffold a new workflow and register it in the registry.
+r"""Scaffold a new workflow: node config entry + handwritten bodies.
 
 Usage:
     python tools/workflow-scaffold.py <name>
@@ -7,21 +7,26 @@ Usage:
     python tools/workflow-scaffold.py --list          # list existing workflows + Purpose
 
 Generates (non-destructive, never overwrites existing files):
-    workflows/<name>.md             8-section entry contract
-    config/workflows/<name>.yaml    minimal registry entry (version/name/workflow/runtime)
+    config/workflow-nodes.yaml      appends the new node (description/runtime/inputs/next/phases)
+    workflows/<name>.md             body only (9-section entry contract, no frontmatter)
     templates/runtime/runtime-<name>.md  runtime skeleton (extends runtime-base.md)
 
-Appends the registry entry to config/workflow-registry.yaml (idempotent:
-refuses when the workflow name already exists). Prints the menu.yaml /
-workflows/README.md registration checklist.
+Then calls `tools/workflow-gen.py --write`, which renders the machine artifacts from
+`config/workflow-nodes.yaml` (idempotent: refuses when the workflow name already exists):
+    workflows/<name>.md frontmatter
+    config/workflows/<name>.yaml
+    config/workflow-registry.yaml
 
-After scaffolding, the operator fills in the 8 sections (Preconditions,
-Inputs, Context, Outputs, Exit Criteria) and then runs:
+Prints the menu.yaml / workflows/README.md registration checklist.
+
+After scaffolding, the operator fills in the node phases in config/workflow-nodes.yaml
+(+ regenerates) and the 9 body sections, then runs:
     python tools/check.py
     python tools/repo-lint.py --repo-root .
 """
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,16 +35,7 @@ ROOT = HERE.parent
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 
-WORKFLOW_TEMPLATE = """---
-name: {name}
-description: \"{purpose}\"
-workflow:
-  inputs:
-    required: [TBD]
-    optional: [TBD]
-  next: [None]
----
-# Workflow: {Title}
+WORKFLOW_TEMPLATE = """# Workflow: {Title}
 
 ## Purpose
 
@@ -186,7 +182,17 @@ Return:
 - TBD
 """
 
-REGISTRY_ENTRY = """  {name}: config/workflows/{name}.yaml"""
+NODE_TEMPLATE = """  {name}:
+    description: {purpose}
+    runtime: templates/runtime/runtime-{name}.md
+    inputs:
+      required: [TBD]
+      optional: []
+    next: [{next_target}]
+    phases:
+      - id: "1"
+        name: "TBD"
+"""
 
 
 def _title(name):
@@ -210,25 +216,39 @@ def _write(path, content):
     return True
 
 
-def _append_registry(name, config_path):
+def _append_node(name, node_block):
 
-    if not config_path.exists():
-        print(f"ERROR: {config_path} not found")
+    nodes_path = ROOT / "config" / "workflow-nodes.yaml"
+
+    if not nodes_path.exists():
+        print(f"ERROR: {nodes_path} not found")
         return False
 
-    text = config_path.read_text(encoding="utf-8")
+    text = nodes_path.read_text(encoding="utf-8")
 
-    if re.search(rf"^\s+{re.escape(name)}:", text, re.MULTILINE):
-        print(f"EXISTS in registry (skipped): {name}")
+    if re.search(rf"^  {re.escape(name)}:\s*$", text, re.MULTILINE):
+        print(f"EXISTS in workflow-nodes (skipped): {name}")
         return False
 
-    text = text.rstrip() + "\n" + REGISTRY_ENTRY.format(name=name) + "\n"
+    text = text.rstrip() + "\n\n" + node_block.rstrip() + "\n"
 
-    config_path.write_text(text, encoding="utf-8")
+    nodes_path.write_text(text, encoding="utf-8")
 
-    print(f"registry: appended '{name}' to {config_path}")
+    print(f"nodes: appended '{name}' to {nodes_path}")
 
     return True
+
+
+def _run_generator():
+
+    gen = ROOT / "tools" / "workflow-gen.py"
+
+    result = subprocess.run(
+        [sys.executable, str(gen), "--write"],
+        cwd=ROOT, check=False,
+    )
+
+    return result.returncode == 0
 
 
 def _list_workflows():
@@ -336,10 +356,9 @@ def main():
         else "- None"
     )
 
-    config_path = ROOT / "config" / "workflow-registry.yaml"
+    config_path = ROOT / "config" / "workflow-nodes.yaml"
 
     wf = ROOT / "workflows" / f"{name}.md"
-    cfg = ROOT / "config" / "workflows" / f"{name}.yaml"
     rt = ROOT / "templates" / "runtime" / f"runtime-{name}.md"
 
     workflow_body = WORKFLOW_TEMPLATE.format(
@@ -355,43 +374,47 @@ def main():
         lower=name,
     )
 
-    config_body = (
-        "version: 1\n\n"
-        f"name: {name}\n\n"
-        f"workflow: workflows/{name}.md\n"
-        f"runtime: templates/runtime/runtime-{name}.md\n"
+    node_block = NODE_TEMPLATE.format(
+        name=name,
+        purpose=purpose,
+        next_target=next_target or "None",
     )
 
     created_any = False
 
     created_any |= _write(wf, workflow_body)
-    created_any |= _write(cfg, config_body)
     created_any |= _write(rt, runtime_body)
 
-    registered = _append_registry(name, config_path)
+    appended = _append_node(name, node_block)
+
+    generated = False
+    if created_any or appended:
+        generated = _run_generator()
 
     print()
     print("Scaffold complete. Remaining manual steps:")
     print()
-    print(f"1. Fill the TBD sections in workflows/{name}.md:")
+    print(f"1. Fill the node entry in config/workflow-nodes.yaml (phases), then run")
+    print("   python3 tools/workflow-gen.py --write")
+    print(f"2. Fill the TBD sections in workflows/{name}.md:")
     print("   Preconditions / Inputs / Context / Outputs / Exit Criteria")
-    print(f"2. Fill the TBD phases in templates/runtime/runtime-{name}.md")
-    print("3. Register in config/menu.yaml: add a `kind: workflow` item")
+    print(f"3. Fill the TBD phases in templates/runtime/runtime-{name}.md")
+    print("4. Register in config/menu.yaml: add a `kind: workflow` item")
     print("   under a sections entry (icon required) for discovery")
-    print("4. Update workflows/README.md selection table + terminology")
+    print("5. Update workflows/README.md selection table + terminology")
     print("   if new fields are introduced")
-    print("5. Validate:")
+    print("6. Validate:")
     print("   python tools/check.py")
     print("   python tools/repo-lint.py --repo-root .")
 
-    if not (created_any or registered):
+    if not (created_any or appended):
 
         print()
         print("Nothing created — name likely already registered.")
 
         return 0
 
-    return 0
+    return 0 if generated else 1
 
 
 if __name__ == "__main__":

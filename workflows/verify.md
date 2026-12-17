@@ -5,17 +5,15 @@ workflow:
   inputs:
     required: []
     optional:
-      - name: Project ID            # auto-derived (main-chain predecessors / wizard-selected)
-      - name: Task ID               # auto-derived (from Task Card)
-      - name: Specification Reference  # auto-derived (change artifact path)
+      - name: Project ID
+      - name: Task ID
+      - name: Specification Reference
   next: [release, develop]
   outputs:
     base: "workspaces/<project-id>/"
   phases:
     - id: "1"
       name: "Verification Preparation"
-      # Preparation loads the Task Card / spec / contracts it will verify; the
-      # Task Card is the observable input.
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
     - id: "2"
       name: "Specification Verification"
@@ -39,8 +37,6 @@ workflow:
       skills: [review]
     - id: "6"
       name: "Quality Verification"
-      # No standalone quality-verification.md in the Outputs section; the findings land
-      # in verification-report.md.
       pass_criterion: "cmd: grep -qi 'quality' workspaces/<project-id>/verify/<task-id>/verification-report.md"
     - id: "7"
       name: "Validation Status Check"

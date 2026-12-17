@@ -5,16 +5,14 @@ workflow:
   inputs:
     required: []
     optional:
-      - name: Project ID   # auto-derived (wizard-selected project)
-      - name: Task ID      # auto-derived (from Task Card)
+      - name: Project ID
+      - name: Task ID
   next: [verify, develop, bugfix, spec]
   outputs:
     base: "workspaces/<project-id>/"
   phases:
     - id: "1"
       name: "Review Preparation"
-      # Phase 1 only loads context (Review Scope); the observable fact is the
-      # Task Card it must have read.
       pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
     - id: "2"
       name: "Design Review"
@@ -28,8 +26,6 @@ workflow:
       skills: [review]
     - id: "4"
       name: "Standards Review"
-      # The standards-compliance findings are folded into the Review Report
-      # (there is no separate standards-review.md in the Outputs section).
       pass_criterion: "cmd: grep -qi 'standards' workspaces/<project-id>/review/<task-id>/review-report.md"
     - id: "5"
       name: "Quality Review"
@@ -43,14 +39,11 @@ workflow:
       skills: [review]
     - id: "7"
       name: "Task Card Verification"
-      # The Review Result is appended to the Task Card; its presence is the
-      # observable fact that the verification wrote back.
       pass_criterion: "cmd: grep -q 'Review Result' workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
       verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
       skills: [review]
     - id: "8"
       name: "Validation Status Check"
-      # The compile/unittest validation markers are recorded in the Review Report.
       pass_criterion: "cmd: grep -qi 'compile' workspaces/<project-id>/review/<task-id>/review-report.md"
 ---
 # Workflow: Review

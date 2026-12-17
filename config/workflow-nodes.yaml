@@ -1,0 +1,647 @@
+# Workflow nodes —— workflow 生成物的唯一来源（SSOT）。
+
+# 这 16 个 node 定义「workflow 的机器契约」：description / runtime / inputs /
+# next / outputs / loops / phases。由 tools/workflow-gen.py 生成三份产物：
+#
+#   * workflows/<id>.md 的 frontmatter（body（9 段正文）仍手写）
+#   * config/workflows/<id>.yaml（4 行指针）
+#   * config/workflow-registry.yaml（整份 registry）
+#
+# 改这里之后必须重跑 `python3 tools/workflow-gen.py --write`，否则 check.py
+# 第 51 项（workflow_gen）报 stale。drift 由重生成与磁盘逐字节比对判定，
+# 不靠任何 header comment。runtime md 与 workflow body 不生成。
+#
+# schema 视作 public API（version: 1）：字段集由 tools/workflow-gen.py 校验。
+
+version: 1
+
+nodes:
+  bootstrap:
+    description: Initialize environment.
+    runtime: templates/runtime/runtime-bootstrap.md
+    inputs:
+      required: []
+      optional:
+        - name: Environment
+          default: local
+    next: [prepare]
+    phases:
+      - id: "1"
+        name: "Load Environment Configuration"
+      - id: "2"
+        name: "Derive Base Paths"
+      - id: "3"
+        name: "Build Environment Context"
+
+  dev-setup:
+    description: Bind a project and prepare the workspace.
+    runtime: templates/runtime/runtime-dev-setup.md
+    inputs:
+      required: []
+      optional:
+        - name: Workspace ID  # auto-derived (wizard-selected project)
+        - name: Project ID    # auto-derived (wizard-selected project)
+        - name: Task ID       # auto-derived (from Task Card)
+    next: [develop]
+    outputs:
+      base: "workspaces/<project-id>/"
+    phases:
+      - id: "1"
+        name: "Resolve Project"
+      - id: "2"
+        name: "Load Project Configuration"
+      - id: "3"
+        name: "Resolve Project Standards"
+      - id: "4"
+        name: "Resolve Project Knowledge"
+      - id: "5"
+        name: "Build Project Context"
+      - id: "6"
+        name: "Bind Project"
+      - id: "7"
+        name: "Resolve Working Environment"
+      - id: "8"
+        name: "Resolve Specification Reference"
+      - id: "9"
+        name: "Build Workspace Context"
+      - id: "10"
+        name: "Persist"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/workspace.yaml"
+
+  prepare:
+    description: Prepare context for a new change.
+    runtime: templates/runtime/runtime-prepare.md
+    inputs:
+      required: [Change Request]
+      optional:
+        - name: Change ID        # auto-generated ({YYYYMM}-{slug} from Change Request, editable)
+        - name: Requirement Documents
+        - name: Existing Design
+        - name: Related Issues
+        - name: Existing Specifications
+        - name: Mode
+    next: [spec]
+    outputs:
+      base: "workspaces/<project-id>/"
+    phases:
+      - id: "1"
+        name: "Requirement Collection"
+      - id: "2"
+        name: "Repository Analysis"
+      - id: "3"
+        name: "Architecture Analysis"
+      - id: "4"
+        name: "Dependency Analysis (on-demand)"
+      - id: "5"
+        name: "Impact Analysis"
+      - id: "6"
+        name: "Risk Assessment (on-demand)"
+      - id: "7"
+        name: "Readiness Assessment"
+        # Readiness is a verdict over the Preparation Report; the report's
+        # existence is the machine-checkable fact (completeness rules stay in
+        # `## Exit Criteria` → Completion Criteria).
+        pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md"
+
+  spec:
+    description: Create specification artifacts.
+    runtime: templates/runtime/runtime-spec.md
+    inputs:
+      required: [Change ID]
+      optional:
+        - name: Requirement Documents
+        - name: Existing Design
+        - name: Mode
+    next: [dev-setup]
+    outputs:
+      base: "workspaces/<project-id>"
+    # Re-entry points (policy §8 C12): a failed Spec Validation returns to the
+    # Specification phase and must record why (reason_required).
+    loops:
+      - from: "9"
+        to: "3"
+        reason_required: true
+    phases:
+      - id: "1"
+        name: "Requirement Discovery"
+        # Phase 1 is analysis-only: it writes no new artifact, so its completion
+        # fact is "the Prepare inputs it consumes actually exist".
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/prepare/preparation-report.md"
+      - id: "2"
+        name: "Architecture Analysis"
+        # Reuses Prepare's Impact Report; only gaps are analysed.
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/prepare/impact-report.md"
+      - id: "2.5"
+        name: "Design Decision Pressure Test (Optional)"
+        # Explicit exemption (P0-1): this phase is optional and produces no file.
+        # The `|| true` makes the skip observable instead of inventing a
+        # deliverable; see "## Phase 2.5 — explicit exemption" in the body.
+        pass_criterion: "cmd: test -d workspaces/<project-id>/openspec/changes/<change-id>/design-decisions || true"
+      - id: "3"
+        name: "Specification"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/design.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill propose-openspec --path workspaces/<project-id>/openspec/changes/<change-id>/"
+        skills: [propose-openspec]
+      - id: "4"
+        name: "Contracts"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/contracts/"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill contract-maintainer --path workspaces/<project-id>/openspec/changes/<change-id>/contracts/"
+        skills: [contract-maintainer]
+      - id: "5"
+        name: "Business Scenarios"
+        # Layout varies by change: a single scenarios.md or a scenarios/ directory.
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/scenarios.md || test -d workspaces/<project-id>/openspec/changes/<change-id>/scenarios"
+      - id: "6"
+        name: "Task Planning"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill task-splitter --path workspaces/<project-id>/openspec/changes/<change-id>/tasks/"
+        skills: [task-splitter]
+      - id: "7"
+        name: "Consistency Review"
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill spec-updater --path workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
+        skills: [spec-updater]
+      - id: "8"
+        name: "Development Readiness"
+        # Readiness is a decision over the Phase 6/7 artifacts; it writes no file
+        # of its own, so the criterion is the observable input pair.
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/global-plan.md && test -f workspaces/<project-id>/openspec/changes/<change-id>/consistency-report.md"
+      - id: "9"
+        name: "Spec Validation"
+        # Change-level spec files are delta language (## 新增需求 / ### 需求： /
+        # #### 场景：) or the change declares `.openspec.yaml: skip_specs: true`.
+        # Same rule as tools/checks/openspec_validate.py (check.py item 50).
+        pass_criterion: "cmd: cd workspaces/<project-id> && openspec-cn validate <change-id> --no-interactive"
+
+  develop:
+    description: Implement one task.
+    runtime: templates/runtime/runtime-develop.md
+    inputs:
+      required: []
+      optional:
+        - name: Project ID     # auto-derived (wizard-selected project)
+        - name: Task ID        # auto-derived (read from Task Card)
+        - name: Related Issue
+    next: [review]
+    outputs:
+      base: "workspaces/<project-id>/"
+    # Re-entry points (policy §8 C12): an unmet Completion gate returns to the
+    # implementation phase and must record why (reason_required).
+    loops:
+      - from: "4"
+        to: "3"
+        reason_required: true
+    phases:
+      - id: "1"
+        name: "Resolve Development Context"
+        # No pass_criterion on purpose (MVP-0 / A2, 2026-11-02): Phase 1 produces no
+        # artifact and has no observable completion fact — it is a read-only context
+        # load plus three STOP gates (plan gate / contradiction stop / investigation
+        # discipline). Inventing an artifact for it would fabricate a deliverable;
+        # its exit is a declaration the user confirms, not a machine fact.
+        # Recorded as a known gap, not silently omitted.
+      - id: "2"
+        name: "Planning"
+        # The approved plan is persisted before Phase 3 (see runtime Phase 2).
+        # Registry-keyed criterion (Option B, t26): this text is byte-identical to
+        # `PLAN_CRITERION` in `tools/contract-eval.py` `_CRITERIA`
+        # ("artifact-exists", "plan"). contract-eval resolves it by exact lookup,
+        # so it is NOT re-prefixed with artifact_exists:/cmd:; see "## Phase Exemptions".
+        pass_criterion: "Plan for <task> exists (workspaces/<project>/openspec/changes/<change>/tasks/plans/<task>-plan.md)"
+      - id: "3"
+        name: "Invoke Implement Skill"
+        # P0-1 conjunction: the phase is done only when BOTH observable facts hold.
+        #   1. gate-set-clean — the Registry gate set passes for every resolved
+        #      source root (`src` comes from Context, never the worktree root).
+        #   2. skill-run-recorded(implement) — the run log for this run carries an
+        #      `agent_launched` event that includes the `implement` skill, checked
+        #      by `tools/run-log.py check` (P0-3). A model that merely says it ran
+        #      the skill does not satisfy this leg.
+        # `&&` is the documented conjunction form for `cmd:` criteria.
+        # The second leg names `implement` explicitly instead of relying on the
+        # workflow's `skills` field: `implement` produces code, so a
+        # `skill-artifact --path` probe would be rejected (code skills need
+        # --workdir); `run-log.py check --skill implement` is the correct
+        # machine fact for this phase.
+        pass_criterion: "cmd: python3 ai-system/tools/aic-invoke.py --capability gate-set --request workspaces/<project-id>/temp/gate.json && python3 ai-system/tools/run-log.py check workspaces/<project-id>/runs --skill implement"
+        # P2-6 F1：phase 真正调用 implement skill，声明出来供 PreToolUse 守卫校验；
+        # verify 用 run-log check（code skill 不能走 skill-artifact --path，见上方注释）。
+        skills: [implement]
+        verify: "python3 ai-system/tools/run-log.py check workspaces/<project-id>/runs --skill implement"
+      - id: "4"
+        name: "Completion"
+        # SSOT for "what satisfies this Phase" (P76 schema: criterion lives in
+        # workflow frontmatter, never in the runtime).
+        #
+        # States observable facts, not an engineering result (P79 §8.1):
+        # "generated successfully" is excluded because `successfully` is a
+        # semantic judgement no deterministic evaluator can make.
+        #
+        # MVP-0 / A2 (2026-11-02) widened this from "Completion Report exists" to a
+        # three-legged conjunction. Reason (ISSUE-20261030-01): a report alone was
+        # claimable without any completion having happened — a run declared eight
+        # cards done with 0 checkboxes ticked, no report directory and no judgment
+        # record, and nothing detected it. Task completion therefore requires the
+        # report, a fully-checked Task Card, AND passing gates.
+        #
+        # Mapping is <task-id> verbatim — real Task IDs come in two shapes (`T-001`
+        # 116×, `2.1` 18×), so no `T-` prefix may be assumed (P79 §5, §12).
+        #
+        # Strict match on purpose: loose matching (`*<task>*report*.md`) would
+        # violate the Deterministic criterion. A non-conforming filename yields
+        # a false negative — disclosed in P79 §9.2, not worked around here.
+        # Registry-keyed criterion (Option B, t26): this text is byte-identical to
+        # `COMPLETION_CRITERION` in `tools/contract-eval.py` `_CRITERIA`
+        # ("completion-evidence", None) — evaluated by contract-eval, not re-prefixed
+        # with artifact_exists:/cmd:; see "## Phase Exemptions".
+        pass_criterion: "Completion evidence for <task> is complete: Completion Report exists (workspaces/<project>/openspec/changes/<change>/completion-reports/<task>-completion-report.md) AND Task Card has no unchecked Code Work item (workspaces/<project>/openspec/changes/<change>/tasks/cards/<task>.md) AND develop gate set passes for the task's source roots (config/main-chain-capabilities.yaml -> gates.develop)"
+
+  bugfix:
+    description: Diagnose and fix software defects.
+    runtime: templates/runtime/runtime-bugfix.md
+    inputs:
+      required:
+        - Project ID
+        - Bug Description
+      optional:
+        - name: Issue ID
+        - name: Logs
+        - name: Stack Trace
+        - name: Mode
+          default: standard
+    next:
+      - review
+      - hotfix-test-doc
+    outputs:
+      base: "workspaces/_artifacts/bugfix/{yyMMdd}-{descriptor}/"
+    phases:
+      - id: "1"
+        name: "Issue Analysis"
+      - id: "2"
+        name: "Reproduction"
+      - id: "3"
+        name: "Root Cause Analysis"
+      - id: "4"
+        name: "Fix Planning"
+      - id: "4.5"
+        name: "Approval Gate"
+        activation: "WHEN mode.approval_gate"
+      - id: "4.6"
+        name: "Branch"
+        activation: "WHEN mode.phases ∋ branch"
+      - id: "5"
+        name: "Implement"
+      - id: "6"
+        name: "Regression Verification"
+        pass_criterion: "Verification Status = PASS (runtime-verify Phase 7/8 criteria)"
+      - id: "6.5"
+        name: "Commit"
+        activation: "WHEN mode.phases ∋ commit"
+      - id: "6.6"
+        name: "Submit MR"
+        activation: "WHEN mode.phases ∋ mr ∧ phase(\"6.5\").completed"
+      - id: "6.7"
+        name: "Doc"
+        activation: "WHEN mode.phases ∋ doc ∧ phase(\"6\").passed"
+      - id: "7"
+        name: "Completion"
+
+  review:
+    description: Review engineering quality.
+    runtime: templates/runtime/runtime-review.md
+    inputs:
+      required: []
+      optional:
+        - name: Project ID   # auto-derived (wizard-selected project)
+        - name: Task ID      # auto-derived (from Task Card)
+    next: [verify, develop, bugfix, spec]
+    outputs:
+      base: "workspaces/<project-id>/"
+    phases:
+      - id: "1"
+        name: "Review Preparation"
+        # Phase 1 only loads context (Review Scope); the observable fact is the
+        # Task Card it must have read.
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
+      - id: "2"
+        name: "Design Review"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/design-review.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/design-review.md"
+        skills: [review]
+      - id: "3"
+        name: "Code Review"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/code-review.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/code-review.md"
+        skills: [review]
+      - id: "4"
+        name: "Standards Review"
+        # The standards-compliance findings are folded into the Review Report
+        # (there is no separate standards-review.md in the Outputs section).
+        pass_criterion: "cmd: grep -qi 'standards' workspaces/<project-id>/review/<task-id>/review-report.md"
+      - id: "5"
+        name: "Quality Review"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/review/<task-id>/quality-review.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/quality-review.md"
+        skills: [review]
+      - id: "6"
+        name: "Review Summary"
+        pass_criterion: "artifact_contains: workspaces/<project-id>/review/<task-id>/review-report.md :: ## Review Result"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md --requires-section '## Review Result'"
+        skills: [review]
+      - id: "7"
+        name: "Task Card Verification"
+        # The Review Result is appended to the Task Card; its presence is the
+        # observable fact that the verification wrote back.
+        pass_criterion: "cmd: grep -q 'Review Result' workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/review/<task-id>/review-report.md"
+        skills: [review]
+      - id: "8"
+        name: "Validation Status Check"
+        # The compile/unittest validation markers are recorded in the Review Report.
+        pass_criterion: "cmd: grep -qi 'compile' workspaces/<project-id>/review/<task-id>/review-report.md"
+
+  verify:
+    description: Verify against specification and contract.
+    runtime: templates/runtime/runtime-verify.md
+    inputs:
+      required: []
+      optional:
+        - name: Project ID            # auto-derived (main-chain predecessors / wizard-selected)
+        - name: Task ID               # auto-derived (from Task Card)
+        - name: Specification Reference  # auto-derived (change artifact path)
+    next: [release, develop]
+    outputs:
+      base: "workspaces/<project-id>/"
+    phases:
+      - id: "1"
+        name: "Verification Preparation"
+        # Preparation loads the Task Card / spec / contracts it will verify; the
+        # Task Card is the observable input.
+        pass_criterion: "cmd: test -f workspaces/<project-id>/openspec/changes/<change-id>/tasks/cards/<task-id>.md"
+      - id: "2"
+        name: "Specification Verification"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/specification-verification.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/specification-verification.md"
+        skills: [review]
+      - id: "3"
+        name: "Contract Verification"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/contract-verification.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/contract-verification.md"
+        skills: [review]
+      - id: "4"
+        name: "Behaviour Verification"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/scenario-verification.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/scenario-verification.md"
+        skills: [review]
+      - id: "5"
+        name: "Test Verification"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/verify/<task-id>/test-verification.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/test-verification.md"
+        skills: [review]
+      - id: "6"
+        name: "Quality Verification"
+        # No standalone quality-verification.md in the Outputs section; the findings land
+        # in verification-report.md.
+        pass_criterion: "cmd: grep -qi 'quality' workspaces/<project-id>/verify/<task-id>/verification-report.md"
+      - id: "7"
+        name: "Validation Status Check"
+        pass_criterion: "cmd: grep -qi 'compile' workspaces/<project-id>/verify/<task-id>/verification-report.md"
+      - id: "8"
+        name: "Final Assessment"
+        pass_criterion: "artifact_contains: workspaces/<project-id>/verify/<task-id>/verification-report.md :: ## Verification Status"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/verify/<task-id>/verification-report.md --requires-section '## Verification Status'"
+        skills: [review]
+
+  release:
+    description: Prepare release readiness.
+    runtime: templates/runtime/runtime-release.md
+    inputs:
+      required: []
+      optional:
+        - name: Workspace ID    # auto-derived (main chain has set project/workspace)
+        - name: Release Version # auto-generated (git tag / derived from last version, editable)
+        - name: Environment
+    next: [develop]
+    outputs:
+      base: "workspaces/<project-id>/"
+    phases:
+      - id: "1"
+        name: "Release Scope Analysis"
+      - id: "2"
+        name: "Database Change Analysis"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/release/sql-checklist.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/release/sql-checklist.md"
+        skills: [review]
+      - id: "3"
+        name: "Data Migration Analysis"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/release/data-migration-plan.md"
+      - id: "4"
+        name: "Configuration Analysis"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/release/configuration-checklist.md"
+      - id: "5"
+        name: "Dependency Validation"
+      - id: "6"
+        name: "Dependency Analysis"
+      - id: "7"
+        name: "Deployment Preparation"
+      - id: "8"
+        name: "Risk Assessment"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/release/risk-report.md"
+      - id: "9"
+        name: "Release Readiness"
+        pass_criterion: "artifact_exists: workspaces/<project-id>/release/release-checklist.md"
+        verify: "python3 ai-system/tools/aic-invoke.py --capability skill-artifact --skill review --path workspaces/<project-id>/release/release-checklist.md"
+        skills: [review]
+
+  analysis:
+    description: Analyze AI System health.
+    runtime: templates/runtime/runtime-analysis.md
+    inputs:
+      required: [Analysis Target]
+      optional:
+        - name: Analysis Scope
+        - name: Existing Reports
+    next: [knowledge, prepare]
+    phases:
+      - id: "1"
+        name: "Context Analysis"
+      - id: "2"
+        name: "Structure Analysis"
+      - id: "3"
+        name: "Dependency Analysis"
+      - id: "4"
+        name: "Consistency Analysis"
+      - id: "5"
+        name: "Quality Assessment"
+      - id: "6"
+        name: "Recommendations"
+
+  knowledge:
+    description: Manage knowledge assets.
+    runtime: templates/runtime/runtime-knowledge.md
+    inputs:
+      required: [Knowledge Operation]
+      optional:
+        - name: Knowledge Scope
+        - name: Source
+    next: [None]
+    phases:
+      - id: "1"
+        name: "Knowledge Discovery"
+      - id: "2"
+        name: "Knowledge Extraction"
+      - id: "3"
+        name: "Knowledge Classification"
+      - id: "4"
+        name: "Knowledge Validation"
+      - id: "5"
+        name: "Knowledge Storage"
+      - id: "6"
+        name: "Knowledge Retrieval"
+
+  code-review:
+    description: Review arbitrary code and produce a review result.
+    runtime: templates/runtime/runtime-code-review.md
+    inputs:
+      required: [Projects]
+      optional:
+        - name: MR
+        - name: Target Theme
+        - name: Branch Mapping
+        - name: Base Branch
+          default: master
+        - name: Review Focus
+          default: 全面审查
+        - name: Confluence Spec Page Id
+    next: [None]
+    outputs:
+      base: "workspaces/_artifacts/code-review/{yyMMdd}-{target}/"
+    phases:
+      - id: "1"
+        name: "Target Resolution"
+      - id: "2"
+        name: "Scope Definition"
+      - id: "3"
+        name: "Code Review"
+      - id: "4"
+        name: "Baseline Comparison"
+      - id: "5"
+        name: "Finding Classification"
+      - id: "6"
+        name: "Review Report"
+
+  proposal:
+    description: Discuss an optimization and produce a solution document.
+    runtime: templates/runtime/runtime-proposal.md
+    inputs:
+      required: [Topic]
+      optional:
+        - name: Projects
+        - name: Branch Mapping
+        - name: Related Materials
+        - name: Output Directory
+    next: [None]
+    outputs:
+      base: "workspaces/_artifacts/proposal/{yyMMdd}-{title}/"
+    phases:
+      - id: "1"
+        name: "Background Collection"
+      - id: "2"
+        name: "Option Generation"
+      - id: "3"
+        name: "Trade-off Analysis"
+      - id: "4"
+        name: "Solution Recommendation"
+      - id: "5"
+        name: "Risk Identification"
+      - id: "6"
+        name: "Solution Document"
+
+  change-impact:
+    description: Analyze impact, risks, and modification plan for a code target.
+    runtime: templates/runtime/runtime-change-impact.md
+    inputs:
+      required: [Projects, Code Reference]
+      optional:
+        - name: Branch Mapping
+        - name: Base Branch
+          default: master
+        - name: Change ID
+        - name: Output Directory
+    next: [prepare, develop, None]
+    outputs:
+      base: "workspaces/_artifacts/change-impact/{yyMMdd}-{target}/"
+    phases:
+      - id: "1"
+        name: "Target Resolution"
+      - id: "2"
+        name: "Impact Scope Analysis"
+      - id: "3"
+        name: "Risk Analysis"
+      - id: "4"
+        name: "Modification Plan"
+      - id: "5"
+        name: "Spec/Task Impact Analysis"
+      - id: "6"
+        name: "Report"
+
+  hotfix-test-doc:
+    description: Generate a HotFix test document (转测文档).
+    runtime: templates/runtime/runtime-hotfix-test-doc.md
+    inputs:
+      required: [Branch Name]
+      optional:
+        - name: Project ID
+        - name: Document Title
+        - name: 发布内容
+    next: [None]
+    outputs:
+      base: "workspaces/_artifacts/hotfix-test-doc/{yyMMdd}-{desc}/"
+    phases:
+      - id: "1"
+        name: "Extract Branch Facts"
+      - id: "2"
+        name: "Gather Details"
+      - id: "3"
+        name: "Resolve Parent Page"
+      - id: "4"
+        name: "Fill Template"
+      - id: "5"
+        name: "Validate Before Publish (mandatory)"
+      - id: "6"
+        name: "Create Confluence Page (exact title)"
+      - id: "7"
+        name: "Verify After Publish (mandatory)"
+
+  external-review:
+    description: Run an independent external blind review of an artifact with cross-vendor judges, verify every finding against the repository, and curate the durable report.
+    runtime: templates/runtime/runtime-external-review.md
+    inputs:
+      required: []
+      optional:
+        - name: Artifact
+          default: ai-system
+        - name: Scope
+          default: all layers
+        - name: Judges
+          default: cross-vendor pair
+    next: [None]
+    outputs:
+      base: "reports/"
+    phases:
+      - id: "1"
+        name: "Scope and Judge Selection"
+      - id: "2"
+        name: "Bundle Preparation (hygiene first)"
+      - id: "3"
+        name: "Isolated Judge Runs"
+      - id: "4"
+        name: "Shape Check and Retry"
+      - id: "5"
+        name: "Cross-Model Reconciliation"
+      - id: "6"
+        name: "Verification Before Counting"
+      - id: "7"
+        name: "Curated Durable Report"
+      - id: "8"
+        name: "Inbound Gate and Follow-up"

@@ -1,6 +1,6 @@
 ---
 name: change-impact
-description: Analyze impact, risks, and modification plan for a code target.
+description: "Analyze impact, risks, and modification plan for a code target."
 workflow:
   inputs:
     required: [Projects, Code Reference]

@@ -51,6 +51,7 @@ from .menu import check_hidden_registry, check_menu, check_wizard_dry_run
 from .config_yaml import check_config_yaml
 from .contract_yaml import check_contract_yaml
 from .openspec_validate import check_openspec_validate
+from .workflow_gen import check_workflow_gen
 from .jdt_ignore import check_jdt_ignore
 from .memory import check_memory
 from .protected_paths import check_protected_paths
@@ -108,6 +109,7 @@ CHANGE_CHECK_NAMES = (
     "review_independence",
     "contract_yaml",
     "openspec_validate",
+    "workflow_gen",
 )
 
 
@@ -242,6 +244,7 @@ def _entries(workflows, commands):
         ("review_independence", {"repo": lambda c: check_review_independence(c)}),
         ("contract_yaml", {"repo": lambda c: check_contract_yaml(c)}),
         ("openspec_validate", {"repo": lambda c: check_openspec_validate(c)}),
+        ("workflow_gen", {"repo": lambda c: check_workflow_gen(c)}),
     ]
 
 

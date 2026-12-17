@@ -5,9 +5,9 @@ workflow:
   inputs:
     required: []
     optional:
-      - name: Workspace ID  # auto-derived (wizard-selected project)
-      - name: Project ID    # auto-derived (wizard-selected project)
-      - name: Task ID       # auto-derived (from Task Card)
+      - name: Workspace ID
+      - name: Project ID
+      - name: Task ID
   next: [develop]
   outputs:
     base: "workspaces/<project-id>/"

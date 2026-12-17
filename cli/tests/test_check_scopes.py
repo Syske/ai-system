@@ -136,6 +136,13 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual({"repo"}, set(legs))
         self.assertIn("openspec_validate", CHANGE_CHECK_NAMES)
 
+    def test_workflow_gen_is_a_change_profile_repo_leg(self):
+        # 第 51 项：workflow 生成物必须与 config/workflow-nodes.yaml 一致，只登记 repo 腿
+        # （派生断言：按名取腿，不写死条目总数）。
+        legs = dict(self.entries)["workflow_gen"]
+        self.assertEqual({"repo"}, set(legs))
+        self.assertIn("workflow_gen", CHANGE_CHECK_NAMES)
+
 
 class TestScopeSelection(unittest.TestCase):
 
