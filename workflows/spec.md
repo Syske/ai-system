@@ -11,6 +11,12 @@ workflow:
   next: [dev-setup]
   outputs:
     base: "workspaces/<project-id>"
+  # Re-entry points (policy §8 C12): a failed Spec Validation returns to the
+  # Specification phase and must record why (reason_required).
+  loops:
+    - from: "9"
+      to: "3"
+      reason_required: true
   phases:
     - id: "1"
       name: "Requirement Discovery"

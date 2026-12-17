@@ -11,6 +11,12 @@ workflow:
   next: [review]
   outputs:
     base: "workspaces/<project-id>/"
+  # Re-entry points (policy §8 C12): an unmet Completion gate returns to the
+  # implementation phase and must record why (reason_required).
+  loops:
+    - from: "4"
+      to: "3"
+      reason_required: true
   phases:
     - id: "1"
       name: "Resolve Development Context"

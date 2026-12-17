@@ -173,6 +173,8 @@ python3 tools/run-log.py review-completed \
 
 - Payload fields: `reviewer_run_id` (the reviewer's own run), `reviewed_task_id`,
   `verdict`, `review_state`, `round`, `independence`, `reviewed_paths`.
+- Optional field: `reopen_reason` (`--reopen-reason`) — why a `needs_revision`
+  task re-enters the fix phase; omitted on legacy events.
 - Snapshot binding fields (§3.3 — pass them on the same command):
   `reviewed_commit`, `card_sha256`, `spec_sha256`, `evidence_refs` (paths must
   stay under `review/<task>/<round>/`), `parent_run_id`, and

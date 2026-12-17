@@ -23,6 +23,8 @@ Covers:
 - C10 a Phase declaring `skills` without a `verify` command (ERROR)
 - C11 a Review/Verify Phase whose evidence is only the executor self-report /
   session memory (WARN)
+- C12 a `loops` re-entry point with an undeclared phase id / forward target
+  (ERROR), unknown key or bad `reason_required` (WARN)
 - dup_rules cross-file rule duplication (WARN + whitelist)
 - real repository has zero findings
 
@@ -471,6 +473,80 @@ class TestC11SelfReportOnly(PhaseContractFixture):
         )
         c = self.run_gate()
         self.assertFalse(any("§8 C11" in w for w in c.warnings), c.warnings)
+
+
+class TestC12Loops(PhaseContractFixture):
+    """C12: `workflow.loops` declares re-entry points as data."""
+
+    def write_loops(self, loops_yaml):
+        self.write(
+            loops_yaml
+            + "  phases:\n"
+            '    - id: "1"\n      name: "First"\n'
+            '    - id: "2"\n      name: "Second"\n'
+        )
+
+    def test_backward_loop_is_clean(self):
+        self.write_loops(
+            "  loops:\n"
+            '    - from: "2"\n      to: "1"\n      reason_required: true\n'
+        )
+        c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+        self.assertEqual(c.warnings, [], c.warnings)
+
+    def test_undeclared_phase_id_errors(self):
+        self.write_loops(
+            "  loops:\n"
+            '    - from: "9"\n      to: "1"\n      reason_required: true\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(
+            any("§8 C12" in e and "9" in e for e in c.errors), c.errors
+        )
+
+    def test_forward_target_errors(self):
+        self.write_loops(
+            "  loops:\n"
+            '    - from: "1"\n      to: "2"\n      reason_required: true\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(
+            any("§8 C12" in e and "earlier phase" in e for e in c.errors),
+            c.errors,
+        )
+
+    def test_missing_to_errors(self):
+        self.write_loops(
+            "  loops:\n"
+            '    - from: "2"\n      reason_required: true\n'
+        )
+        c = self.run_gate()
+        self.assertTrue(any("§8 C12" in e for e in c.errors), c.errors)
+
+    def test_unknown_loop_key_warns(self):
+        self.write_loops(
+            "  loops:\n"
+            '    - from: "2"\n      to: "1"\n      why: "x"\n'
+        )
+        c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+        self.assertTrue(
+            any("§8 C12" in w and "unknown key" in w for w in c.warnings),
+            c.warnings,
+        )
+
+    def test_bad_reason_required_warns(self):
+        self.write_loops(
+            "  loops:\n"
+            '    - from: "2"\n      to: "1"\n      reason_required: maybe\n'
+        )
+        c = self.run_gate()
+        self.assertEqual(c.errors, [], c.errors)
+        self.assertTrue(
+            any("§8 C12" in w and "reason_required" in w for w in c.warnings),
+            c.warnings,
+        )
 
 
 class DupRulesFixture(unittest.TestCase):

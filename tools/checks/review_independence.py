@@ -23,8 +23,9 @@ reviewer 为空、reviewer 就是实现者自己的 run、verdict=pass 却没有
      `AI_CONTEXT_STACK_GATE` 同款约定）。「有 run」指**可归属到任务**的 run
      （`run_started.payload.task_id` 非空）：一条任务都不挂的 run 历史没有 review 可核对，
      只留 INFO，不告警（否则 adoption 期会凭空多一条噪音）。
-  6. `review_state` 缺失时按 verdict 映射（pass→passed，其余→needs_revision）并在 WARN
-     中提示；同一 `(reviewed_task_id, reviewer_run_id, round)` 去重，只报首次位置与重复数。
+  6. `review_state` 缺失或非法（不在 `REVIEW_STATES`）时按 verdict 映射
+     （pass→passed，其余→needs_revision）并在 WARN 中区分「缺」与「非法值」；
+     同一 `(reviewed_task_id, reviewer_run_id, round)` 去重，只报首次位置与重复数。
   7. 坏行/坏 JSON/坏文件逐条吞掉计入 INFO，绝不抛异常；无 `runs/` → 整腿 SKIP。
 
 只读：不写 run、不改卡、不改 schema、不新建清单；状态词表与字段名复用
@@ -187,16 +188,23 @@ def _implementer_runs(events_by_file):
 
 
 def _mapped_state(payload, run_log):
-    """review_state 缺失时按 verdict 映射（pass→passed，其余→needs_revision）。"""
+    """review_state 缺失或非法时按 verdict 映射（pass→passed，其余→needs_revision）。"""
     states = getattr(run_log, "REVIEW_STATES", ())
-    state = _norm(payload.get("review_state"))
+    raw = payload.get("review_state")
+    state = _norm(raw)
     if state in states:
         return state, None
     verdict = _norm(payload.get("verdict"))
     mapped = "passed" if verdict == "pass" else "needs_revision"
-    note = (
-        f"缺 review_state（按 verdict={payload.get('verdict')!r} 映射为 {mapped}）"
-    )
+    if state:
+        note = (
+            f"review_state 非法值 {raw!r}（不在 REVIEW_STATES；按 "
+            f"verdict={payload.get('verdict')!r} 映射为 {mapped}）"
+        )
+    else:
+        note = (
+            f"缺 review_state（按 verdict={payload.get('verdict')!r} 映射为 {mapped}）"
+        )
     return mapped, note
 
 

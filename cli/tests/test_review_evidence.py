@@ -212,6 +212,29 @@ class TestPayloadValidation(unittest.TestCase):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 self._append(_payload(reviewed_paths=bad))
 
+    def test_reopen_reason_is_optional_and_kept(self):
+        event = self._append(
+            _payload(
+                verdict="changes_required",
+                review_state="needs_revision",
+                round=1,
+                reopen_reason="  审查结论 needs_revision，回到编码  ",
+            )
+        )
+        self.assertEqual(
+            "审查结论 needs_revision，回到编码",
+            event["payload"]["reopen_reason"],
+        )
+
+    def test_absent_reopen_reason_is_not_recorded(self):
+        event = self._append(_payload())
+        self.assertNotIn("reopen_reason", event["payload"])
+
+    def test_reopen_reason_must_be_non_empty_string(self):
+        for bad in ("", "   ", 1, ["x"]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                self._append(_payload(reopen_reason=bad))
+
     def test_independence_must_be_bool(self):
         with self.assertRaises(ValueError):
             self._append(_payload(independence="yes"))

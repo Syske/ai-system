@@ -231,6 +231,16 @@ class ReviewIndependenceCase(unittest.TestCase):
         self.assertEqual(1, len(checker.warnings), checker.warnings)
         self.assertIn("映射为 needs_revision", checker.warnings[0])
 
+    def test_invalid_review_state_value_is_named_as_invalid(self):
+        self.fx.runs(
+            "rev-1.jsonl", _review(review_state="changes_required")
+        )
+        checker, _out = self.fx.check()
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+        self.assertIn("非法值", checker.warnings[0])
+        self.assertIn("changes_required", checker.warnings[0])
+        self.assertNotIn("缺 review_state", checker.warnings[0])
+
     # ---- 状态门禁 ---------------------------------------------------------
 
     def test_gate_needs_revision_on_done_card_errors(self):

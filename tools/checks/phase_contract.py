@@ -24,6 +24,9 @@ Gates (see the policy §8):
     C11 A Review/Verify Phase accepting only the executor self-report
         or session memory as evidence (no artifact / diff / command
         output)                                                        WARN
+    C12 a `loops` re-entry point (`workflow.loops`) with a missing
+        from/to, an undeclared phase id, or a forward target            ERROR
+        (`reason_required` not true/false, unknown loop key)           WARN
 
 Every gate ships with a negative test in cli/tests/test_phase_contract.py —
 a gate that cannot be proven to fail may silently stop working.
@@ -199,6 +202,41 @@ def _parse_phases(frontmatter_text):
     if current:
         phases.append(current)
     return phases
+
+
+def _parse_loops(frontmatter_text):
+    """Parse the `loops:` block under `workflow:` → list of dicts.
+
+    Same line-oriented shape as `_parse_phases`. Each entry is a re-entry
+    point (`from` → `to`), validated by gate C12.
+    """
+    lines = frontmatter_text.splitlines()
+    loops = []
+    in_block = False
+    current = None
+    for line in lines:
+        if re.match(r"^\s{2}loops:\s*$", line):
+            in_block = True
+            continue
+        if in_block:
+            m = re.match(r"^\s{4}-\s+(\w+):\s*(.*?)\s*$", line)
+            if m:
+                if current is not None:
+                    loops.append(current)
+                current = {m.group(1): _unquote(m.group(2))}
+                continue
+            m = re.match(r"^\s{6}(\w+):\s*(.*?)\s*$", line)
+            if m and current is not None:
+                current[m.group(1)] = _unquote(m.group(2))
+                continue
+            if line.strip() and not line.startswith("      "):
+                if current is not None:
+                    loops.append(current)
+                    current = None
+                in_block = False
+    if current is not None:
+        loops.append(current)
+    return loops
 
 
 def _declares_list(raw):
@@ -407,6 +445,46 @@ def check_phase_contract(c, root=None):
                             f"phase(\"{ref}\") which is not declared"
                         )
                         continue
+
+        # ---- C12: loops (re-entry points declared as data, no prose) ----
+        for loop in _parse_loops(fm):
+            src = loop.get("from", "").strip()
+            dst = loop.get("to", "").strip()
+            if not src or not dst:
+                c.error(
+                    f"{name}: loop entry {loop} must declare both 'from' and "
+                    f"'to' phase ids (policy §8 C12)"
+                )
+                continue
+            undeclared = [tok for tok in (src, dst) if tok not in by_id]
+            if undeclared:
+                c.error(
+                    f"{name}: loop {src}→{dst} references undeclared phase "
+                    f"id(s) {undeclared} (policy §8 C12)"
+                )
+                continue
+            try:
+                backward = float(dst) < float(src)
+            except ValueError:
+                backward = False
+            if not backward:
+                c.error(
+                    f"{name}: loop {src}→{dst} must target an earlier phase "
+                    f"('to' < 'from' — a loop is a re-entry, not a forward "
+                    f"skip; policy §8 C12)"
+                )
+            for key in loop:
+                if key not in ("from", "to", "reason_required"):
+                    c.warn(
+                        f"{name}: loop {src}→{dst} has unknown key '{key}' "
+                        f"(policy §8 C12)"
+                    )
+            reason_required = loop.get("reason_required", "").strip()
+            if reason_required and reason_required not in ("true", "false"):
+                c.warn(
+                    f"{name}: loop {src}→{dst} reason_required must be "
+                    f"true or false, got {reason_required!r} (policy §8 C12)"
+                )
 
         # ---- C3: declares ⊆ workflow outputs (C4 intentionally unchecked) ----
         outputs = _workflow_outputs(body)

@@ -124,6 +124,21 @@ workflow:
 | `verify` | no | The command that proves the declared `skills` produced their artifacts (§8.1). Required whenever `skills` is non-empty. |
 | `declares` | no | Defaults to `[]`. File-type artifacts this Phase is **directly responsible** for producing (§5). |
 
+`workflow.loops` (optional, workflow level — not a Phase field) declares
+re-entry points as data, so a retry step is machine-checkable instead of prose
+(C12):
+
+```yaml
+  loops:
+    - from: "9"
+      to: "3"
+      reason_required: true
+```
+
+`from` / `to` are Phase ids of the same workflow; `to` must be an earlier Phase
+(`to` < `from`). `reason_required: true` means a re-entry must record why it
+looped back.
+
 `pass_criterion` has three legal shapes — a machine-checkable verdict,
 not a prose restatement:
 
@@ -288,6 +303,8 @@ Visual compaction in the rendered table is fine (omit a repeated `always`, show
 | C9 | A Phase whose `name` contains `Invoke` or `Execute` has no `pass_criterion` | WARN |
 | C10 | A Phase declares `skills` but no `verify` command | ERROR |
 | C11 | A Review/Verify Phase whose evidence is only the executor self-report or session memory (no artifact / diff / command output) | WARN |
+| C12 | A `workflow.loops` entry with a missing `from`/`to`, an undeclared Phase id, or a forward target (`to` >= `from`) | ERROR |
+| C12 | A `workflow.loops` entry with an unknown key, or `reason_required` not `true`/`false` | WARN |
 
 C2's INFO tier keeps "should have declared a verdict but didn't" visible as a
 **single countable line** (e.g. `79 phase(s) in 13 workflow(s) lack
@@ -384,3 +401,4 @@ python3 tools/check.py                              # gate item 16
 | 2026-12-09 | P0-5/P0-6: C9 (Invoke/Execute without criterion → WARN), C10 (`skills` without `verify` → ERROR), C2 split into WARN/ERROR tiers; `pass_criterion` forms and `skills`/`verify` documented; cross-file `dup_rules` WARN added | impl-checks |
 | 2026-12-09 | P2-1: C11 (Review/Verify Phase accepting only executor self-report / session memory as evidence → WARN); runtime-review Phase 1 Input Whitelist and skills/review adversarial + UNDETERMINED sections added | impl-gov |
 | 2026-12-10 | C1 减法：C2 的「无人引用且缺判据」由逐条 WARN 改为结束时的**一条聚合 INFO**（总数 + 按 workflow 计数）；ERROR 档（被 `.passed` 引用）不变；无 phase 删除、无新 frontmatter 语法 | impl-checks |
+| 2026-12-17 | C12: `workflow.loops` re-entry points as data (`from` / `to` / `reason_required`, policy §3); missing from/to, undeclared id or forward target → ERROR; unknown key or bad `reason_required` → WARN | impl-checks |

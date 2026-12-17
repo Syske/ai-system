@@ -471,6 +471,9 @@ REVIEW_BINDING_KEYS = (
     "parent_run_id",
 )
 
+# 可选字段：needs_revision 重新进入修复时的原因（旧事件没有，出现即校验）。
+REVIEW_OPTIONAL_KEYS = ("reopen_reason",)
+
 
 def next_action(review_state, round_no=0):
     """review_state（+ round）→ 下一步动作，review 门禁的唯一判定入口。
@@ -600,6 +603,11 @@ def _normalize_review_payload(payload):
         "reviewed_paths": [item.strip() for item in paths],
     }
     normalized.update(_normalize_review_binding(payload))
+    reopen_reason = payload.get("reopen_reason")
+    if reopen_reason is not None:
+        if not isinstance(reopen_reason, str) or not reopen_reason.strip():
+            raise ValueError("reopen_reason must be a non-empty string")
+        normalized["reopen_reason"] = reopen_reason.strip()
     return normalized
 
 
@@ -808,6 +816,8 @@ def _review_completed(args):
             "role": args.provenance_role or "reviewer",
             "parent_run_id": args.parent_run_id,
         }
+    if args.reopen_reason:
+        payload["reopen_reason"] = args.reopen_reason
     try:
         event = append_review_completed(path.resolve(), run_id, payload)
     except (OSError, ValueError, TypeError) as exc:
@@ -998,6 +1008,11 @@ def main(argv=None):
         "--provenance-role",
         default=None,
         help="provenance.role (default: reviewer).",
+    )
+    review.add_argument(
+        "--reopen-reason",
+        default=None,
+        help="optional: why the task is reopened for a fix (needs_revision).",
     )
     review.set_defaults(func=_review_completed)
 
