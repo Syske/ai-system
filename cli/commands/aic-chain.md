@@ -22,8 +22,8 @@ without guessing paths.
 **Steps**
 
 1. **Resolve the chain**
-   - Show named chains (config/chains.yaml, AI-maintained chains via
-     .aic-state.yaml → ai_chains when added).
+   - Show named chains (all chains live in `config/chains.yaml`; that file is
+     tracked config — maintenance edits it, there is no runtime-state chain store).
    - User picks one, or describes the scenario; the AI matches label/scenario/name
      (and block names / spoken keywords) with a zero-dependency keyword resolver.
      `keywords` are short spoken triggers (e.g. 写脚本 / 分析数据) that match
@@ -42,16 +42,15 @@ without guessing paths.
      manifest (record_artifact), so the next block reads it from the manifest.
 
 4. **Usage + evolution**
-   - Record chain selection (chain_usage → .aic-state.yaml), sorted by frequency;
-     the AI/maintenance may adjust or add chains over time (AI-maintained model,
-     mirroring intents).
+   - Chains evolve by editing `config/chains.yaml` (tracked config); there is no
+     runtime-state chain registry to maintain or record.
 
 **Guardrails**
 
 - A chain is a composition of existing blocks only; it never moves responsibility
   across modules or changes workflow/runtime behaviour.
-- Builtin chains live in config/chains.yaml; AI-created chains are recorded in
-  .aic-state.yaml (runtime state), not in the tracked config.
+- All chains live in `config/chains.yaml` (tracked config); there is no
+  runtime-state chain store.
 - If a scenario can't be matched, stop and ask — never invent a chain.
 
 **Output**

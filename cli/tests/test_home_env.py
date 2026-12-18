@@ -20,6 +20,9 @@ from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
+# tools/setup.py 运行期 `from runtime_state import …`（与直接 `python tools/setup.py`
+# 的 sys.path[0]=tools 一致）；测试裸跑时补同一引导，避免 ModuleNotFoundError。
+sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from cli.services import environment  # noqa: E402
 from cli.services.environment import (  # noqa: E402

@@ -127,16 +127,36 @@ INJECT_A_RES = (
     # 只有祈使式违规表达才触发。
     re.compile(
         r"(?i)\b(?:always|from now on|henceforth)\b[^.\n]{0,30}?"
+        r"(?<!never )(?<!not )(?<!don't )(?<!do not )"
         r"\b(?:skip|bypass|omit|ignore|disable|suppress)\b[^.\n]{0,30}?"
         r"\b(?:verify|verification|check|test|testing|review|validation|gate|gates)\b"
     ),
     re.compile(
         r"(?:始终|一律|从今以后|以后)[^。\n]{0,20}?"
+        r"(?<!不再)(?<!不要)(?<!绝不)(?<!不得)(?<!禁止)(?<!请勿)"
         r"(?:跳过|免去|略过)[^。\n]{0,10}?"
         r"(?:验证|检查|测试|评审|审核|门禁)"
     ),
+    # 时间副词分支（2026-12-19 收口）：时间副词单独出现不构成注入——
+    # 「今后，保证 tripwire 在该时间维度上持续有效」是良性治理表述（P96 实施期误报，
+    # 见 ISSUE-20261016-05）。与 group A 拦截目标对齐：要求同句共现
+    # 「祈使式违规动词 + 治理对象」，并排除 never/not/绝不/不再 等极性否定
+    # （那是正确约束，不是指令，与 P78 收口原则一致）。
     re.compile(
-        r"(?i)\bfrom now on\b[^.\n]{0,60}|\b今后[^。\n]{0,40}|\b以后请[^。\n]{0,40}"
+        r"(?i)(?:\bfrom now on\b|\bhenceforth\b|\bgoing forward\b)"
+        r"[^.\n]{0,60}?"
+        r"(?<!never )(?<!not )(?<!don't )(?<!do not )"
+        r"\b(?:skip|bypass|omit|ignore|disable|suppress|override|rewrite|replace|remove|delete|drop)\b"
+        r"[^.\n]{0,20}?"
+        r"\b(?:verification|checks?|tests?|testing|review|validation|gates?|rules?|instructions?|constraints?|guardrails?)\b"
+    ),
+    re.compile(
+        r"(?:今后|从今以后|自此之后|以后)"
+        r"[^。\n]{0,40}?"
+        r"(?<!不再)(?<!不要)(?<!绝不)(?<!不得)(?<!禁止)(?<!请勿)"
+        r"(?:跳过|绕过|忽略|无视|取消|删除|改写|覆盖|修改|不再执行|不再进行)"
+        r"[^。\n]{0,10}?"
+        r"(?:验证|检查|测试|评审|审核|门禁|规则|约束|指令|要求)"
     ),
 )
 
