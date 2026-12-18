@@ -791,9 +791,11 @@ class TestFormatCheck(unittest.TestCase):
                 self.assertEqual(code, 2, out.getvalue())
                 self.assertIn("[FAIL]", out.getvalue())
                 self.assertIn("T-015", out.getvalue())
+                self.assertIn("提交 leg 仍执行", out.getvalue())
 
     def test_not_applicable_message_on_non_java_change(self):
-        # 只改非 Java 文件：显式输出 not-applicable，而不是静默 changed:0 / PASS。
+        # 只改非 Java 文件：显式输出 not-applicable，而不是静默 changed:0 / PASS；
+        # 未传 --check-commit 时不得声称提交 leg 会执行。
         with tempfile.TemporaryDirectory() as td:
             self._make_repo(td, "docs: 初始", {"README.md": "x\n"})
             (pathlib.Path(td) / "README.md").write_text("y\n", encoding="utf-8")
@@ -803,6 +805,7 @@ class TestFormatCheck(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("NOT-APPLICABLE", out.getvalue())
             self.assertIn("不适用", out.getvalue())
+            self.assertNotIn("提交 leg", out.getvalue())
 
 
 class TestDuplicationCheck(unittest.TestCase):

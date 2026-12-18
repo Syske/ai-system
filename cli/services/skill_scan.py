@@ -176,6 +176,10 @@ def _skill_entrypoints(root, ai_root=None):
     does not stop at an entrypoint, ignores hidden dirs. Previously only the
     ai-system `skills/` tree expanded containers and every other root kept a
     depth-1 scan (extensions 10 instead of 16). Missing root → yields nothing.
+
+    `ai_root` is the ai-system root that supplies the shared index. Foreign
+    roots (global skills dir, test fixtures) have no `tools/skill_index.py`;
+    for them the package's own ai-system root is used instead of failing.
     """
 
     root = _realpath(root)

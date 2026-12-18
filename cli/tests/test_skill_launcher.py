@@ -142,6 +142,20 @@ class TestSkillScan(unittest.TestCase):
             items = list(skill_scan._skills_in(Path(tmp)))
             self.assertEqual(items, [])
 
+    def test_skills_in_falls_back_to_default_index_for_foreign_root(self):
+        # 回归：外来源 root（~/.agents/skills / 测试夹具）没有 tools/skill_index.py
+        # 时不得 FileNotFoundError；共享发现索引回退到本包默认 ai root。
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill_dir = root / "skills" / "demo"
+            skill_dir.mkdir(parents=True)
+            (skill_dir / "SKILL.md").write_text(
+                "---\nname: demo-skill\ndescription: demo\n---\n",
+                encoding="utf-8",
+            )
+            items = list(skill_scan._skills_in(root, ai_root=root))
+            self.assertEqual([i[0] for i in items], ["demo-skill"])
+
     def test_skills_in_finds_skill_with_skil_md(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

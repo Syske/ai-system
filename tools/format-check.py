@@ -607,8 +607,11 @@ def main(argv=None):
             # 不得连同 --check-commit 一起早退（提交后工作树干净 = 本 change
             # 无改动 .java，恰是提交 leg 必须校验该提交的时刻）。
             no_java_changes = True
-            print("format-check: NOT-APPLICABLE（本 change 无改动 .java："
-                  "Java 格式 leg 不适用；提交 leg 仍执行）", file=human)
+            message = ("format-check: NOT-APPLICABLE（本 change 无改动 .java："
+                       "Java 格式 leg 不适用")
+            if args.check_commit:
+                message += "；提交 leg 仍执行"
+            print(message + "）", file=human)
 
     findings = []
     if not no_java_changes:

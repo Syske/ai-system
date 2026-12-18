@@ -95,7 +95,7 @@
 | Acceptance | 经复盘形成裁定：在 verify runtime 增加「条件过滤类 AC 的成立方向必须由反证验证」的要求并落地；或明确不引入（记 `accept-risk` / `wontfix` 关闭） |
 | Gate Baseline | 不适用（工作区产物缺陷，非仓库门禁面） |
 
-**裁定与修复（2026-12-19）**：采纳 Acceptance 第一选项（不引入独立校验器，落地判定纪律）：`ai-system/templates/runtime/runtime-verify.md` Phase 2 新增「Conditional / Filter ACs — Direction Must Be Proven」——条件过滤类 AC 必须写出谓词的通过集合/排除集合、给出反例行并记 `Direction: proven / unproven / not-applicable`；与集合语义相反的结论直接判 FAIL/UNDETERMINED（即使测试与静态检查通过）。历史 verification 报告不回改。
+**裁定与修复（2026-12-19）**：采纳 Acceptance 第一选项（不引入独立校验器，落地判定纪律）：`ai-system/templates/runtime/runtime-verify.md` Phase 2 新增「Conditional / Filter ACs — Direction Must Be Proven」——条件过滤类 AC 必须写出谓词的通过集合/排除集合、给出反例行并记 `Direction: proven / unproven / not-applicable`；与集合语义相反的结论直接判 FAIL/UNDETERMINED（即使测试与静态检查通过）。历史 verification 报告不回改。修复提交：`ai-system @ db69784`。
 
 ---
 
@@ -127,7 +127,7 @@
 | Acceptance | ① 非 Java 改动时输出明确的"该 leg 不适用（无 .java）"而非静默 `changed:0`；② `--check-commit` 在目标提交存在时必定执行（不被早退跳过），并有回归测试证明"提交后复跑仍校验该提交"；③ `check.py` PASS |
 | Gate Baseline | `check.py PASS（2 warning）@ 62e3621` |
 
-**修复（2026-12-19）**：`tools/format-check.py` 调整 leg 顺序——`--changed` 为 0 个改动 .java 时只豁免 **Java 格式** leg，显式输出 `NOT-APPLICABLE（本 change 无改动 .java…）`，`--check-commit` 照常执行；`facts` 保持 Gate Result Contract V1 冻结形状 `{"changed": 0}`。回归测试：`cli/tests/test_format_check.py` 新增 `test_check_commit_runs_when_changed_java_empty`（提交后复跑仍校验该提交）与 `test_not_applicable_message_on_non_java_change`；`python -m unittest cli.tests.test_format_check` 73 tests OK。
+**修复（2026-12-19）**：`tools/format-check.py` 调整 leg 顺序——`--changed` 为 0 个改动 .java 时只豁免 **Java 格式** leg，显式输出 `NOT-APPLICABLE（本 change 无改动 .java…）`，`--check-commit` 照常执行；`facts` 保持 Gate Result Contract V1 冻结形状 `{"changed": 0}`。回归测试：`cli/tests/test_format_check.py` 新增 `test_check_commit_runs_when_changed_java_empty`（提交后复跑仍校验该提交）与 `test_not_applicable_message_on_non_java_change`；`python -m unittest cli.tests.test_format_check` 73 tests OK。修复提交：`ai-system @ db69784`。
 
 ---
 
