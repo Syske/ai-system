@@ -597,22 +597,28 @@ def main(argv=None):
         return finish("input", "failed", {}, {"error": f"源目录不存在: {root}"}, 2)
 
     files = None
+    no_java_changes = False
     if args.changed:
         files = _changed_java_files(root)
         if files is None:
             print("format-check: WARN — 非 git 仓，回退全量扫描", file=sys.stderr)
         elif not files:
-            print("format-check: PASS（本 change 无改动 .java 文件）", file=human)
-            return finish("check", "not-applicable", {"changed": 0}, {}, 0)
+            # ISSUE-20261018-01：0 个改动 .java 只应豁免 **Java 格式** leg，
+            # 不得连同 --check-commit 一起早退（提交后工作树干净 = 本 change
+            # 无改动 .java，恰是提交 leg 必须校验该提交的时刻）。
+            no_java_changes = True
+            print("format-check: NOT-APPLICABLE（本 change 无改动 .java："
+                  "Java 格式 leg 不适用；提交 leg 仍执行）", file=human)
 
     findings = []
-    if files is not None:
-        for p in sorted(files):
-            check_file(p, findings)
-        check_duplicates(root, files, findings)   # 第 23 项：仅 --changed 增量模式
-    else:
-        for p in sorted(root.rglob("*.java")):
-            check_file(p, findings)
+    if not no_java_changes:
+        if files is not None:
+            for p in sorted(files):
+                check_file(p, findings)
+            check_duplicates(root, files, findings)   # 第 23 项：仅 --changed 增量模式
+        else:
+            for p in sorted(root.rglob("*.java")):
+                check_file(p, findings)
 
     if args.check_commit:
         try:
@@ -634,6 +640,10 @@ def main(argv=None):
             findings.append(("WARN",
                              f"--check-commit 无法检查最近提交（{exc}）："
                              f"提交 subject 约定未校验"))
+
+    if no_java_changes and not findings:
+        # facts 形状保持 Gate Result Contract V1 冻结口径：仅 changed。
+        return finish("check", "not-applicable", {"changed": 0}, {}, 0)
 
     if not findings:
         print("format-check: PASS（无格式/规范泄漏）", file=human)

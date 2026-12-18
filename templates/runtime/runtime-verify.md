@@ -138,6 +138,32 @@ Check:
 - Scope matches Task Card
 - Implementation matches the approved plan (if present); deviations recorded
 
+### Conditional / Filter ACs — Direction Must Be Proven
+
+When an AC depends on a predicate that selects or excludes items
+(`WHERE ...`, allow / deny lists, filters, `IS NULL OR ...`), prove the
+direction from the predicate's set semantics. Do not infer it from a name,
+a keyword, or "not in the whitelist".
+
+For every such AC:
+
+- write the predicate's **passing set** and **failing set**;
+- give one row / item counterexample and show which set it lands in;
+- an "excluded / no longer selected" claim requires the item in the failing
+  set — absent from a whitelist means the filter excludes it, not that it
+  is still selected;
+- record `Direction: proven / unproven / not-applicable` in the report.
+
+A direction claim that contradicts the predicate's set semantics is a false
+PASS: mark the AC FAIL (or UNDETERMINED when the counterexample is missing),
+even when tests and static checks pass.
+
+Example (T-023 AC5, ISSUE-20261016-06): predicate
+`orig_clean_status IS NULL OR orig_clean_status = 0`; row `status = 2`
+is outside the passing set, so the correct conclusion is "no longer
+selected". The original conclusion ("not in whitelist ⇒ still selected")
+was reversed.
+
 Generate:
 
 Specification Verification Report

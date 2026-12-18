@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import subprocess
 import tempfile
 import unittest
 
@@ -763,6 +764,45 @@ class TestFormatCheck(unittest.TestCase):
     def test_check_commit_non_task_pass(self):
         # 治理提交（无 T-）→ PASS（exit 0）
         self.assertEqual(_run_commit_check("style: apply format baseline"), 0)
+
+    # ---- ISSUE-20261018-01：0 个改动 .java 时提交 leg 不得被早退跳过 ----
+
+    def _make_repo(self, td, subject, files):
+        subprocess.run(["git", "init", "-q", td], check=True)
+        subprocess.run(["git", "-C", td, "config", "user.email", "t@example.com"], check=True)
+        subprocess.run(["git", "-C", td, "config", "user.name", "t"], check=True)
+        subprocess.run(["git", "-C", td, "config", "commit.gpgsign", "false"], check=True)
+        for name, text in files.items():
+            p = pathlib.Path(td) / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+        subprocess.run(["git", "-C", td, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", td, "commit", "-q", "-m", subject], check=True)
+
+    def test_check_commit_runs_when_changed_java_empty(self):
+        # 提交后工作树干净（changed .java = 0）：提交 leg 必须仍校验该提交，
+        # 且提交后复跑仍校验（回归 ISSUE-20261018-01）。
+        with tempfile.TemporaryDirectory() as td:
+            self._make_repo(td, "T-015 完成提交信息校验", {"A.java": "class A {}\n"})
+            for _ in range(2):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = fc.main([td, "--changed", "--check-commit"])
+                self.assertEqual(code, 2, out.getvalue())
+                self.assertIn("[FAIL]", out.getvalue())
+                self.assertIn("T-015", out.getvalue())
+
+    def test_not_applicable_message_on_non_java_change(self):
+        # 只改非 Java 文件：显式输出 not-applicable，而不是静默 changed:0 / PASS。
+        with tempfile.TemporaryDirectory() as td:
+            self._make_repo(td, "docs: 初始", {"README.md": "x\n"})
+            (pathlib.Path(td) / "README.md").write_text("y\n", encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = fc.main([td, "--changed"])
+            self.assertEqual(code, 0)
+            self.assertIn("NOT-APPLICABLE", out.getvalue())
+            self.assertIn("不适用", out.getvalue())
 
 
 class TestDuplicationCheck(unittest.TestCase):

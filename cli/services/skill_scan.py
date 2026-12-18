@@ -183,7 +183,16 @@ def _skill_entrypoints(root, ai_root=None):
     if not root.is_dir():
         return
 
-    index = _skill_index(ai_root if ai_root is not None else _default_ai_root())
+    # 共享发现逻辑来自 ai-system 的 `tools/skill_index.py`；外来源（global /
+    # 测试夹具 root）自身没有该文件时，必须回退到本包默认 ai root，
+    # 否则扫 ~/.agents/skills 等外来源会直接 FileNotFoundError。
+    index_root = Path(ai_root) if ai_root is not None else _default_ai_root()
+
+    if not (index_root / "tools" / "skill_index.py").is_file():
+
+        index_root = _default_ai_root()
+
+    index = _skill_index(index_root)
 
     for leaf in index.discover_skill_dirs(root):
 

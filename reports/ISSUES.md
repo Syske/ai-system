@@ -86,14 +86,16 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
-| Disposition | - |
+| Status | fixed |
+| Disposition | fix-now |
 | Source | develop（`logs/scan-20261016-184105.md`；T-029 阶段 1 调查发现，`outputs/scan/261016-item-finish-time-gap/scan-report.md` §6 C-7） |
 | Evidence | `workspaces/202610-public-security-storage-no-ai-parse-optimization/verify/T-023/verification-report.md:24` 记 AC5 判 ✅，理由为「SQL 过滤 `orig_clean_status is null or = 0` ⇒ **2 不在白名单 ⇒ 下轮仍被捞出**」。该推论方向相反：`WHERE (x IS NULL OR x = 0)` 不返回 `x = 2` 的行，正确结论是「不再捞出」。同卡 AC 互斥：`tasks/cards/T-023.md:52`（过滤为 null/0）与 `:73`（标 2 后下一轮仍被扫描）不可同时成立；契约 `.../contracts/migration.contracts.md:137` 站 `:73` 一侧。代码侧：仓库 `knowledge-api`（分支 `cc20260902_ipd_security-migration_knowledge-api` @ `493bf849c`）`projects/knowledge-api` 的 `knowledge-dao/src/main/resources/mapper/BizMigrationBatchItemMapper.xml:120` 与契约相反 |
 | Target | `component: templates/runtime/runtime-verify.md`（判定纪律）；artifact 更正已由 T-029 承担 |
 | Boundary | 不改 verify 的既有报告结论文本（历史记录不回改）；本条目只登记「判定纪律」层面缺陷，是否引入「过滤类断言必须给出集合语义反证」的校验规则须走提案 |
 | Acceptance | 经复盘形成裁定：在 verify runtime 增加「条件过滤类 AC 的成立方向必须由反证验证」的要求并落地；或明确不引入（记 `accept-risk` / `wontfix` 关闭） |
 | Gate Baseline | 不适用（工作区产物缺陷，非仓库门禁面） |
+
+**裁定与修复（2026-12-19）**：采纳 Acceptance 第一选项（不引入独立校验器，落地判定纪律）：`ai-system/templates/runtime/runtime-verify.md` Phase 2 新增「Conditional / Filter ACs — Direction Must Be Proven」——条件过滤类 AC 必须写出谓词的通过集合/排除集合、给出反例行并记 `Direction: proven / unproven / not-applicable`；与集合语义相反的结论直接判 FAIL/UNDETERMINED（即使测试与静态检查通过）。历史 verification 报告不回改。
 
 ---
 
@@ -116,14 +118,16 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
-| Disposition | - |
+| Status | fixed |
+| Disposition | fix-now |
 | Source | develop（Experience Inbox 候选 `20261015-t027-mapper-resulttype.md` 第 2 条；源核验 2026-10-18） |
 | Evidence | 读源码实证：① `ai-system/tools/format-check.py:497` 注释表明 `--changed` 语义仅针对 `.java`，纯 XML/mapper 改动在 Gate Runner 上得到 `not-applicable (changed:0)`，属覆盖面外而非假通过；② `--check-commit` 段位于 `:602-604`「0 个改动 .java 即早退」之后（`:620`），提交后工作树干净时整条 leg 不执行。净效果：`ai-system/governance/standards/common/commit-content.md` 的提交 subject 约定没有被任何门禁实际覆盖 |
 | Target | `ai-system/tools/format-check.py`（覆盖判定与 leg 顺序） |
 | Boundary | 不改变现有 Java 格式检查的判定语义；不改提交信息规则本身；不为 XML 引入新的格式化要求 |
 | Acceptance | ① 非 Java 改动时输出明确的"该 leg 不适用（无 .java）"而非静默 `changed:0`；② `--check-commit` 在目标提交存在时必定执行（不被早退跳过），并有回归测试证明"提交后复跑仍校验该提交"；③ `check.py` PASS |
 | Gate Baseline | `check.py PASS（2 warning）@ 62e3621` |
+
+**修复（2026-12-19）**：`tools/format-check.py` 调整 leg 顺序——`--changed` 为 0 个改动 .java 时只豁免 **Java 格式** leg，显式输出 `NOT-APPLICABLE（本 change 无改动 .java…）`，`--check-commit` 照常执行；`facts` 保持 Gate Result Contract V1 冻结形状 `{"changed": 0}`。回归测试：`cli/tests/test_format_check.py` 新增 `test_check_commit_runs_when_changed_java_empty`（提交后复跑仍校验该提交）与 `test_not_applicable_message_on_non_java_change`；`python -m unittest cli.tests.test_format_check` 73 tests OK。
 
 ---
 
