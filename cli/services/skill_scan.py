@@ -1,4 +1,4 @@
-"""Skill discovery for the skill launcher.
+"""Skill discovery for the skill launcher and skill catalog.
 
 Scans, in priority order:
 
@@ -11,6 +11,12 @@ Scans, in priority order:
 2. Global skill root `~/.agents/skills` (shared by opencode and pi).
 3. Project-local roots: walk from CWD up to the git worktree root, scanning
    `.opencode/skills`, `.claude/skills`, `.agents/skills`.
+
+P117: every root (core / extensions / coolcollege / global / local) uses the
+shared recursive discovery in `tools/skill_index.py` (`discover_skill_dirs`):
+arbitrary depth, does not stop at an entrypoint, ignores hidden dirs, so
+nested skills such as `extensions/hotfix-test-doc/skills/create/` are found.
+Missing roots are skipped (SKIP) instead of failing.
 
 Entries are deduplicated by realpath so symlinked roots (e.g.
 `~/.config/opencode/skills` → `~/.agents/skills`) produce one entry each.
@@ -156,49 +162,35 @@ def _skill_index(ai_root):
     return module
 
 
+def _default_ai_root():
+    """ai-system root derived from this module's location (cli/services → ai-system)."""
+
+    return Path(__file__).resolve().parents[2]
+
+
 def _skill_entrypoints(root, ai_root=None):
-    """Yield SKILL.md paths under `root`.
+    """Yield SKILL.md paths under `root` (recursive, shared discovery).
 
-    The ai-system skill tree (`<ai_root>/skills`) is enumerated by
-    `tools/skill_index.py` — the repository's single definition of a skill,
-    which expands **container** directories (a directory without an entrypoint
-    that only holds sub-skills, e.g. `skills/architecture/`) into their nested
-    skills. Without it the launcher silently dropped all 7 `architecture/`
-    skills (34/40 discoverable, 2026-11-02 maintenance finding H1).
-
-    Every other root (extensions / global / local) keeps the historical
-    depth-1 scan: those trees are not part of this enumeration contract and
-    their loading behaviour must not change.
+    P117: all roots (core / extensions / coolcollege / global / local) use
+    `tools/skill_index.py`'s shared `discover_skill_dirs` — arbitrary depth,
+    does not stop at an entrypoint, ignores hidden dirs. Previously only the
+    ai-system `skills/` tree expanded containers and every other root kept a
+    depth-1 scan (extensions 10 instead of 16). Missing root → yields nothing.
     """
 
     root = _realpath(root)
 
-    if ai_root is not None:
+    if not root.is_dir():
+        return
 
-        index = _skill_index(ai_root)
+    index = _skill_index(ai_root if ai_root is not None else _default_ai_root())
 
-        ai = _realpath(ai_root)
+    for leaf in index.discover_skill_dirs(root):
 
-        if (index.resolve_root(ai) / index.SKILLS_SUBDIR) == root:
+        entry = index.find_entrypoint(leaf)
 
-            for leaf in index.skill_dirs(ai)[0]:
-
-                entry = index.find_entrypoint(leaf)
-
-                if entry is not None:
-                    yield entry
-
-            return
-
-    for child in sorted(root.iterdir()):
-
-        if not child.is_dir():
-            continue
-
-        skill_md = child / "SKILL.md"
-
-        if skill_md.exists():
-            yield skill_md
+        if entry is not None:
+            yield entry
 
 
 def _skills_in(root, ai_root=None):
@@ -344,7 +336,7 @@ def scan(root, environment=None, include_local=True):
 
     global_root = home / ".agents" / "skills"
 
-    for name, meta, path in _skills_in(global_root):
+    for name, meta, path in _skills_in(global_root, root):
         add(meta, path, "global")
 
     if include_local:
@@ -368,7 +360,7 @@ def scan(root, environment=None, include_local=True):
 
             for rel in LOCAL_SUBDIRS:
 
-                for name, meta, path in _skills_in(walker / rel):
+                for name, meta, path in _skills_in(walker / rel, root):
                     add(meta, path, "local")
 
             if not ascend or walker.parent == walker:

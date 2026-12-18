@@ -6,6 +6,19 @@ description: 启动 skill - 统一入口（launch 模式），选择 skill 与 a
 > （`127.0.0.1`；`--no-browser`、`--port`）；`aic --tui` 是旧终端菜单回退（仅 TTY）。
 > Agent/脚本用 `aic skill --skill <name> --print-prompt` 非交互渲染，缺参 exit 2、绝不读 stdin。
 > 退出码：`0` 成功，`2` 用法/缺参，`1` 运行失败。
+>
+> **技能目录查询与按需加载**（P117）：走 `aic capabilities skill`（不新增
+> `aic skill list/find/show` 子命令；裸 `aic skill` 仍是交互式 launcher）：
+> - `aic capabilities skill list [--source SOURCE] [--detail] --json` — 递归全量 79 条
+>   （core 41 / extensions 16 / coolcollege 21 / global 1，含 5 条 `main-chain:` canonical）；
+>   默认紧凑 `{id, kind, name, source, path}`（不含 description），`--detail` 追加
+>   `{description, aliases, triggers, produces, artifact_target}`（全量详情约 52KB）。
+> - `aic capabilities skill find <query> [--source SOURCE] --json` — 按 name/description/alias
+>   子串搜索；未找到 exit 0 + `items: []`。
+> - `aic capabilities skill show <id|name> [--content] --json` — id 精确优先，裸名多命中 exit 2
+>   并列出 `candidates`（4 组：`k8s-logs`、`codeup-submit-mr`、`yapi-openapi`、
+>   `hotfix-test-doc`）；`--content` 附带完整 `SKILL.md` 文本。
+> 示例：`aic capabilities skill show skill:java-maven --content --json`。
 
 Unified skill launcher: pick skills (grouped multi-select from
 `config/skill-groups.yaml`), pick an agent (opencode / pi / claude), and

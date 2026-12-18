@@ -4,7 +4,9 @@
 
 - **派生，不复制**：注册表在每次调用时从既有 SSOT 现算，不落盘、不新建第二份
   清单文件。SSOT 来源：
-  `skills/*/SKILL.md`（经 `tools/skill_index.py` 的唯一定义）、
+  `skills/*/SKILL.md`（经 `tools/skill_index.py` 的唯一定义 + P117
+  `cli/services/skill_catalog.py` 投影，覆盖 core / extensions / coolcollege /
+  global / local）、
   `config/workflow-registry.yaml` + `config/workflows/*.yaml`、
   `tools/checks` 注册表（`checks._entries`）、
   `cli/commands/*.md`、
@@ -29,17 +31,22 @@
   aic capabilities list [--kind KIND] [--json]
   aic capabilities query <id|alias> [--json]
   aic capabilities verify [--json]
+  aic capabilities skill list [--source SOURCE] [--detail] [--json]
+  aic capabilities skill find <query> [--source SOURCE] [--json]
+  aic capabilities skill show <id|name> [--content] [--json]
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+from cli.services import skill_catalog
+from cli.services.frontmatter import read_frontmatter
 
 KINDS = (
     "skill",
@@ -181,54 +188,10 @@ def _hidden_names(root):
 # ---------------------------------------------------------------------------
 
 
-def _load_skill_index(root):
-    """按路径加载 `tools/skill_index.py`（tools 不是可 import 的包）。"""
-
-    path = root / "tools" / "skill_index.py"
-
-    spec = importlib.util.spec_from_file_location("_aic_skill_index", path)
-
-    if spec is None or spec.loader is None:
-        raise CapabilityError(f"cannot load {path}")
-
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    return module
-
-
 def _derive_skills(root):
-    skill_index = _load_skill_index(root)
+    """技能条目：P117 起由 skill_catalog 薄投影派生（pointer-only，REQUIRED_FIELDS 不变）。"""
 
-    skills_dir = root / "skills"
-
-    entries = []
-
-    for skill_dir in skill_index.skill_dirs(root)[0]:
-        entrypoint = skill_index.find_entrypoint(skill_dir)
-
-        if entrypoint is None:  # pragma: no cover - skill_dirs 保证有入口
-            continue
-
-        relative = skill_dir.relative_to(skills_dir)
-
-        # id 用 skills/ 下的相对路径（`/`→`:`），保证全局唯一；
-        # alias 用目录名，便于 `query implement` 这类人类输入。
-        cid = "skill:" + "/".join(relative.parts).replace("/", ":")
-
-        entries.append(
-            _entry(
-                cid,
-                "skill",
-                entrypoint.relative_to(root),
-                entrypoint.relative_to(root),
-                STATUS_AVAILABLE,
-                [skill_dir.name],
-                root,
-            )
-        )
-
-    return entries
+    return skill_catalog.capability_entries(root)
 
 
 # ---------------------------------------------------------------------------
@@ -632,8 +595,62 @@ def find_capability(token, ai_root=None, entries=None):
     return matches[0]
 
 
+def _missing_source_roots(root):
+    """配置声明但当前不存在的技能源目录（干净克隆缺源 → SKIP，不产生 error）。"""
+
+    missing = []
+
+    try:
+        from cli.services import skill_scan
+
+        roots = skill_scan._skill_roots(root, skill_scan.env.DEFAULT_ENV)
+    except Exception:  # pragma: no cover - 配置不可读时按无缺源处理
+        roots = {}
+
+    candidates = [Path(path) for path in roots.values()]
+    candidates.append(Path.home() / ".agents" / "skills")
+
+    for path in candidates:
+        if not path.is_dir():
+            missing.append(path.resolve())
+
+    return missing
+
+
+def _under_missing_root(target, missing_roots):
+    target = Path(target).resolve()
+
+    for missing in missing_roots:
+        try:
+            target.relative_to(missing)
+            return True
+        except ValueError:
+            continue
+
+    return False
+
+
+def _verify_frontmatter(cid, target):
+    """技能入口 frontmatter 校验：可解析且含 name。"""
+
+    try:
+        text = Path(target).read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"{cid}: entrypoint not readable: {exc}"]
+
+    data, _ = read_frontmatter(text)
+
+    if not isinstance(data, dict) or not str(data.get("name") or "").strip():
+        return [f"{cid}: missing frontmatter name: {target}"]
+
+    return []
+
+
 def verify(entries=None, ai_root=None):
     """校验注册表：id 唯一、必填字段齐全、entrypoint/path 存在且可读。
+
+    P117：skill/main-chain 条目追加 frontmatter 校验；配置声明但当前缺失的
+    技能源目录（干净克隆无 extensions/coolcollege）按 SKIP 处理，不产生 error。
 
     返回错误字符串列表；空列表表示通过。`entries` 仅用于测试注入坏条目。
     """
@@ -641,6 +658,8 @@ def verify(entries=None, ai_root=None):
     root = Path(ai_root) if ai_root is not None else _root()
 
     pool = derive_registry(root) if entries is None else list(entries)
+
+    missing_roots = _missing_source_roots(root)
 
     errors = []
     seen = {}
@@ -664,19 +683,30 @@ def verify(entries=None, ai_root=None):
 
         if not entrypoint:
             errors.append(f"{cid}: missing entrypoint")
-        else:
-            target = root / entrypoint
+            continue
 
-            if not target.is_file():
-                errors.append(f"{cid}: entrypoint not found: {entrypoint}")
-            elif not os.access(str(target), os.R_OK):
-                errors.append(f"{cid}: entrypoint not readable: {entrypoint}")
+        target = root / entrypoint
+
+        if not target.is_file():
+            if _under_missing_root(target, missing_roots):
+                continue
+            errors.append(f"{cid}: entrypoint not found: {entrypoint}")
+            continue
+
+        if not os.access(str(target), os.R_OK):
+            errors.append(f"{cid}: entrypoint not readable: {entrypoint}")
+            continue
+
+        if entry.get("kind") in ("skill", "main-chain"):
+            errors.extend(_verify_frontmatter(cid, target))
 
         path = entry.get("path")
 
         if not path:
             errors.append(f"{cid}: missing path")
-        elif not (root / path).exists():
+        elif not (root / path).exists() and not _under_missing_root(
+            root / path, missing_roots
+        ):
             errors.append(f"{cid}: path not found: {path}")
 
     return errors
@@ -718,7 +748,8 @@ def build_parser():
         prog="aic capabilities",
         description=(
             "只读能力路由：从既有 SSOT 派生统一注册表；"
-            "list 列出、query 精确解析唯一入口、verify 校验指针可解析。"
+            "list 列出、query 精确解析唯一入口、verify 校验指针可解析；"
+            "skill 提供技能目录 list/find/show（含 description/source/--content）。"
         ),
     )
 
@@ -735,7 +766,205 @@ def build_parser():
     verify_parser = sub.add_parser("verify", help="校验 entrypoint/path 可解析、id 唯一")
     verify_parser.add_argument("--json", action="store_true", help="输出 JSON")
 
+    skill_parser = sub.add_parser(
+        "skill",
+        help="技能目录：list / find / show（description/source/--content）",
+    )
+    skill_sub = skill_parser.add_subparsers(dest="skill_command", required=True)
+
+    skill_list = skill_sub.add_parser(
+        "list", help="列出技能目录（默认紧凑；--detail 追加 description 等）"
+    )
+    skill_list.add_argument(
+        "--source",
+        help="按 source 过滤（core / extensions / coolcollege / global / local）",
+    )
+    skill_list.add_argument(
+        "--detail",
+        action="store_true",
+        help="追加 description/aliases/triggers/produces/artifact_target",
+    )
+    skill_list.add_argument("--json", action="store_true", help="输出 JSON")
+
+    skill_find = skill_sub.add_parser(
+        "find", help="按 name/description/alias 子串搜索（无结果 exit 0 + items: []）"
+    )
+    skill_find.add_argument("query", metavar="<query>")
+    skill_find.add_argument(
+        "--source",
+        help="按 source 过滤（core / extensions / coolcollege / global / local）",
+    )
+    skill_find.add_argument("--json", action="store_true", help="输出 JSON")
+
+    skill_show = skill_sub.add_parser(
+        "show", help="按 id 或裸名精确查看（歧义 exit 2 并列出候选）"
+    )
+    skill_show.add_argument("token", metavar="<id|name>", help="技能 id（推荐）或裸名")
+    skill_show.add_argument(
+        "--content", action="store_true", help="附带完整 SKILL.md 文本"
+    )
+    skill_show.add_argument("--json", action="store_true", help="输出 JSON")
+
     return parser
+
+
+def _skill_error(args, message, candidates=None, code=EXIT_USAGE):
+    if getattr(args, "json", False):
+        payload = {"version": 1, "error": message}
+        if candidates:
+            payload["candidates"] = candidates
+        _emit(payload)
+    else:
+        print(f"[aic capabilities] ERROR: {message}", file=sys.stderr)
+        if candidates:
+            print(
+                "[aic capabilities] candidates: " + ", ".join(candidates),
+                file=sys.stderr,
+            )
+    return code
+
+
+def _skill_extra_candidates(token, root, catalog_items):
+    """跨 kind 裸名候选（如 workflow:hotfix-test-doc vs skill 同名）。"""
+
+    catalog_ids = {item["id"] for item in catalog_items}
+
+    extras = []
+
+    for entry in derive_registry(root):
+        if entry["id"] in catalog_ids:
+            continue
+        if token in entry["aliases"] or entry["id"] == token:
+            extras.append({"id": entry["id"], "kind": entry["kind"]})
+
+    return extras
+
+
+def _skill_show(token, root):
+    catalog_items = skill_catalog.build_catalog(root)
+
+    extras = _skill_extra_candidates(token, root, catalog_items)
+
+    return skill_catalog.show(token, ai_root=root, extra_candidates=extras)
+
+
+def _skill_main(args, root):
+    if args.skill_command == "list":
+        items = skill_catalog.build_catalog(root)
+
+        if args.source:
+            items = [item for item in items if item["source"] == args.source]
+
+        project = skill_catalog.detail if args.detail else skill_catalog.compact
+
+        projected = [project(item) for item in items]
+
+        if args.json:
+            _emit(
+                {
+                    "version": 1,
+                    "base": _posix(root),
+                    "count": len(projected),
+                    "items": projected,
+                }
+            )
+        else:
+            for item in projected:
+                if args.detail:
+                    sys.stdout.write(
+                        f"{item['id']}  [{item['kind']}/{item['source']}]  "
+                        f"{item['path']}\n  {item['description']}\n"
+                    )
+                else:
+                    sys.stdout.write(
+                        f"{item['id']}  {item['kind']}  {item['source']}  "
+                        f"{item['path']}\n"
+                    )
+
+        return EXIT_OK
+
+    if args.skill_command == "find":
+        matches = skill_catalog.find(args.query, source=args.source, ai_root=root)
+
+        items = [skill_catalog.detail(item) for item in matches]
+
+        if args.json:
+            _emit(
+                {
+                    "version": 1,
+                    "base": _posix(root),
+                    "count": len(items),
+                    "items": items,
+                }
+            )
+        else:
+            for item in items:
+                sys.stdout.write(
+                    f"{item['id']}  {item['kind']}  {item['source']}  "
+                    f"{item['path']}\n  {item['description']}\n"
+                )
+
+            if not items:
+                sys.stdout.write("(no matches)\n")
+
+        return EXIT_OK
+
+    if args.skill_command == "show":
+        try:
+            item = _skill_show(args.token, root)
+        except skill_catalog.UnknownSkill as exc:
+            return _skill_error(
+                args,
+                f"unknown skill: {exc.token} (exact id or bare name required)",
+            )
+        except skill_catalog.AmbiguousSkill as exc:
+            ids = [candidate["id"] for candidate in exc.candidates]
+            return _skill_error(
+                args,
+                f"ambiguous skill token: {exc.token} (matches {len(ids)}: "
+                f"{', '.join(ids)}; use a qualified id instead)",
+                candidates=ids,
+            )
+
+        detail = skill_catalog.detail(item)
+
+        if args.content:
+            try:
+                content = skill_catalog.read_content(item, root)
+            except OSError as exc:
+                return _skill_error(
+                    args,
+                    f"cannot read {item['entrypoint']}: {exc}",
+                    code=1,
+                )
+
+            if args.json:
+                _emit(
+                    {
+                        "version": 1,
+                        "base": _posix(root),
+                        "item": detail,
+                        "content": content,
+                    }
+                )
+            else:
+                sys.stdout.write(content)
+
+            return EXIT_OK
+
+        if args.json:
+            _emit({"version": 1, "base": _posix(root), "item": detail})
+        else:
+            sys.stdout.write(f"id:          {detail['id']}\n")
+            sys.stdout.write(f"kind:        {detail['kind']}\n")
+            sys.stdout.write(f"name:        {detail['name']}\n")
+            sys.stdout.write(f"source:      {detail['source']}\n")
+            sys.stdout.write(f"path:        {detail['path']}\n")
+            sys.stdout.write(f"description: {detail['description']}\n")
+
+        return EXIT_OK
+
+    return EXIT_USAGE
 
 
 def main(argv=None):
@@ -745,6 +974,9 @@ def main(argv=None):
     root = _root()
 
     try:
+        if args.command == "skill":
+            return _skill_main(args, root)
+
         if args.command == "list":
             entries = list_capabilities(kind=args.kind, ai_root=root)
 
@@ -816,6 +1048,10 @@ def main(argv=None):
             f"use a qualified id instead)",
             file=sys.stderr,
         )
+        return EXIT_USAGE
+
+    except skill_catalog.SkillCatalogError as exc:
+        print(f"[aic capabilities] ERROR: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
     except (OSError, ValueError) as exc:

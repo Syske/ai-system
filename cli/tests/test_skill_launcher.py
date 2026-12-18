@@ -163,6 +163,32 @@ class TestSkillScan(unittest.TestCase):
             items = list(skill_scan._skills_in(root))
             self.assertEqual(items, [])
 
+    def test_skills_in_discovers_nested_skill_dirs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outer = root / "outer"
+            (outer / "skills" / "inner").mkdir(parents=True)
+            (outer / "SKILL.md").write_text(
+                "---\nname: outer\ndescription: outer skill\n---\n",
+                encoding="utf-8",
+            )
+            (outer / "skills" / "inner" / "SKILL.md").write_text(
+                "---\nname: inner\ndescription: inner skill\n---\n",
+                encoding="utf-8",
+            )
+            names = {item[0] for item in skill_scan._skills_in(root)}
+            self.assertEqual(names, {"outer", "inner"})
+
+    def test_scan_extensions_recursive_when_present(self):
+        extensions = REPO_ROOT.parent / "extensions"
+        if not extensions.is_dir():
+            self.skipTest("extensions/ absent")
+        items = skill_scan.scan(REPO_ROOT)
+        ext_items = [item for item in items if item["source"] == "extensions"]
+        self.assertEqual(len(ext_items), 16)
+        names = {item["name"] for item in ext_items}
+        self.assertIn("hotfix-test-doc/create", names)
+
 
 if __name__ == "__main__":
     unittest.main()

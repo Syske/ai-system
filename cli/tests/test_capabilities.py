@@ -101,6 +101,19 @@ class TestRegistryDerivation(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertNotIn(token, source)
 
+    def test_skill_entries_extend_to_catalog(self):
+
+        from cli.services import skill_catalog
+
+        catalog_entries = skill_catalog.capability_entries()
+        skill_ids = [entry["id"] for entry in self.entries if entry["kind"] == "skill"]
+
+        self.assertEqual(
+            sorted(skill_ids),
+            sorted(entry["id"] for entry in catalog_entries),
+        )
+        self.assertGreaterEqual(len(skill_ids), 41)
+
     def test_paths_resolve_against_ai_system_root(self):
 
         errors = capabilities.verify()
@@ -278,6 +291,18 @@ class TestCliContract(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("check:injected-broken", proc.stderr)
         self.assertIn("entrypoint not found", proc.stderr)
+
+    def test_skill_list_json_contract(self):
+
+        proc = _run("capabilities", "skill", "list", "--json")
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+        payload = json.loads(proc.stdout)
+
+        self.assertEqual(payload["version"], 1)
+        self.assertEqual(payload["count"], len(payload["items"]))
+        self.assertTrue(all("id" in item for item in payload["items"]))
 
     def test_verify_exits_zero(self):
 
