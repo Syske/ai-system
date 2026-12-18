@@ -26,6 +26,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import date, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -112,6 +113,129 @@ ISSUE_STATUS_VOCAB = {
     "duplicate",
 }
 
+# P106（2026-12-18 授权实施）：待决聚合只读投影（仅读既有源、不写登记；无阈值判断/提醒语义）
+PENDING_MARKER = "待裁定"
+PENDING_OVER_DAYS = 21
+PENDING_SNAPSHOT_NAME = "pending-snapshots.jsonl"
+
+def _ymd(y, m, d):
+    try:
+        return date(int(y), int(m), int(d))
+    except ValueError:
+        return None
+
+def _parse_date(text):
+    m = CREATED_LINE.search(text)
+    return _ymd(m.group(1), m.group(2), m.group(3)) if m else None
+
+def _issue_date(issue_id):
+    m = re.match(r"ISSUE-(\d{4})(\d{2})(\d{2})-", issue_id or "")
+    return _ymd(m.group(1), m.group(2), m.group(3)) if m else None
+
+def _metrics_dir():
+    try:
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import runtime_state
+        return runtime_state.metrics_dir(ROOT)
+    except Exception:
+        return ROOT.parent / "metrics"
+
+def aggregate_pending(proposals, open_items, issues, file_created=None, today=None):
+    """P106 待决聚合只读投影 → (快照 dict, warnings)；缺 Created 入小计不入最老。"""
+    today = today or date.today()
+    file_created = file_created or {}
+    by_source = {"open_proposals": 0, "pending_markers": 0, "open_items": 0, "open_issues": "n/a"}
+    items, unknown = [], set()
+
+    def _add(source, ref, created, n=1, warn=False):
+        by_source[source] += n
+        if created is None:
+            if warn:
+                unknown.add(ref)
+            return
+        items.extend(((today - created).days, source, ref) for _ in range(n))
+
+    for p in proposals:
+        if p["status"].lower() in CLOSED_STATUSES:
+            continue
+        created = date.fromisoformat(p["created"]) if p.get("created") else None
+        _add("open_proposals", p["file"], created, warn=True)
+        markers = p.get("pending_markers", 0)
+        if markers:
+            _add("pending_markers", p["file"], created, markers, warn=True)
+    for o in open_items:
+        _add("open_items", o["file"], file_created.get(o["file"]),
+             warn=o["file"].startswith("proposals/"))
+    if issues:
+        by_source["open_issues"] = 0
+        for i in issues:
+            if i["status"] in ISSUE_CLOSED_STATUSES:
+                continue
+            by_source["open_issues"] += 1
+            d = _issue_date(i["id"])
+            if d is None:
+                unknown.add(i["id"])
+            else:
+                items.append(((today - d).days, "open_issue", i["id"]))
+    warnings = [f"{ref}: missing Created; pending age unknown (excluded from oldest/over_21d)"
+                for ref in sorted(unknown)]
+    total = sum(v for v in by_source.values() if isinstance(v, int))
+    oldest_item, oldest_days = None, 0
+    if items:
+        days, source, ref = sorted(items, key=lambda x: (-x[0], x[1], x[2]))[0]
+        oldest_item, oldest_days = f"{source}:{ref}", days
+    aggregate = {
+        "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "total": total, "by_source": by_source,
+        "oldest_item": oldest_item, "oldest_days": oldest_days,
+        "over_21d": sum(1 for d, _, _ in items if d > PENDING_OVER_DAYS)}
+    return aggregate, warnings
+
+def format_pending(aggregate, previous_total=None):
+    """聚合表文本行；heuristic 零值按口径明示。"""
+    bs = aggregate["by_source"]
+    markers = bs["pending_markers"]
+    marker_text = f"{markers}(heuristic)" if markers else "0(字面无标记,不含语义待决)"
+    oldest = (f"{aggregate['oldest_item']} ({aggregate['oldest_days']}d)" if aggregate["oldest_item"] else "(none)")
+    delta = ("首期无趋势" if previous_total is None else f"{aggregate['total'] - previous_total:+d}")
+    return [
+        "PENDING AGGREGATE (read-only projection; heuristic markers labelled):",
+        f"  total: {aggregate['total']}",
+        f"  by_source: open_proposals={bs['open_proposals']}  "
+        f"pending_markers={marker_text}  open_items={bs['open_items']}  "
+        f"open_issues={bs['open_issues']}",
+        f"  oldest: {oldest}",
+        f"  over_21d: {aggregate['over_21d']}",
+        f"  delta_vs_last_snapshot: {delta}",
+    ]
+
+def _last_snapshot_total(path):
+    if not path.exists():
+        return None
+    try:
+        lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            prev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(prev, dict) and isinstance(prev.get("total"), int):
+            return prev["total"]
+    return None
+
+def write_pending_snapshot(aggregate, metrics_dir=None):
+    """append 快照行；写失败返回 WARN 文本（不抛、不阻断）。"""
+    target = Path(metrics_dir or _metrics_dir()) / PENDING_SNAPSHOT_NAME
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(aggregate, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        return f"pending snapshot write failed ({target}): {exc}"
+    return None
 
 def _has_external_ref(text):
     """True when a §3.1 heading exists and its body is non-empty."""
@@ -260,12 +384,16 @@ def audit():
                 f"{p.relative_to(reports).as_posix()}: Status Implemented but no Implementation Record"
             )
 
+        created_dt = _parse_date(text)
         proposals.append({
             "file": p.relative_to(reports).as_posix(),
             "status": status,
+            "created": created_dt.isoformat() if created_dt else None,
+            "pending_markers": text.count(PENDING_MARKER),
         })
 
     open_items = []
+    file_created = {}
 
     for p in sorted(reports.rglob("*.md")):
 
@@ -280,6 +408,8 @@ def audit():
             continue
 
         text = p.read_text(encoding="utf-8", errors="ignore")
+        rel = p.relative_to(reports).as_posix()
+        file_created[rel] = _parse_date(text)
 
         for m in OPEN_TODO.finditer(text):
 
@@ -330,10 +460,14 @@ def audit():
             f"ISSUES.md: {issue_id} has invalid Status '{status}'"
         )
 
+    pending, pending_warnings = aggregate_pending(proposals, open_items, issues, file_created)
+    warnings.extend(pending_warnings)
+
     return {
         "proposals": proposals,
         "open_items": open_items,
         "issues": issues,
+        "pending": pending,
         "errors": errors,
         "warnings": warnings,
     }
@@ -444,6 +578,12 @@ def main():
 
         return 0
 
+    # P106：快照 append 仓外 metrics/（写失败只 WARN，不阻断主流程）
+    prev_total = _last_snapshot_total(_metrics_dir() / PENDING_SNAPSHOT_NAME)
+    snap_warn = write_pending_snapshot(result["pending"])
+    if snap_warn:
+        result["warnings"].append(snap_warn)
+
     proposals = result["proposals"]
     open_items = result["open_items"]
     issues = result["issues"]
@@ -522,6 +662,11 @@ def main():
             f"{k}={counts[k]}" for k in sorted(counts)))
     else:
         print("  (none)")
+
+    print()
+
+    for line in format_pending(result["pending"], prev_total):
+        print(line)
 
     print()
 

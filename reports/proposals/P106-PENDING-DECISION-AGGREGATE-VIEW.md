@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved**(with conditions — 2026-10-25 评审七条件,见 Review Log) |
+| Status | **Implemented**(2026-12-18 实施完成;评审条件 W1-W6 中 W1/W2 待后续维护 run 实证,见 Implementation Record) |
 | Type | Structural(工具层只读增强;零提示词/零模板/零新状态机) |
 | Author | AI Maintainer |
 | Created | 2026-10-25 |
@@ -109,6 +109,18 @@ D-丙触发已成立(开放提案连续 ≥6 个观察点 >10 项、最老 54 �
 
 ---
 
-## Implementation Record (待实施授权后追加)
+## Implementation Record (2026-12-18)
 
-未开始。实施授权须在 Review Log Approved 后单独授予(四段纪律同 P105)。
+授权:用户 2026-12-18 指示「按 Approved 优先于新 Proposed 推进，下一步做 P106」(实施授权)。
+
+**落地**(纯读侧增强,零提示词/零模板/零新状态机,不改退出码):
+
+1. `tools/proposal-audit.py`(+145 行,≤150 硬边界):新增 `aggregate_pending()`(6 源只读投影 = 提案状态 / 提案 Created / 正文待裁定标记 / action items(未勾选 `- [ ]`) / ISSUES 状态 / ISSUE 日期(取自 ISSUE-YYYYMMDD);输出聚合为 4 个分源桶 open_proposals/pending_markers/open_items/open_issues;缺 Created 入分源小计不入最老并 WARN;ISSUES 缺失/空→`n/a`;closed 提案排除;`over_21d` 严格 >21)、`format_pending()`(首轮「首期无趋势」;heuristic 零值明示 `0(字面无标记,不含语义待决)`)、`_last_snapshot_total()`、`write_pending_snapshot()`(append 至 `<workspace>/metrics/pending-snapshots.jsonl`,失败 WARN 不阻断);`audit()` 提案条目新增 `created`/`pending_markers` 并返回 `pending`;`main()` 普通运行写快照并打印聚合表(`--json` 不写快照)。
+2. 新增 `cli/tests/test_proposal_audit_pending.py`(12 条,≤12 硬边界):覆盖 W4 五项必测 T1–T5(含 T1 小计包含/最老排除断言)、快照 schema/损坏行/写失败、closed 排除、21 天边界、P92–P95 逐案计数 2/6/9/2、check.py `check_proposal_audit()` 实路径与 CLI `main()` exit 0。
+3. 文档:`tools/README.md` proposal-audit 行补 P106 说明。
+
+**验证**:`python3 -m unittest cli.tests.test_proposal_audit_pending` 12 tests OK;`check.py --profile=change --scope=repo` PASS;`proposal-audit` 冒烟(见下)。
+
+**实测首期聚合**(真实仓,`audit()` 结果):total=84(open_proposals 18 / pending_markers 46 / open_items 4 / open_issues 16),oldest=open_items:proposals/P22-WSL-ENVIRONMENT-INTEGRATION.md(126 天),over_21d=83;P92–P95 heuristic 计数 = 2/6/9/2;首轮输出「首期无趋势」。
+
+**验收状态(启动,非结论)**:W1(≥2 次维护 run 实际引用)、W2(生成与被引用分别验证)保留为后续验证项,不在本次实施中宣称已通过;W3 逐案核对已用 P92–P95 实测记录;W4 五项必测、W5 成本(145 行/12 测试)、W6 红线(无阈值判断/无提醒语义/不自动改提案/不作权威状态源)已落实。

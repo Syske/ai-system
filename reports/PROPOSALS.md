@@ -20,7 +20,7 @@
 | Implemented | AI Notify 跨平台通知接口（V1） | 2026 | `proposals/P103-AI-NOTIFY-CROSS-PLATFORM.md` |
 | Implemented | AIC 任务生命周期：语义基线与观测能力调研 | 2026 | `proposals/P104-AIC-TASK-LIFECYCLE.md` |
 | Implemented | AIC 决策简报与交付链决策纪律(A+ 路径 A1-A3) | 2026 | `proposals/P105-AIC-DECISION-BRIEFING.md` |
-| Approved | 待决聚合只读视图(proposal-audit 聚合输出 + 仓外快照) | 2026 | `proposals/P106-PENDING-DECISION-AGGREGATE-VIEW.md` |
+| Implemented | 待决聚合只读视图(proposal-audit 聚合输出 + 仓外快照) | 2026 | `proposals/P106-PENDING-DECISION-AGGREGATE-VIEW.md` |
 | Proposed | retro 会话复盘→环境资产回路吸收（skill-source 派生扩展） | 2026 | `proposals/P107-RETRO-ABSORPTION.md` |
 | Proposed | writing-for-agents 写作杠杆吸收（skill-author 增补式派生） | 2026 | `proposals/P108-WRITING-LEVERS-ABSORPTION.md` |
 | Implemented | 任务项契约（Task Item Contract v0.13）入库落地 | 2026 | `proposals/P109-TASK-ITEM-CONTRACT.md` |
