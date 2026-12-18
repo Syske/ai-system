@@ -33,6 +33,7 @@
 | Implemented | AIC 可信调用链收口（最小能力目录 + 统一机器调用入口 + develop 接线；P1–P5 实施完成） | 2026 | `proposals/P115-TRUSTED-INVOCATION-SPINE.md` |
 | Implemented | Skill 产出契约（四分类 frontmatter 40/40 声明 + `tools/artifacts.py verify` 运行时校验 + `skill-artifact` capability；不扩工作流判据） | 2026 | `proposals/P116-SKILL-ARTIFACT-CONTRACT.md` |
 | Implemented | 技能目录与按需加载入口（`skill_index` 共享递归发现 + `skill_scan` 全 roots 复用（extensions 10→16，递归总数 79）+ `skill_catalog.py` 薄投影 + 既有 `capabilities list/query/verify` v1 契约不变、新增 `capabilities skill list/find/show --content` 子面；根配置复用 `skill-groups.yaml`；跨 kind 按 realpath 去重（main-chain canonical 优先，source=extensions，5 路径不双份）+ 4 组裸名歧义 exit 2（含 `hotfix-test-doc` workflow vs skill）+ 缺源 SKIP；Phase 2 可选 MCP/pi 扩展工具按需加载；Phase 1 已实施，独立复核 review.md §12 通过，O1/O2 已修） | 2026 | `proposals/P117-SKILL-CATALOG-ON-DEMAND-LOADING.md` |
+| Approved | 会话命名规范（Session Naming Discipline：OPERATIONS §1.9 唯一规则正文 + aic 指针行；零代码改动） | 2026 | `proposals/P118-SESSION-NAMING-DISCIPLINE.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |
