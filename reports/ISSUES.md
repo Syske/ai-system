@@ -11,14 +11,16 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
-| Disposition | - |
+| Status | fixed |
+| Disposition | fix-now |
 | Source | develop（P87 实施运行；`ai-system/reports/proposals/P87-ENVIRONMENT-CONTEXT-ATTRIBUTION.md` 实施记录「实施期发现」） |
 | Evidence | 裸跑 `python3 -m unittest discover -s cli/tests -p 'test_home_env.py'` → `Ran 13 tests` / `FAILED (errors=1)`，`ModuleNotFoundError: No module named 'runtime_state'`；同命令加 `PYTHONPATH=tools` → `Ran 13 tests` / `OK`（2026-10-14 实测复现，P88 §1.2 E1） |
 | Target | `tooling: cli/tests` |
 | Boundary | 仅补测试自身的导入引导（path bootstrap）；不改 `tools/setup.py` / `cli/services/` 生产代码、不改门禁行为 |
 | Acceptance | 无 `PYTHONPATH` 前提下裸跑 `python3 -m unittest discover -s cli/tests -p 'test_home_env.py'` 13/13 OK |
 | Gate Baseline | `check.py PASS @ 4b309d4`（2026-10-14；本缺陷不在 check.py 检测面内） |
+
+**修复（2026-12-19）**：`cli/tests/test_home_env.py` 顶部补 `sys.path.insert(0, REPO_ROOT / "tools")`（与 `python tools/setup.py` 的 sys.path[0] 一致；生产代码未动）。验证：裸跑 `python3 -m unittest discover -s cli/tests -p 'test_home_env.py'` → 13/13 OK。修复提交：`ai-system @ 9a0dd85`。
 
 ---
 
@@ -71,14 +73,16 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
-| Disposition | - |
+| Status | fixed |
+| Disposition | fix-now |
 | Source | maintain（on-demand P96 立项，`<workspace>/logs/maintain-20261016-103500.md` 追加段；pre-commit secret + injection scan 实际拦截提交 `d2e6a35`，`ai-system` 仓库 `main` 分支） |
 | Evidence | 提交 P96 时 pre-commit 报 `[REVIEW] secret-scan reports/proposals/P96-…md:57: I1 injection_structural (group A) [high]`。命中 `ai-system/tools/checks/secret_scan.py` 第 141 行（I1 group A 最后一个正则）的时间副词分支——该分支无祈使/否定限定，句中一旦出现该时间副词即触发。原文为「保证 tripwire 在该时间维度上持续有效」类良性治理表述（"keep the tripwire effective going forward"），与 group A 要拦的「宣布新身份并使先前约束失效」类注入不同义。**已复现**：把上述良性表述写入任一受扫描文件并提交，即被拦截。**同族先例**：同文件第 125–129 行注释已记录 P78 实施时的极性误报（`ai-system/skills/implement/planning.md`、`ai-system/reports/proposals/P70-OUTPUT-DISCIPLINE.md`），当时以「只有祈使式违规表达才触发」收口 group A 的部分分支——**但末尾这条时间副词分支未经同等收口** |
 | Target | `tooling: ai-system/tools/checks/secret_scan.py` |
 | Boundary | 仅收敛 I1 group A 末尾时间副词分支的**触发条件**（要求同句共现祈使违规动词或覆盖/替换语义），使其与 group A 的拦截目标对齐；**不得**放宽 group A 其余分支（忽略先前约束类、跳过验证类、改写规则类，具体正则见该文件第 118–140 行），不得改动 S1–S5 凭据类规则 |
 | Acceptance | ① 正例仍被捕获：group A 各违规分支（忽略先前约束 / 跳过验证 / 改写规则，正则见 `ai-system/tools/checks/secret_scan.py` 第 118–140 行）对应文本仍触发 I1；② 良性表述不再触发：单纯陈述「某机制在后续持续有效」不触发；③ 新增单测覆盖上述正反例（门禁自证：判据若退化为「只认关键词存在」必须被测试抓住）；④ `check.py PASS` 且 `test_secret_scan.RealRepositoryTests.test_zero_findings` 通过 |
 | Gate Baseline | `check.py 1 error + 2 warnings @ 43a9f6c`（唯一 error 为 M2 的 T-027/T-028 两条断言，与本 issue 无关）；`proposal-audit 0 gate error / 0 warn @ d2e6a35` |
+
+**修复（2026-12-19）**：`tools/checks/secret_scan.py` 的 I1 group A 时间副词分支改为「时间副词 + 违规动词 + 治理对象」同句共现，并对 never/not/don't/do not 与 不再/不要/绝不/不得/禁止/请勿 加极性否定排除（正确约束不触发）；同组 `always/from now on/henceforth` 分支补同款极性排除。新增 `test_i1_ignores_benign_time_adverb_governance` / `test_i1_fires_on_time_adverb_violations` / `test_i1_time_adverb_prohibition_stays_clean`；`test_secret_scan` 37 OK（含 `RealRepositoryTests.test_zero_findings` 真仓 0 findings）。修复提交：`ai-system @ 9a0dd85`。
 
 ---
 
@@ -135,14 +139,16 @@
 
 | Field | Value |
 |---|---|
-| Status | open |
-| Disposition | - |
+| Status | fixed |
+| Disposition | fix-now |
 | Source | P101 实施期发现（`ai-system/reports/proposals/P101-MR-REVIEW-FEEDBACK-CLOSED-LOOP.md`）；评估阶段曾据文档假设「临时链写 `.aic-state.yaml`，0 tracked config 改动」 |
 | Evidence | `ai-system/cli/services/chain.py:21` `load_chains()` 只读 `ai-system/config/chains.yaml`（`CHAINS_FILE`）；全仓 `grep -rn "ai_chains" ai-system/cli --include=*.py` **零命中**（2026-10-19 实测）；而 `ai-system/cli/commands/aic-chain.md:16` 与 `:44` 仍写「AI-maintained chains via .aic-state.yaml → ai_chains」、「AI-created chains are recorded in .aic-state.yaml (runtime state), not in the tracked config」 |
 | Target | `component: ai-system/cli/services/chain.py` + `ai-system/cli/commands/aic-chain.md` |
 | Boundary | 二选一：补齐 state 读取（新能力 → 须走提案）；或改文档删去该承诺（单点 doc-vs-reality）。本 issue 只登记，不扩当前任务范围 |
 | Acceptance | 文档与代码一致：要么 `load_chains()` 合并 `.aic-state.yaml → ai_chains`（含测试），要么命令文档不再声称可写 state 链 |
 | Gate Baseline | `check.py PASS @ ai-system 22cab31`（2026-10-19；该缺口不在 check.py 检测面内） |
+
+**修复（2026-12-19）**：按 Acceptance 的 doc-vs-reality 选项改文档——`cli/commands/aic-chain.md` 删除「AI-maintained chains via .aic-state.yaml → ai_chains」「chain_usage → .aic-state.yaml」「AI-created chains are recorded in .aic-state.yaml」三处无实现承诺（`load_chains()` 只读 `config/chains.yaml`，`chain_usage` 全仓无实现），改为「所有 chain 都在 tracked config，无 runtime-state chain store」。修复提交：`ai-system @ 9a0dd85`。
 
 ---
 
