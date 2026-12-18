@@ -133,6 +133,58 @@ class TestRunIdentity(RunLogTestBase):
         self.assertNotIn("task_id", _events(run_without)[0]["payload"])
 
 
+    def test_launch_run_preserves_explicit_change_and_workspace_priority(self):
+        from types import SimpleNamespace
+        from cli import main as cli_main
+
+        run = cli_main._start_launch_run(SimpleNamespace(root=self.ai_root), "develop", {
+            "Workspace ID": "ws", "Project ID": "other", "Change ID": "chosen", "Task ID": " T-001 ",
+        })
+        payload = _events(run)[0]["payload"]
+        self.assertEqual(("ws", "chosen", "T-001"),
+                         (payload["project_id"], payload["change_id"], payload["task_id"]))
+
+    def test_wizard_prompt_carries_the_scope_used_in_run_started(self):
+        from types import SimpleNamespace
+        from cli import main as cli_main
+        from cli.services.prompt_builder import PromptBuilder
+
+        selected = {"Project ID": "ws", "Change ID": "second", "Task ID": "T-001"}
+        run = cli_main._start_launch_run(SimpleNamespace(root=self.ai_root), "develop", selected)
+        builder = PromptBuilder()
+        self.assertNotIn("# Task Scope", builder.build("develop", selected))
+        expected = "Use task `T-001` only in `workspaces/ws/openspec/changes/second/tasks/cards/`."
+        self.assertIn(expected, cli_main._wizard_workflow_prompt(builder, "develop", selected, None))
+        changed = {**selected, "Change ID": "first"}
+        prompt = cli_main._wizard_workflow_prompt(builder, "develop", changed, run)
+        self.assertIn(expected, prompt)
+        self.assertNotIn("openspec/changes/first/tasks/cards/", prompt)
+
+    def test_launch_infers_only_a_unique_matching_card_scope(self):
+        from types import SimpleNamespace
+        from cli import main as cli_main
+
+        builder = SimpleNamespace(root=self.ai_root)
+        context = {"Project ID": "ws", "Task ID": "T-001"}
+        project = self.workspace / "workspaces" / "ws"
+        for change, task in (("first", "T-001"), ("second", "T-002")):
+            cards = project / "openspec" / "changes" / change / "tasks" / "cards"
+            cards.mkdir(parents=True)
+            (cards / f"{task}.md").touch()
+        run = cli_main._start_launch_run(builder, "verify", context)
+        self.assertEqual("first", _events(run)[0]["payload"]["change_id"])
+
+        (cards / "T-001.md").touch()
+        run = cli_main._start_launch_run(builder, "verify", context)
+        self.assertNotIn("change_id", _events(run)[0]["payload"])
+
+        legacy = project / "tasks" / "cards"
+        legacy.mkdir(parents=True)
+        (legacy / "T-003.md").touch()
+        run = cli_main._start_launch_run(builder, "verify", {**context, "Task ID": "T-003"})
+        self.assertIsNone(_events(run)[0]["payload"]["change_id"])
+
+
 class TestEventsAndPrompt(RunLogTestBase):
 
     def test_runtime_block_contains_authoritative_identity(self):
@@ -391,6 +443,130 @@ class TestRunLogCheckCommand(RunLogTestBase):
             events[-1]["payload"]["close_reason"], "launch-failed"
         )
         self.assertIsNone(events[-1]["payload"]["exit_code"])
+
+
+class TestCardVerification(RunLogTestBase):
+    def setUp(self):
+        super().setUp()
+        from types import SimpleNamespace
+
+        self.projects = self.workspace / "projects"
+        self.repo = self.projects / "demo"
+        self.repo.mkdir(parents=True)
+        workspaces = self.workspace / "workspaces"
+        cards = workspaces / "demo" / "openspec" / "changes" / "first" / "tasks" / "cards"
+        cards.mkdir(parents=True)
+        self.card = cards / "T-001.json"
+        self.command = "if [ -f fail ]; then exit 7; fi; printf '%s' 'Exit code 19'"
+        self.card.write_text(json.dumps({"frontmatter": {"verify": [self.command]}}), encoding="utf-8")
+        self.wizard = SimpleNamespace(workspaces=workspaces, projects_root=self.projects)
+
+    def _start_verify(self, change="first"):
+        return self.start(name="verify", project_id="demo", change_id=change, task_id="T-001")
+
+    def _launch_verify(self, answer):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from cli.main import _launch
+
+        run = self._start_verify()
+        with mock.patch("builtins.input", return_value=answer), redirect_stdout(StringIO()) as output:
+            self.assertEqual(0, _launch("true", self.workspace, run=run, verify_wizard=self.wizard))
+        return run, output.getvalue()
+
+    def test_same_card_success_failure_and_missing_remain_run_local(self):
+        for answer, code, status in (("yes", 0, "成功"), ("y", 7, "失败"), ("", None, "未核验")):
+            with self.subTest(code=code):
+                if code == 7:
+                    (self.repo / "fail").touch()
+                run, output = self._launch_verify(answer)
+                self.assertIn(f"卡片命令验证（{run.run_id}）: {status}", output)
+                self.assertIn(str(self.card), output)
+                self.assertIn(str(self.repo), output)
+                self.assertIn(repr(self.command), output)
+                scoped = run_log.card_verification_exit_codes(run, [self.command])
+                self.assertEqual({self.command: code}, scoped)
+                observed = [e for e in _events(run) if e["type"] == "tool_observed" and
+                            e["payload"].get("source") == run_log.CARD_VERIFY_SOURCE]
+                self.assertEqual(0 if code is None else 1, len(observed))
+                if code is not None:
+                    self.assertEqual(run.run_id, observed[0]["run_id"])
+                    self.assertEqual(code, observed[0]["payload"]["exit_code"])
+                self.assertEqual(0, _events(run)[-1]["payload"]["exit_code"])
+
+    def test_evidence_requires_exact_command_and_current_run_identity(self):
+        from dataclasses import replace
+
+        run = self._start_verify()
+        run_log.record_tool_observed(run, self.command, 0, 0)
+        run_log.record_tool_observed(run, "true && " + self.command, 0, 0,
+                                     source=run_log.CARD_VERIFY_SOURCE)
+        run_log.record_tool_observed(run, self.command.replace("Exit code", "Exit  code"), 0, 0,
+                                     source=run_log.CARD_VERIFY_SOURCE)
+        run_log.record_tool_observed(replace(run, run_id="foreign"), self.command, 0, 0,
+                                     source=run_log.CARD_VERIFY_SOURCE)
+        self.assertEqual({self.command: None}, run_log.card_verification_exit_codes(run, [self.command]))
+        self.assertIsNone(run_log.card_verification_exit_codes(
+            replace(run, task_scope=("demo", "second", "T-001")), [self.command],
+        ))
+
+    def test_mixed_commands_report_failure_over_missing(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from cli.main import _verify_card_commands
+
+        commands = ["printf ok", "exit 7", "printf missing"]
+        self.card.write_text(json.dumps({"frontmatter": {"verify": commands}}), encoding="utf-8")
+        run = self._start_verify()
+        run_log.record_tool_observed(run, commands[0], 0, 0, source=run_log.CARD_VERIFY_SOURCE)
+        run_log.record_tool_observed(run, commands[1], 7, 0, source=run_log.CARD_VERIFY_SOURCE)
+        with redirect_stdout(StringIO()) as output:
+            _verify_card_commands(run, self.wizard, True)
+        report = output.getvalue()
+        self.assertIn(f"卡片命令验证（{run.run_id}）: 失败", report)
+        self.assertIn("成功（退出码 0）: 'printf ok'", report)
+        self.assertIn("失败（退出码 7）: 'exit 7'", report)
+        self.assertIn("未核验: 'printf missing'", report)
+
+    def test_multiple_repositories_do_not_choose_a_directory(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from cli.main import _verify_card_commands
+
+        other = self.projects / "other"
+        other.mkdir()
+        run = self._start_verify()
+        with mock.patch("cli.services.providers.project_repos", return_value={
+            "available": [{"path": str(self.repo)}, {"path": str(other)}],
+        }), mock.patch("builtins.input") as ask, mock.patch("cli.main.subprocess.run") as execute, \
+                redirect_stdout(StringIO()) as output:
+            _verify_card_commands(run, self.wizard, False)
+        ask.assert_not_called()
+        execute.assert_not_called()
+        self.assertIn("未核验", output.getvalue())
+
+    def test_bad_sidecar_is_not_replaced_by_native_json(self):
+        from cli.services import card_store
+
+        self.card.with_suffix(".card.json").write_text("not json", encoding="utf-8")
+        with self.assertRaises(card_store.CardStoreError):
+            card_store.scoped_verification_commands(self.workspace, self._start_verify().task_scope)
+
+    def test_no_prompt_or_execution_without_scope_or_safe_directory(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from cli.main import _verify_card_commands
+
+        cases = ((self._start_verify(), self.wizard, True),
+                 (self._start_verify(change="second"), self.wizard, False),
+                 (self._start_verify(), None, False))
+        for run, wizard, sandboxed in cases:
+            with self.subTest(run=run.run_id), mock.patch("builtins.input") as ask, \
+                    mock.patch("cli.main.subprocess.run") as execute, redirect_stdout(StringIO()) as output:
+                _verify_card_commands(run, wizard, sandboxed)
+                ask.assert_not_called()
+                execute.assert_not_called()
+                self.assertIn("未核验", output.getvalue())
 
 
 if __name__ == "__main__":

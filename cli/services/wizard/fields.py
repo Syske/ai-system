@@ -79,6 +79,11 @@ class WizardFields:
         for f in optional:
             fields.append((f, False))
 
+        if name in {"develop", "review", "verify"} and "Change ID" not in required + optional:
+            task_position = next((i for i, (f, _) in enumerate(fields) if f == "Task ID"), None)
+            if task_position is not None:
+                fields.insert(task_position, ("Change ID", False))
+
         # 前置字段：`MR` 是其他字段的**来源**（URL → Projects/分支），
         # 必须最先问；否则必填的 Projects 会抢在前面，让 MR 入口失去意义。
         fields.sort(key=lambda pair: 0 if pair[0] == "MR" else 1)
@@ -110,6 +115,7 @@ class WizardFields:
             "Projects": {"Branch"},
             "Project ID": {"Change ID", "Task ID"},
             "Workspace ID": {"Change ID", "Task ID"},
+            "Change ID": {"Task ID", "Specification Reference"},
         }
 
         for stale in upstream.get(field, set()):
@@ -129,12 +135,7 @@ class WizardFields:
         - Change ID：Change Request 已收集时不显式问（_manual_default 已生成）
         """
 
-        project = (
-            values.get("Project ID")
-            or values.get("Workspace ID")
-        )
-
-        change_id = values.get("Change ID")
+        project = values.get("Workspace ID") or values.get("Project ID")
 
         for field, _ in fields:
 
@@ -152,10 +153,19 @@ class WizardFields:
                 )
 
                 if len(tasks) == 1:
-                    values["Task ID"] = tasks[0]
+                    if values.get("Change ID"):
+                        values["Task ID"] = tasks[0]
+                    else:
+                        changes = providers.task_card_changes(self.workspaces, project, tasks[0])
+                        if len(changes) == 1:
+                            values["Task ID"] = tasks[0]
+                            change = changes.pop()
+                            if change is not None and any(f == "Change ID" for f, _ in fields):
+                                values["Change ID"] = change
 
                 continue
 
+            change_id = values.get("Change ID")
             if field == "Specification Reference" and \
                     project and change_id:
 
@@ -348,11 +358,7 @@ class WizardFields:
             # Task ID 选项动态描述：读任务卡标题/服务，让用户不用点开卡片就知道选哪张
             if field == "Task ID" and not labels:
 
-                project = (
-                    values.get("Project ID")
-                    or values.get("Workspace ID")
-                    or self.project
-                )
+                project = values.get("Workspace ID") or values.get("Project ID") or self.project
 
                 if project:
                     labels = providers.task_card_summaries(
@@ -625,11 +631,7 @@ class WizardFields:
         if field == "Branch":
             return providers.branch_candidates(self, values)
 
-        project = (
-            values.get("Project ID")
-            or values.get("Workspace ID")
-            or self.project
-        )
+        project = values.get("Workspace ID") or values.get("Project ID") or self.project
 
         if field == "Change ID" and project:
             return providers.change_dirs(

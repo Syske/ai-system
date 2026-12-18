@@ -19,7 +19,7 @@ The following governance documents are binding for all Workflows and Runtimes:
 - **Attention Management**: `governance/ATTENTION_MANAGEMENT.md` — Attention decay signals, mid-task checkpoints, interruption rules
 - **Language Convention**: `governance/LANGUAGE_CONVENTION.md` — English for AI control flow, Chinese for user-facing reports
 - **AI-User Responsibility Contract**: `governance/AI_USER_RESPONSIBILITY_CONTRACT.md` — Division of labor, decision rights matrix (D1-D10), escalation ladder; who decides what (per ADR-0009)
-- **Entry Routing**: `skills/aic/SKILL.md` — AI 入口路由（开工三步 / 能力路由 / 规则指针；只指针，不复述正文）
+- **Entry Routing**: `skills/aic/SKILL.md` — AI startup steps, capability routing, and links to governing rules (pointers only).
 
 ---
 
@@ -211,7 +211,7 @@ Skipping any step is claiming without verifying. In particular:
 - Language like "should", "probably", "seems to" signals verification has not
   been run — stop and run it.
 
-## Answer-Layer Nudge (答后核查提示)
+## Answer-Layer Nudge
 
 When an answer is one the user is about to act on (a decision, an estimate, a
 factual or historical claim, a drafted artifact), append **one short invitation
@@ -350,7 +350,7 @@ raise cleanup cost for the maintenance audit.
 
 One task, one branch: task/{task-id} or bugfix/{issue-id}.
 
-**Branch naming & immutability (开发主链; preset-based, P63 2026-09-23)**:
+**Branch naming & immutability (main development chain; preset-based, P63 2026-09-23)**:
 - **The format is never written by hand.** Legal formats are **presets** defined in
   `cli/services/branch_parser.py` (`plain` = fallback `cc{date}_{desc}_{service}`;
   `ipd` = `cc{date}_ipd_{desc}_{service}` for iteration-driven requirements).

@@ -83,24 +83,58 @@ def _run_project_id(context):
     return None
 
 
+def _launch_task_scope(builder, context):
+    from cli.services import providers, run_log
+
+    context = context if isinstance(context, dict) else {}
+    project = _run_project_id(context)
+    task = context.get("Task ID")
+    task = (task.strip() or None) if isinstance(task, str) else None
+    scope = {}
+    if run_log.task_key(project, None, task):
+        change = context.get("Change ID")
+        if not change:
+            changes = providers.task_card_changes(builder.root.parent / "workspaces", project, task)
+            if len(changes) != 1:
+                return project, task, scope
+            change = changes.pop()
+        if run_log.task_key(project, change, task):
+            scope["change_id"] = change
+    return project, task, scope
+
+
 def _start_launch_run(builder, name, context, kind="workflow"):
     """在启动外部 agent 前建立本次 run（P0-3 运行期接线）。"""
     from cli.services import run_log
 
-    task_id = context.get("Task ID") if isinstance(context, dict) else None
-    if isinstance(task_id, str):
-        task_id = task_id.strip() or None
-    else:
-        task_id = None
-
+    project, task, scope = _launch_task_scope(builder, context)
     return run_log.start_run(
         kind,
         name,
         workspace_root=builder.root.parent,
         ai_system_root=builder.root,
-        project_id=_run_project_id(context),
+        project_id=project,
         cwd=builder.root.parent,
-        task_id=task_id,
+        task_id=task,
+        **scope,
+    )
+
+
+def _wizard_workflow_prompt(builder, name, context, run):
+    prompt = builder.build(name, context, run=run)
+    if run is not None:
+        scope = run.task_scope
+    else:
+        project, task, change = _launch_task_scope(builder, context)
+        scope = (project, change["change_id"], task) if change else None
+    if scope is None:
+        return prompt
+    project, change, task = scope
+    location = f"openspec/changes/{change}/tasks/cards/" if change is not None else "tasks/cards/"
+    return (
+        f"{prompt.rstrip()}\n\n# Task Scope\n\n"
+        f"Use task `{task}` only in `workspaces/{project}/{location}`. "
+        "Do not substitute a same-numbered task from another directory.\n"
     )
 
 
@@ -226,6 +260,85 @@ def _launch_env(run):
     return env
 
 
+def _verify_card_commands(run, wizard, sandboxed):
+    from shutil import which
+
+    from cli.services import card_store, providers, run_log
+
+    label = f"[aic] 卡片命令验证（{run.run_id}）"
+    try:
+        card, commands = card_store.scoped_verification_commands(run.workspace_root, run.task_scope)
+    except (OSError, ValueError) as exc:
+        print(f"{label}: 未核验（{exc}）")
+        return
+    if run_log.card_verification_exit_codes(run, commands) is None:
+        print(f"{label}: 未核验（运行身份与日志不符）")
+        return
+
+    cwd = None
+    if sandboxed:
+        print("[aic] 本次启用了隔离；不在隔离外执行卡片命令。")
+    elif wizard is not None:
+        repositories = providers.project_repos(wizard, run.project_id)
+        if repositories:
+            paths = {Path(repo["path"]).resolve() for repo in repositories.get("available") or []
+                     if isinstance(repo, dict) and repo.get("path")}
+            if len(paths) == 1 and not repositories.get("unavailable"):
+                cwd = paths.pop()
+        else:
+            repo = providers.repo_path_for(wizard, run.project_id)
+            if repo is not None:
+                cwd = Path(repo).resolve()
+        if cwd is None or not cwd.is_dir():
+            cwd = None
+            print("[aic] 无法确定唯一可用的业务仓库，不执行卡片命令。")
+
+    bash = which("bash") if cwd is not None else None
+    if cwd is not None and not bash:
+        print("[aic] 找不到 Bash，不执行卡片命令。")
+    if bash:
+        bash = Path(bash).resolve()
+        print(f"[aic] 卡片：{str(card)!r}\n[aic] 执行目录：{str(cwd)!r}")
+        for command in commands:
+            print(f"  {command!r}")
+        try:
+            approved = input("使用 Bash 原样执行以上卡片命令？[y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            approved = ""
+        if approved in ("y", "yes"):
+            env = dict(os.environ)
+            for key in ("AIC_RUN_ID", "AIC_RUN_JSONL", "BASH_ENV"):
+                env.pop(key, None)
+            for command in commands:
+                started = time.monotonic()
+                try:
+                    result = subprocess.run(
+                        [bash, "-c", command], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                    )
+                    run_log.record_tool_observed(
+                        run, command, result.returncode, int((time.monotonic() - started) * 1000),
+                        source=run_log.CARD_VERIFY_SOURCE,
+                    )
+                except OSError as exc:
+                    print(f"[aic] 未取得验证证据：{exc}", file=sys.stderr)
+                except KeyboardInterrupt:
+                    print()
+                    break
+
+    codes = run_log.card_verification_exit_codes(run, commands)
+    if codes is None:
+        print(f"{label}: 未核验（运行身份与日志不符）")
+        return
+    overall = "失败" if any(code not in (0, None) for code in codes.values()) else (
+        "未核验" if None in codes.values() else "成功"
+    )
+    print(f"{label}: {overall}")
+    for command, code in codes.items():
+        status = "未核验" if code is None else f"{'成功' if code == 0 else '失败'}（退出码 {code}）"
+        print(f"  {status}: {command!r}")
+
+
 def _launch(
     tool,
     cwd,
@@ -238,6 +351,7 @@ def _launch(
     sandbox=False,
     no_sandbox=False,
     proxy_endpoint=None,
+    verify_wizard=None,
 ):
     """启动外部 agent，并在进程接缝记录产物快照/退出码/工具观测。
 
@@ -279,6 +393,7 @@ def _launch(
 
     started = time.monotonic()
     code = None
+    duration_ms = None
     close_reason = "exited"
     call_started = False
 
@@ -323,6 +438,7 @@ def _launch(
         if launch_env is not None:
             call_kwargs["env"] = launch_env
         code = subprocess.call(launch_command, **call_kwargs)
+        duration_ms = int((time.monotonic() - started) * 1000)
 
         if code != 0:
 
@@ -330,6 +446,8 @@ def _launch(
                 f"{tool} exited with code {code}."
             )
 
+        if verify_wizard is not None and (run.kind, run.name) == ("workflow", "verify"):
+            _verify_card_commands(run, verify_wizard, use_sandbox)
         return code
 
     except KeyboardInterrupt:
@@ -345,7 +463,8 @@ def _launch(
 
     finally:
 
-        duration_ms = int((time.monotonic() - started) * 1000)
+        if duration_ms is None:
+            duration_ms = int((time.monotonic() - started) * 1000)
         artifacts_after = _artifact_snapshot(artifact_root)
 
         try:
@@ -1196,11 +1315,7 @@ def main():
 
                 try:
 
-                    prompt = builder.build(
-                        name,
-                        context,
-                        run=run
-                    )
+                    prompt = _wizard_workflow_prompt(builder, name, context, run)
 
                 except BaseException as exc:
 
@@ -1331,6 +1446,7 @@ def main():
                 sandbox=args.sandbox,
                 no_sandbox=args.no_sandbox,
                 proxy_endpoint=args.proxy_endpoint,
+                verify_wizard=wizard if interactive_allowed and name == "verify" else None,
             )
 
         return

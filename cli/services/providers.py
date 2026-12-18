@@ -85,18 +85,34 @@ def change_dirs(wizard, values, project):
     )
 
 
+def task_cards(workspaces, project, change_id=None):
+    from cli.services.run_log import scope_segment
+
+    if not scope_segment(project) or (change_id is not None and not scope_segment(change_id)):
+        return []
+    project_dir = workspaces / project
+    changes = project_dir / "openspec" / "changes"
+    if change_id == "archive":
+        return []
+    if change_id is None:
+        dirs = [project_dir / "tasks" / "cards"]
+        dirs.extend(path for path in changes.glob("*/tasks/cards") if path.parts[-3] != "archive")
+    else:
+        dirs = [changes / change_id / "tasks" / "cards"]
+    return sorted(path for directory in dirs for pattern in ("*.md", "T-*.json")
+                  for path in directory.glob(pattern)
+                  if path.is_file() and not path.name.endswith(".card.json"))
+
+
+def task_card_changes(workspaces, project, task):
+    project_dir = workspaces / project
+    return {None if path.parents[2] == project_dir else path.parents[2].name
+            for path in task_cards(workspaces, project) if path.stem.lower() == task.lower()}
+
+
 def task_ids(wizard, values, project):
-
-    cards = (
-        wizard.workspaces
-        / project
-        / "openspec"
-        / "changes"
-    ).glob("*/tasks/cards/*.md")
-
-    return sorted(
-        {c.stem for c in cards}
-    )
+    cards = task_cards(wizard.workspaces, project, values.get("Change ID"))
+    return sorted({path.stem for path in cards})
 
 
 def task_card_summaries(wizard, values, project):
@@ -105,16 +121,12 @@ def task_card_summaries(wizard, values, project):
     从卡片首行 `# T-{id}: {标题}` 与 `**服务**` 字段解析；无标题时回退卡名。
     """
 
-    cards = (
-        wizard.workspaces
-        / project
-        / "openspec"
-        / "changes"
-    ).glob("*/tasks/cards/*.md")
-
+    cards = task_cards(wizard.workspaces, project, values.get("Change ID"))
     out = {}
 
     for card in cards:
+        if card.suffix != ".md":
+            continue
 
         text = card.read_text(encoding="utf-8", errors="replace")
 

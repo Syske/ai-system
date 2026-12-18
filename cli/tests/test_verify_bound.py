@@ -37,22 +37,28 @@ class _Base(unittest.TestCase):
         self.project = self.tmp / "workspaces" / "proj"
         self.runs = self.project / "runs"
         self.runs.mkdir(parents=True)
-        self.cards = self.project / "tasks" / "cards"
+        self.cards = self.project / "openspec" / "changes" / "chg" / "tasks" / "cards"
         self.cards.mkdir(parents=True)
 
     def tearDown(self):
         self._td.cleanup()
 
-    def _write_run(self, run_id, task_id, observed):
-        lines = []
-        payload = {"kind": "command", "name": "x"}
+    def _write_run(self, run_id, task_id, observed, *, project="proj", change="chg",
+                   exit_code=0, observed_run_id=None, declared_project=None):
+        runs = self.project.parent / project / "runs"
+        runs.mkdir(parents=True, exist_ok=True)
+        payload = {"kind": "command", "name": "x", "project_id": declared_project or project}
         if task_id is not None:
             payload["task_id"] = task_id
-        lines.append(json.dumps({"type": "run_started", "payload": payload}))
+        if change is not False:
+            payload["change_id"] = change
+        lines = [json.dumps({"type": "run_started", "payload": payload,
+                             "run_id": run_id, "certainty": "machine"})]
         for cmd in observed:
-            lines.append(json.dumps({"type": "tool_observed",
-                                     "payload": {"command": cmd, "exit_code": 0}}))
-        (self.runs / f"{run_id}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            lines.append(json.dumps({"type": "tool_observed", "certainty": "machine",
+                                     "run_id": observed_run_id or run_id,
+                                     "payload": {"command": cmd, "exit_code": exit_code}}))
+        (runs / f"{run_id}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def _write_card(self, cid, verify):
         card = {"frontmatter": {"verify": verify} if verify is not None else {}, "blocks": []}
@@ -71,6 +77,52 @@ class TestSemantics(_Base):
         self._write_card("T-200", ["pytest cli/tests/test_x.py -q"])
         c = self._check()
         self.assertEqual([], c.errors)
+        self.assertEqual([], c.warnings)
+        self.assertIn("校验 1 张", c.infos[0])
+
+    def test_same_task_number_in_another_project_cannot_cover_verification(self):
+        self._write_card("T-001", ["pytest mine.py"])
+        self._write_run("foreign", "T-001", ["pytest mine.py"], project="other")
+        c = self._check()
+        self.assertIn("1 张无法核验", c.infos[0])
+        self.assertIn("校验 0 张", c.infos[0])
+
+    def test_same_task_number_in_another_change_cannot_cover_verification(self):
+        self._write_card("T-001", ["pytest mine.py"])
+        self._write_run("own", "T-001", ["pytest unrelated.py"])
+        self._write_run("foreign", "T-001", ["pytest mine.py"], change="other-change")
+        c = self._check()
+        self.assertEqual(1, len(c.warnings))
+        self.assertIn("changes/chg/tasks/cards/T-001.json", c.warnings[0])
+        self.assertIn("pytest mine.py", c.warnings[0])
+
+    def test_missing_change_and_conflicting_directory_cannot_bind(self):
+        self._write_card("T-001", ["pytest mine.py"])
+        self._write_run("historic", "T-001", ["pytest mine.py"], change=False)
+        self._write_run("conflict", "T-001", ["pytest mine.py"], declared_project="other")
+        c = self._check()
+        self.assertIn("1 张无法核验", c.infos[0])
+
+    def test_failed_or_mismatched_observation_cannot_cover_verification(self):
+        self._write_card("T-001", ["pytest mine.py"])
+        self._write_run("failed", "T-001", ["pytest mine.py"], exit_code=1)
+        self._write_run("unknown", "T-001", ["pytest mine.py"], exit_code=None)
+        self._write_run("wrong-run", "T-001", ["pytest mine.py"], observed_run_id="foreign")
+        c = self._check()
+        self.assertEqual(1, len(c.warnings))
+        self.assertIn("缺少同范围的成功观测", c.warnings[0])
+        self._write_run("success", "T-001", ["pytest mine.py"])
+        self.assertEqual([], self._check().warnings)
+
+    def test_explicit_legacy_scope_is_separate_from_change(self):
+        self._write_card("T-001", ["pytest in_change.py"])
+        self.cards = self.project / "tasks" / "cards"
+        self.cards.mkdir(parents=True)
+        self._write_card("T-001", ["pytest legacy.py"])
+        self._write_run("legacy", "T-001", ["pytest legacy.py"], change=None)
+        c = self._check()
+        self.assertIn("校验 1 张", c.infos[0])
+        self.assertIn("1 张无法核验", c.infos[0])
         self.assertEqual([], c.warnings)
 
     def test_missing_command_warns_once(self):

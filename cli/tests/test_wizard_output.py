@@ -269,6 +269,11 @@ class TestInvalidateDependents(unittest.TestCase):
         self.assertNotIn("Task ID", values)
         self.assertNotIn("Change ID", values)
 
+    def test_change_change_clears_task_and_specification_reference(self):
+        values = {"Change ID": "second", "Task ID": "T-001", "Specification Reference": "first"}
+        WizardFields()._invalidate_dependents(values, "Change ID")
+        self.assertEqual({"Change ID": "second"}, values)
+
     def test_unrelated_field_untouched(self):
         w = WizardFields()
         values = {"Projects": "a", "Branch": "main"}
@@ -332,6 +337,33 @@ class TestP37DeriveFields(unittest.TestCase):
         values = {"Project ID": "proj", "Change ID": "c1"}
         w._derive_fields([("Task ID", False)], values)
         self.assertEqual(values.get("Task ID"), "T-001")
+
+    def test_task_workflows_collect_change_before_task(self):
+        w = WizardFields()
+        w.root = REPO_ROOT
+        for name in ("develop", "review", "verify"):
+            with self.subTest(workflow=name):
+                fields = [field for field, _ in w._fields_for((name, "workflow"))]
+                self.assertLess(fields.index("Change ID"), fields.index("Task ID"))
+
+    def test_duplicate_task_number_requires_a_change_before_silent_derivation(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            w = WizardFields()
+            w.workspaces = Path(tmp)
+            for change in ("first", "second"):
+                cards = w.workspaces / "proj" / "openspec" / "changes" / change / "tasks" / "cards"
+                cards.mkdir(parents=True)
+                (cards / "T-001.md").touch()
+            fields = [("Change ID", False), ("Task ID", False)]
+            values = {"Project ID": "proj"}
+            w._derive_fields(fields, values)
+            self.assertEqual({"Project ID": "proj"}, values)
+            values["Change ID"] = "second"
+            w._derive_fields(fields, values)
+            self.assertEqual("T-001", values["Task ID"])
 
     def test_derive_fields_release_version(self):
         w = WizardFields()

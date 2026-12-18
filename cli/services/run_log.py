@@ -66,6 +66,9 @@ REQUIRED_SECTIONS = (
 )
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _RUN_ID_LINE_RE = re.compile(r"^- Run ID:\s+`([^`]+)`\s*$")
+RUN_GLOBS = ("runs/*.jsonl", "workspaces/*/runs/*.jsonl")
+TASK_CARD_DIRS = ("workspaces/*/tasks/cards", "workspaces/*/openspec/changes/*/tasks/cards")
+_UNKNOWN_CHANGE = object()
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,7 @@ class RunContext:
     actor: str = "cli"
     role: str = "orchestrator"
     parent_run_id: str | None = None
+    task_scope: tuple[str, str | None, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -160,6 +164,92 @@ def _project_path_id(project_id):
     if project_id in (".", ".."):
         return None
     return project_id
+
+
+def scope_segment(value):
+    if isinstance(value, str) and value not in (".", "..") and re.fullmatch(r"[\w.-]+", value):
+        return value
+    return None
+
+
+def task_key(project_id, change_id, task_id):
+    task = scope_segment(task_id.strip() if isinstance(task_id, str) else None)
+    if not _project_path_id(project_id) or not task:
+        return None
+    if change_id is not None and (not scope_segment(change_id) or change_id == "archive"):
+        return None
+    return project_id, change_id or "", task.lower()
+
+
+def card_task_key(relative_card):
+    parts = Path(relative_card).parts
+    if not parts or parts[0] != "workspaces" or parts[-3:-1] != ("tasks", "cards"):
+        return None
+    if len(parts) == 5:
+        return task_key(parts[1], None, Path(parts[-1]).stem)
+    if len(parts) == 8 and parts[2:4] == ("openspec", "changes"):
+        return task_key(parts[1], parts[4], Path(parts[-1]).stem)
+    return None
+
+
+def scoped_run_start(events):
+    starts = [event for event in events if event.get("type") == "run_started"]
+    if len(starts) != 1:
+        return None
+    start = starts[0]
+    if (start.get("certainty") == "machine" and scope_segment(start.get("run_id"))
+            and isinstance(start.get("payload"), dict)):
+        return start
+    return None
+
+
+def run_task_key(relative_run, started, review=None):
+    parts = Path(relative_run).parts
+    if len(parts) == 4 and parts[0] == "workspaces" and parts[2] == "runs":
+        project = parts[1]
+        if started.get("project_id") not in (None, project):
+            raise ValueError("run project_id conflicts with its directory")
+    elif len(parts) == 2 and parts[0] == "runs" and started.get("project_id") is None:
+        project = None
+    else:
+        raise ValueError("run path conflicts with its project scope")
+    # 缺失表示归属未知；只有显式 null 表示项目根旧卡。
+    change = started.get("change_id", _UNKNOWN_CHANGE)
+    task = started.get("task_id")
+    if review is not None:
+        reviewed_project = review.get("reviewed_project_id", project)
+        reviewed_change = review.get("reviewed_change_id", change)
+        reviewed_task = review.get("reviewed_task_id")
+        expected_task = task.strip().lower() if isinstance(task, str) else None
+        if (project is not None and reviewed_project != project
+                or change is not _UNKNOWN_CHANGE and reviewed_change != change
+                or expected_task and (not isinstance(reviewed_task, str)
+                                      or reviewed_task.strip().lower() != expected_task)):
+            raise ValueError("reviewed task scope conflicts with run_started")
+        project, change, task = reviewed_project, reviewed_change, reviewed_task
+    return task_key(project, change, task)
+
+
+def read_indexed_events(path):
+    events = []
+    bad = 0
+    try:
+        with Path(path).open(encoding="utf-8", errors="replace") as handle:
+            for lineno, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                try:
+                    event = json.loads(line)
+                except (ValueError, RecursionError):
+                    bad += 1
+                    continue
+                if not isinstance(event, dict):
+                    bad += 1
+                    continue
+                events.append((lineno, event))
+    except OSError:
+        return [], bad + 1
+    return events, bad
 
 
 def _validate_provenance(actor, role, parent_run_id):
@@ -247,12 +337,14 @@ def _run_paths(workspace_root, ai_system_root, project_id, run_id):
 
 def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
               cwd=None, now=None, actor="cli", role="orchestrator",
-              parent_run_id=None, task_id=None):
-    """分配身份并写入 run_started；不创建 Markdown，保证 missing 可观测。"""
+              parent_run_id=None, task_id=None, change_id=_UNKNOWN_CHANGE):
+    """Write run_started; omit unknown change IDs, use None only for project-root cards."""
     if project_id is not None and not isinstance(project_id, str):
         raise TypeError("project_id must be a string or None")
     if task_id is not None and not isinstance(task_id, str):
         raise TypeError("task_id must be a string or None")
+    if change_id is not _UNKNOWN_CHANGE and task_key(project_id, change_id, task_id) is None:
+        raise ValueError("invalid project, change, or task scope")
     actor, role, parent_run_id = _validate_provenance(actor, role, parent_run_id)
 
     for _ in range(100):
@@ -275,6 +367,7 @@ def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
             actor=actor,
             role=role,
             parent_run_id=parent_run_id,
+            task_scope=(project_id, change_id, task_id) if change_id is not _UNKNOWN_CHANGE else None,
         )
         jsonl_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
@@ -288,6 +381,8 @@ def start_run(kind, name, workspace_root, ai_system_root, project_id=None,
         }
         if task_id:
             payload["task_id"] = task_id
+        if change_id is not _UNKNOWN_CHANGE:
+            payload["change_id"] = change_id
         try:
             _append_event(
                 jsonl_path,
@@ -493,7 +588,37 @@ def record_artifact_snapshot(run, phase, artifacts, now=None):
     )
 
 
-def record_tool_observed(run, command, exit_code, duration_ms, now=None):
+CARD_VERIFY_SOURCE = "aic-card-verify"
+
+
+def card_verification_exit_codes(run, commands):
+    if run.task_scope is None or run.jsonl_path.resolve() != run.jsonl_path:
+        return None
+    indexed, _ = read_indexed_events(run.jsonl_path)
+    start = scoped_run_start(event for _, event in indexed)
+    if start is None or start["run_id"] != run.run_id:
+        return None
+    try:
+        scope = run_task_key(run.jsonl_path.relative_to(run.workspace_root), start["payload"])
+    except ValueError:
+        return None
+    if scope is None or scope != task_key(*run.task_scope):
+        return None
+    exit_codes = dict.fromkeys(commands)
+    for _, event in indexed:
+        if (event.get("type") != "tool_observed" or event.get("certainty") != "machine"
+                or event.get("run_id") != run.run_id):
+            continue
+        payload = event.get("payload")
+        if not isinstance(payload, dict) or payload.get("source") != CARD_VERIFY_SOURCE:
+            continue
+        command, code = payload.get("command"), payload.get("exit_code")
+        if isinstance(command, str) and command in exit_codes and type(code) is int:
+            exit_codes[command] = code
+    return exit_codes
+
+
+def record_tool_observed(run, command, exit_code, duration_ms, now=None, *, source=None):
     """记录一次工具/子进程观测：命令、退出码、耗时（毫秒）。"""
     if not isinstance(command, str) or not command:
         raise ValueError("command must be a non-empty string")
@@ -506,6 +631,8 @@ def record_tool_observed(run, command, exit_code, duration_ms, now=None):
         "exit_code": exit_code,
         "duration_ms": duration_ms,
     }
+    if source is not None:
+        payload["source"] = source
     _append_event(
         run.jsonl_path, "tool_observed", run.run_id, payload, now=now, run=run
     )

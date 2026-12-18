@@ -7,65 +7,34 @@ artifact_target: project
 
 # OpenSpec Change Creation
 
-Procedure for creating a new OpenSpec change with all artifacts. Loaded by
-the `aic-propose` command; can also be invoked directly.
-
 ## Steps
 
-0. **Confirm project context (guardrail)**
+0. **Confirm project context.** `openspec-cn` uses cwd and creates changes under `./openspec/changes/<name>/`.
+   - Wrong directory: ask which project, then switch. Missing `openspec/`: prompt `openspec-cn init`.
+   - Read the Preparation Report if present. Formal requirements use prepare → spec; standalone use is only for small, low-risk changes.
 
-   `openspec-cn` locates the project by cwd: change is created in
-   `./openspec/changes/<name>/` (must contain `openspec/`).
-
-   - Wrong directory → ask which project, switch
-   - `openspec/` missing → prompt `openspec-cn init`
-
-   Context loading (minimal): read the Preparation Report if it exists;
-   formal requirements go through the main chain (prepare → spec);
-   standalone use is only for small, low-risk changes.
-
-1. **If no input provided, ask what they want to build**
-
-   AskUserQuestion (open-ended), in the system language:
+1. **If no input was provided, ask what to build** using an open-ended AskUserQuestion in the system language:
    > "您想要处理什么变更？请描述您想要构建或修复的内容。"
 
-   Derive a kebab-case name (e.g. "add user authentication" →
-   `add-user-auth`). Do not proceed without knowing the goal.
+   Derive a kebab-case name (e.g. `add-user-auth`). Do not proceed without a goal.
 
-2. **Create the change directory**
-   ```bash
-   openspec-cn new change "<name>"
-   ```
+2. **Create the change directory** with `openspec-cn new change "<name>"`.
 
-3. **Get artifact build order**
-   ```bash
-   openspec-cn status --change "<name>" --json
-   ```
-   Parse: `applyRequires` (artifact IDs required before implementation),
-   `artifacts` (status + dependencies per artifact).
+3. **Get artifact build order** with `openspec-cn status --change "<name>" --json`.
+   Parse `applyRequires` (artifacts needed before implementation) and `artifacts` (their status and dependencies).
 
-4. **Create artifacts in order until ready to apply**
+4. **Create artifacts in dependency order** and track progress with TodoWrite.
 
-   TodoWrite to track progress. Loop artifacts in dependency order
-   (no pending dependencies first):
-
-   a. For each ready artifact:
+   a. For each artifact with no pending dependencies:
       ```bash
       openspec-cn instructions <artifact-id> --change "<name>" --json
       ```
-      Instruction JSON: `context` (project background — constraint, not
-      output), `rules` (artifact rules — constraint), `template`
-      (output structure), `instruction` (schema-specific guidance),
-      `outputPath`, `dependencies` (completed artifacts to read).
-      - Read completed dependency files for context
-      - Create the artifact using `template` as structure
-      - Apply `context`/`rules` as constraints; do not copy into the file
-      - Show progress: "✓ Created <artifact-id>"
+      Read `dependencies` and `instruction`, apply `context`/`rules` without copying them, and write `template`-structured output to `outputPath`.
+      Show progress: "Created <artifact-id>".
 
-   b. Continue until all `applyRequires` artifacts are `done`:
-      re-run status after each artifact; stop when all are complete.
+   b. Re-run status after each artifact until all `applyRequires` are `done`.
 
-   c. If an artifact needs user input: AskUserQuestion, then continue.
+   c. If an artifact needs user input, use AskUserQuestion before continuing.
 
    d. **`specs` artifact = delta 语言（中文标题）**
       `openspec-cn instructions specs` 给的 `template` 是英文标题

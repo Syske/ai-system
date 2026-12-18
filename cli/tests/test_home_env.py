@@ -16,6 +16,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
@@ -32,25 +33,22 @@ from cli.services.environment import (  # noqa: E402
 class TestHomeConfigPath(unittest.TestCase):
 
     def test_default_is_dot_config(self):
-        # 默认 ~/.config/ai-system/env.yaml（跨平台原生）
-        os.environ.pop("AI_HOME_CONFIG", None)
-        p = home_config_path()
-        self.assertEqual(
-            p,
-            Path.home() / ".config" / "ai-system" / "env.yaml",
-        )
+        with patch.dict(os.environ):
+            os.environ.pop("AI_HOME_CONFIG", None)
+            p = home_config_path()
+            self.assertEqual(
+                p,
+                Path.home() / ".config" / "ai-system" / "env.yaml",
+            )
 
     def test_env_override(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "ai-test-env.yaml"
-            os.environ["AI_HOME_CONFIG"] = str(cfg)
-            try:
+            with patch.dict(os.environ, {"AI_HOME_CONFIG": str(cfg)}):
                 self.assertEqual(
                     home_config_path(),
                     cfg,
                 )
-            finally:
-                os.environ.pop("AI_HOME_CONFIG", None)
 
 
 class TestDeepMerge(unittest.TestCase):

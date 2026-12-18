@@ -451,6 +451,56 @@ def read_card(path):
         raise CardStoreError(f"卡片 JSON 不是合法 JSON: {path}: {exc}") from exc
 
 
+def verification_source(path):
+    if path.suffix != ".md":
+        return path
+    for suffix in (".card.json", ".json"):
+        source = path.with_suffix(suffix)
+        if source.is_file():
+            return source
+    return path
+
+
+def read_verification_card(source):
+    if source.suffix != ".md":
+        return read_card(source)
+    render = render_module()
+    try:
+        return render.md_to_json(source.read_text(encoding="utf-8"), source_path=str(source))
+    except render.NotACardError as exc:
+        raise CardStoreError(str(exc)) from exc
+
+
+def verification_entries(card):
+    if not isinstance(card, dict):
+        return []
+    frontmatter = card.get("frontmatter")
+    if isinstance(frontmatter, dict) and isinstance(frontmatter.get("verify"), list):
+        return frontmatter["verify"]
+    entries = card.get("verify")
+    return entries if isinstance(entries, list) else []
+
+
+def scoped_verification_commands(workspace, scope):
+    from cli.services.run_log import task_key
+
+    if scope is None or task_key(*scope) is None:
+        raise CardStoreError("任务范围不明确")
+    project, change, task = scope
+    directory = workspace / "workspaces" / project
+    if change is not None:
+        directory = directory / "openspec" / "changes" / change
+    path = directory / "tasks" / "cards" / f"{task.strip()}.md"
+    source = verification_source(path)
+    if not source.is_file() or source.resolve() != source:
+        raise CardStoreError(f"找不到范围内的任务卡: {path}")
+    entries = verification_entries(read_verification_card(source))
+    if not entries or any(not isinstance(command, str) or not command.strip() or "\x00" in command
+                          for command in entries):
+        raise CardStoreError(f"任务卡缺少有效的 verify 命令: {source}")
+    return source, entries
+
+
 def write_card(card, json_path, md_path=None):
     """先写 JSON（事实源），再由该 JSON 渲染 md；两者都原子落盘。"""
 

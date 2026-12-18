@@ -114,8 +114,9 @@ class TestAdjudicate(unittest.TestCase):
 
     def test_valid_verdict(self):
         status, reasons = self.tool.adjudicate_review_verdict(
-            _payload(),
+            _payload(reviewed_project_id="demo", reviewed_change_id="chg"),
             expected_reviewer="run-reviewer",
+            expected_task_key=("demo", "chg", "t-1"),
             parent_run_id="workflow-review-1",
             current_commit="abc1234",
             card_sha256=SHA_A,
@@ -125,6 +126,19 @@ class TestAdjudicate(unittest.TestCase):
         )
         self.assertEqual(status, "valid", reasons)
         self.assertEqual(reasons, [])
+
+    def test_scope_must_be_known_on_both_sides_and_match(self):
+        status, reasons = self.tool.adjudicate_review_verdict(_payload())
+        self.assertEqual("invalid", status)
+        self.assertTrue(any("任务范围" in reason for reason in reasons))
+        for expected in (None, ("other", "chg", "t-1"), ("demo", "other", "t-1")):
+            with self.subTest(expected=expected):
+                status, reasons = self.tool.adjudicate_review_verdict(
+                    _payload(reviewed_project_id="demo", reviewed_change_id="chg"),
+                    expected_task_key=expected,
+                )
+                self.assertEqual("invalid", status)
+                self.assertTrue(any("待验收任务" in reason for reason in reasons))
 
     def test_missing_binding_is_invalid(self):
         broken = _payload()

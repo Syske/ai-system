@@ -41,7 +41,7 @@ from checks.workflow import discover  # noqa: E402
 TS = "2026-12-12T09:00:00+08:00"
 
 
-def _started(run_id, task=None, role="verifier"):
+def _started(run_id, task=None, role="verifier", *, change="chg", project=None):
     payload = {
         "kind": "workflow",
         "name": "review",
@@ -49,6 +49,10 @@ def _started(run_id, task=None, role="verifier"):
     }
     if task:
         payload["task_id"] = task
+    if change is not _DROP:
+        payload["change_id"] = change
+    if project is not None:
+        payload["project_id"] = project
     return {
         "type": "run_started",
         "ts": TS,
@@ -58,7 +62,7 @@ def _started(run_id, task=None, role="verifier"):
     }
 
 
-def _review(**overrides):
+def _review(*, event_run_id="rev-1", ts=TS, **overrides):
     payload = {
         "reviewer_run_id": "rev-1",
         "reviewed_task_id": "T-001",
@@ -75,8 +79,8 @@ def _review(**overrides):
             payload[key] = value
     return {
         "type": "review_completed",
-        "ts": TS,
-        "run_id": "rev-1",
+        "ts": ts,
+        "run_id": event_run_id,
         "certainty": "machine",
         "payload": payload,
     }
@@ -176,7 +180,7 @@ class ReviewIndependenceCase(unittest.TestCase):
         self.fx.runs(
             "impl-1.jsonl",
             _started("impl-1", "T-001", role="executor"),
-            _review(reviewer_run_id="impl-1"),
+            _review(reviewer_run_id="impl-1", event_run_id="impl-1"),
         )
         checker, _out = self.fx.check()
         self.assertEqual(1, len(checker.warnings), checker.warnings)
@@ -210,12 +214,12 @@ class ReviewIndependenceCase(unittest.TestCase):
     def test_duplicate_same_key_reported_once(self):
         # 同一 (reviewed_task_id, reviewer_run_id, round) 出现在两个 run 文件 → 只报 1 条。
         event = _review(review_state=_DROP)
-        self.fx.runs("rev-1.jsonl", event)
-        self.fx.runs("rev-2.jsonl", event)
+        self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001"), event)
+        self.fx.runs("rev-2.jsonl", _started("rev-1", "T-001"), event)
         checker, _out = self.fx.check()
         self.assertEqual(1, len(checker.warnings), checker.warnings)
         self.assertIn("共 2 处", checker.warnings[0])
-        self.assertIn("rev-1.jsonl:1", checker.warnings[0])
+        self.assertIn("rev-1.jsonl:2", checker.warnings[0])
 
     def test_missing_review_state_maps_from_verdict(self):
         self.fx.runs("rev-1.jsonl", _review(review_state=_DROP))
@@ -246,6 +250,7 @@ class ReviewIndependenceCase(unittest.TestCase):
     def test_gate_needs_revision_on_done_card_errors(self):
         self.fx.runs(
             "rev-1.jsonl",
+            _started("rev-1", "T-001"),
             _review(review_state="needs_revision", verdict="changes_required"),
         )
         self.fx.card("T-001", status="done")
@@ -255,13 +260,12 @@ class ReviewIndependenceCase(unittest.TestCase):
         error = checker.errors[0]
         self.assertIn("T-001", error)
         self.assertIn("tasks/cards/T-001.md", error)
-        self.assertIn("rev-1.jsonl:1", error)
+        self.assertIn("rev-1.jsonl:2", error)
         self.assertIn("needs_revision", error)
 
     def test_gate_rejected_on_completed_card_errors(self):
-        self.fx.runs(
-            "rev-1.jsonl", _review(review_state="rejected", verdict="reject")
-        )
+        self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001"),
+                     _review(review_state="rejected", verdict="reject"))
         self.fx.card("T-001", status="completed")
         checker, _out = self.fx.check()
         self.assertEqual(1, len(checker.errors), checker.errors)
@@ -280,9 +284,71 @@ class ReviewIndependenceCase(unittest.TestCase):
         checker, _out = self.fx.check()
         self.assertEqual([], checker.errors, checker.errors)
 
+    def test_other_project_rejection_does_not_block_done_card(self):
+        self.fx.card("T-001", status="done")
+        self.fx.card("T-001", project="other")
+        self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001", project="other"),
+                     _review(review_state="needs_revision"), project="other")
+        checker, out = self.fx.check()
+        self.assertEqual([], checker.errors)
+        self.assertIn("unbound=0", out)
+
+    def test_other_change_rejection_does_not_block_done_card(self):
+        self.fx.card("T-001", status="done")
+        self.fx.card("T-001", change="other-change")
+        self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001", change="other-change"),
+                     _review(review_state="needs_revision"))
+        checker, out = self.fx.check()
+        self.assertEqual([], checker.errors)
+        self.assertIn("unbound=0", out)
+
+    def test_later_pass_in_another_scope_does_not_mask_own_rejection(self):
+        self.fx.card("T-001", status="done")
+        self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001"),
+                     _review(review_state="rejected"))
+        for index, project, change in [(2, "other", "chg"), (3, "demo", "other-change")]:
+            run_id = f"rev-{index}"
+            self.fx.runs(f"{run_id}.jsonl", _started(run_id, "T-001", change=change, project=project),
+                         _review(event_run_id=run_id, round=1, ts="2026-12-13T09:00:00+08:00"),
+                         project=project)
+        checker, _out = self.fx.check()
+        self.assertEqual(1, len(checker.errors))
+        self.assertIn("rev-1.jsonl:2", checker.errors[0])
+        self.assertIn("changes/chg/tasks/cards/T-001.md", checker.errors[0])
+
+    def test_review_diagnostics_do_not_deduplicate_across_scopes(self):
+        for index, project, change in [(1, "demo", "chg"), (2, "other", "chg"),
+                                       (3, "demo", "other-change")]:
+            self.fx.runs(f"copy-{index}.jsonl", _started("rev-1", "T-001", change=change),
+                         _review(review_state=_DROP), project=project)
+        checker, _out = self.fx.check()
+        self.assertEqual(3, len(checker.warnings), checker.warnings)
+
+    def test_implementer_in_another_scope_is_not_the_tasks_implementer(self):
+        self.fx.runs("impl.jsonl", _started("impl-1", "T-001", role="executor"))
+        self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001"),
+                     _review(reviewer_run_id="impl-1"), project="other")
+        self.fx.runs("rev-2.jsonl", _started("rev-2", "T-001", change="other-change"),
+                     _review(event_run_id="rev-2", reviewer_run_id="impl-1"))
+        checker, _out = self.fx.check()
+        self.assertEqual([], checker.warnings)
+
+    def test_missing_or_conflicting_scope_never_drives_card_state(self):
+        self.fx.card("T-001", status="done")
+        event = _review(review_state="rejected")
+        self.fx.runs("historical.jsonl", _started("rev-1", "T-001", change=_DROP), event)
+        self.fx.runs("directory-conflict.jsonl", _started("rev-1", "T-001", project="other"), event)
+        self.fx.runs("event-conflict.jsonl", _started("rev-1", "T-001"),
+                     _review(review_state="rejected", reviewed_change_id="other-change"))
+        self.fx.runs("envelope-conflict.jsonl", _started("other-run", "T-001"), event)
+        checker, out = self.fx.check()
+        self.assertEqual([], checker.errors)
+        self.assertIn("unbound=4", out)
+
     def test_gate_without_matching_card_does_not_error(self):
         self.fx.runs(
             "rev-1.jsonl",
+            _started("rev-1", "T-001"),
             _review(review_state="needs_revision", verdict="changes_required"),
         )
         checker, _out = self.fx.check()
@@ -291,6 +357,7 @@ class ReviewIndependenceCase(unittest.TestCase):
     def test_gate_ignores_in_progress_card(self):
         self.fx.runs(
             "rev-1.jsonl",
+            _started("rev-1", "T-001"),
             _review(review_state="needs_revision", verdict="changes_required"),
         )
         self.fx.card("T-001", status="in_progress")

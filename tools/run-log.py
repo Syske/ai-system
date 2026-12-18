@@ -472,7 +472,7 @@ REVIEW_BINDING_KEYS = (
 )
 
 # 可选字段：needs_revision 重新进入修复时的原因（旧事件没有，出现即校验）。
-REVIEW_OPTIONAL_KEYS = ("reopen_reason",)
+REVIEW_OPTIONAL_KEYS = ("reopen_reason", "reviewed_project_id", "reviewed_change_id")
 
 
 def next_action(review_state, round_no=0):
@@ -611,26 +611,22 @@ def _normalize_review_payload(payload):
     return normalized
 
 
-def _review_key(payload):
-    """去重/唯一性键（§3.1）＝ ``(task_id, reviewed_commit, round)``。
+def _review_task_key(payload):
+    if "reviewed_change_id" not in payload:
+        return None
+    return run_log.task_key(payload.get("reviewed_project_id"), payload["reviewed_change_id"],
+                            payload.get("reviewed_task_id"))
 
-    同一三元组只允许一条 review（并发被限定在不同任务/commit/轮次）。
-    老事件没有 ``reviewed_commit``，回退到旧键 (reviewer_run_id, task, round)。
-    """
+
+def _review_key(payload):
     if not isinstance(payload, dict):
         return None
+    scope = _review_task_key(payload)
+    task = scope or payload.get("reviewed_task_id")
     commit = payload.get("reviewed_commit")
     if commit:
-        return (
-            payload.get("reviewed_task_id"),
-            commit,
-            payload.get("round"),
-        )
-    return (
-        payload.get("reviewer_run_id"),
-        payload.get("reviewed_task_id"),
-        payload.get("round"),
-    )
+        return (task, commit, payload.get("round"))
+    return (payload.get("reviewer_run_id"), task, payload.get("round"))
 
 
 def review_binding_problems(payload):
@@ -658,6 +654,7 @@ def adjudicate_review_verdict(
     payload,
     *,
     expected_reviewer=None,
+    expected_task_key=None,
     parent_run_id=None,
     current_commit=None,
     card_sha256=None,
@@ -665,17 +662,18 @@ def adjudicate_review_verdict(
     latest_round=None,
     blockers_closed=None,
 ):
-    """§3.4 机器裁决：reviewer 的 pass 只是输入，机器接受前逐条核对 7 条规则。
-
-    返回 ``(status, reasons)``：``valid`` 才可作为通过依据；``stale``（reviewed
-    commit 不是当前待验收 commit，或 round 不是该 commit 的最新轮）与 ``invalid``
-    （身份/快照缺失或不匹配等）都不得作为通过依据。传 None 的基线项视为调用方
-    未提供，该条跳过（但“未提供”不等于通过）。
-    """
+    """Require a matching task scope before adjudicating the existing snapshot checks."""
     if not isinstance(payload, dict):
         return "invalid", ["payload 不是对象"]
 
     reasons = list(review_binding_problems(payload))
+    scope = _review_task_key(payload)
+    if scope is None:
+        reasons.append("缺少可核验的评审任务范围（project/change/task）")
+    elif expected_task_key is None:
+        reasons.append("缺少当前待验收任务的范围")
+    elif scope != expected_task_key:
+        reasons.append("评审任务范围与当前待验收任务不一致")
     if payload.get("review_state") != "passed":
         reasons.append(f"review_state={payload.get('review_state')!r} 不是 passed")
     if expected_reviewer is not None and payload.get("reviewer_run_id") != expected_reviewer:
@@ -718,29 +716,42 @@ def adjudicate_review_verdict(
     return "valid", []
 
 
-def _review_already_recorded(path, normalized):
-    events, _bad = read_jsonl_tolerant(path)
-    key = _review_key(normalized)
-    for event in events:
-        if event.get("type") != REVIEW_COMPLETED_EVENT:
-            continue
-        if _review_key(event.get("payload")) == key:
-            return True
-    return False
+def _bind_review_scope(path, events, run_id, raw, normalized):
+    requested = {key: raw[key] for key in ("reviewed_project_id", "reviewed_change_id") if key in raw}
+    start = run_log.scoped_run_start(events)
+    started = start["payload"] if start else {}
+    workspace = started.get("workspace_root")
+    if not requested and not started.get("project_id") and not workspace:
+        return
+    if isinstance(workspace, str) and Path(workspace).is_absolute():
+        rel = path.resolve().relative_to(Path(workspace).resolve())
+        if start["run_id"] != run_id:
+            raise ValueError("review event run_id conflicts with run_started")
+        scope = run_log.run_task_key(rel, started, {**normalized, **requested})
+        if scope:
+            normalized["reviewed_project_id"], change, _ = scope
+            normalized["reviewed_change_id"] = change or None
+            return
+    if requested:
+        raise ValueError("reviewed project and change require a matching scoped run")
 
 
 def append_review_completed(jsonl_path, run_id, payload, now=None):
     """向 run 日志追加 1 条 `review_completed`，重复调用不重复写。
 
-    返回写入的 event dict；同一 (reviewer_run_id, reviewed_task_id, round) 已存在
-    时返回 None（零写入）。结构非法抛 ValueError/TypeError，路径不可写抛 OSError
+    返回写入的 event dict；同任务范围、同提交、同轮次已存在时不再写入，返回 None。
+    无提交的记录按 reviewer 与任务范围/轮次去重。结构非法抛 ValueError/TypeError，路径不可写抛 OSError
     —— 由调用方决定是否吞掉（CLI 只提示到 stderr、以退出码表达失败）。
     """
     if not isinstance(run_id, str) or not run_id.strip():
         raise ValueError("run_id must be a non-empty string")
     normalized = _normalize_review_payload(payload)
     path = Path(jsonl_path)
-    if _review_already_recorded(path, normalized):
+    events, _bad = read_jsonl_tolerant(path)
+    _bind_review_scope(path, events, run_id, payload, normalized)
+    key = _review_key(normalized)
+    if any(event.get("type") == REVIEW_COMPLETED_EVENT and _review_key(event.get("payload")) == key
+           for event in events):
         return None
     event = {
         "type": REVIEW_COMPLETED_EVENT,
@@ -801,6 +812,10 @@ def _review_completed(args):
         "independence": bool(args.independence and not args.self_review),
         "reviewed_paths": list(args.reviewed_path or []),
     }
+    if args.reviewed_project_id is not None:
+        payload["reviewed_project_id"] = args.reviewed_project_id
+    if args.reviewed_change_id is not None:
+        payload["reviewed_change_id"] = args.reviewed_change_id
     if args.reviewed_commit:
         payload["reviewed_commit"] = args.reviewed_commit
     if args.card_sha256:
@@ -831,7 +846,8 @@ def _review_completed(args):
         )
         return 0
 
-    action = next_action(payload["review_state"], payload["round"])
+    action = (next_action(payload["review_state"], payload["round"])
+              if _review_task_key(event["payload"]) else "unverifiable")
     print(
         f"OK: review_completed 记录 run={run_id} "
         f"task={payload['reviewed_task_id']} "
@@ -935,6 +951,8 @@ def main(argv=None):
         required=True,
         help="Task id under review.",
     )
+    review.add_argument("--reviewed-project-id", help="Workspace project that owns the reviewed task.")
+    review.add_argument("--reviewed-change-id", help="Change that owns the reviewed task.")
     review.add_argument(
         "--verdict",
         required=True,

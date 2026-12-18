@@ -403,8 +403,48 @@ class TestCli(unittest.TestCase):
             reviewed_path=["a.py"],
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("next=advance", proc.stdout)
+        self.assertIn("next=unverifiable", proc.stdout)
         self.assertEqual(len(self.run_file.events("review_completed")), 1)
+
+    def _start_run(self, **scope):
+        from cli.services.run_log import start_run
+
+        workspace = pathlib.Path(self._tmp.name)
+        return start_run("workflow", "review", workspace, workspace / "ai-system", **scope)
+
+    def test_scoped_review_inherits_task_scope_and_rejects_conflicts(self):
+        run = self._start_run(project_id="demo", change_id="first", task_id="T-1")
+        args = dict(reviewed_task_id="T-1", verdict="pass", review_state="passed", round=0,
+                    independence=True)
+        saved = self.cli.review(run.jsonl_path, run_id=run.run_id, **args)
+        self.assertEqual(0, saved.returncode, saved.stderr)
+        self.assertIn("next=advance", saved.stdout)
+        lines = run.jsonl_path.read_text(encoding="utf-8").splitlines()
+        event = json.loads(lines[-1])
+        self.assertEqual("demo", event["payload"]["reviewed_project_id"])
+        self.assertEqual("first", event["payload"]["reviewed_change_id"])
+        for mismatch in ({"reviewed_change_id": "other"}, {"reviewed_project_id": "other"},
+                         {"reviewed_task_id": "T-2"}, {"run_id": "wrong"}):
+            with self.subTest(mismatch=mismatch):
+                proc = self.cli.review(run.jsonl_path, **{**args, "run_id": run.run_id, **mismatch})
+                self.assertEqual(2, proc.returncode, proc.stderr)
+        self.assertEqual(lines, run.jsonl_path.read_text(encoding="utf-8").splitlines())
+
+    def test_independent_review_accepts_explicit_scope_and_deduplicates_within_it(self):
+        run = self._start_run()
+        args = dict(run_id=run.run_id, reviewed_task_id="T-1", verdict="pass", review_state="passed",
+                    round=0, independence=True, reviewed_commit="abc1234")
+        for project, change in (("demo", "first"), ("demo", "second"), ("other", "first"),
+                                ("demo", "first")):
+            proc = self.cli.review(run.jsonl_path, **args, reviewed_project_id=project,
+                                   reviewed_change_id=change)
+            self.assertEqual(0, proc.returncode, proc.stderr)
+        self.assertIn("不重复写", proc.stdout)
+        events = [json.loads(line) for line in run.jsonl_path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([("demo", "first"), ("demo", "second"), ("other", "first")], [
+            (event["payload"]["reviewed_project_id"], event["payload"]["reviewed_change_id"])
+            for event in events[1:]
+        ])
 
     def test_repeat_call_does_not_write_twice(self):
         kwargs = dict(
@@ -481,8 +521,9 @@ class TestCli(unittest.TestCase):
         self.assertEqual(event["run_id"], "run-outer")
 
     def test_round_cap_reported_as_escalate(self):
+        run = self._start_run(project_id="demo", change_id="first", task_id="T-1")
         proc = self.cli.review(
-            self.run_file.path,
+            run.jsonl_path, run_id=run.run_id,
             reviewed_task_id="T-1", verdict="changes_required",
             review_state="needs_revision", round=2, independence=True,
             reviewed_path=["a.py"],

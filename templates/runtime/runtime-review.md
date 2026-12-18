@@ -173,6 +173,11 @@ python3 tools/run-log.py review-completed \
 
 - Payload fields: `reviewer_run_id` (the reviewer's own run), `reviewed_task_id`,
   `verdict`, `review_state`, `round`, `independence`, `reviewed_paths`.
+- The event inherits `reviewed_project_id` and `reviewed_change_id` from the run.
+  Independent reviewers without a task-scoped run must provide
+  `--reviewed-project-id <project>` and `--reviewed-change-id <change>` from the
+  review package. Conflicts with the run are rejected. If the task scope cannot
+  be established, the record is diagnostic only and cannot drive task state.
 - Optional field: `reopen_reason` (`--reopen-reason`) — why a `needs_revision`
   task re-enters the fix phase; omitted on legacy events.
 - Snapshot binding fields (§3.3 — pass them on the same command):
@@ -183,9 +188,8 @@ python3 tools/run-log.py review-completed \
   `--parent-run-id` (also fills `provenance`), `--provenance-actor`.
 - The launcher injects `AIC_RUN_JSONL` / `AIC_RUN_ID`. Outside a run nothing is
   written (exit 0 with a notice) — the state gate in Rule 3 still applies.
-- Uniqueness key (§3.1): `(task_id, reviewed_commit, round)`. A repeat call for
-  the same key does not write twice. Concurrency is allowed only across
-  different tasks / reviewed commits / rounds — never the same triple.
+- Uniqueness key (§3.1): `(project_id, change_id, task_id, reviewed_commit, round)`.
+  A repeat call for the same key does not write twice.
 - `--independence` is mandatory for `review_state=passed`; a non-independent review
   is rejected at write time (Rule 1). `--self-review` exists only to record a
   non-independent run honestly — it can never pass.
@@ -196,8 +200,9 @@ Before launching a reviewer the machine assembles an immutable package:
 `task_id`, `branch`, `reviewed_commit`, `worktree_path`, `card_sha256`,
 `spec_sha256`, `in_scope_paths`, `round`, `expected_reviewer_role`,
 `parent_run_id`. The reviewer may write only `review/<task>/<round>/` reports.
-A reviewer's `pass` is an **input**, not an acceptance: the machine accepts a
-verdict only after all seven checks pass —
+A reviewer's `pass` is an **input**, not an acceptance: the machine first matches
+`expected_task_key` to the reviewed project, change, and task, then checks the
+existing snapshot and reviewer requirements —
 
 1. `reviewer_run_id` exists and matches the expected reviewer;
 2. `parent_run_id` points at the workflow run that launched the review;
