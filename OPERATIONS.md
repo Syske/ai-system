@@ -313,6 +313,8 @@ This is guidance for the external capture tooling + the debug diagnosis skill
   (single source: `governance/CONTEXT_LOADING.md`). Never load the entire repository.
 * Change control: L1 apply and record / L2 stop and confirm / L3 stop and route to spec.
 * Every completion reports Deviations ("None" if empty).
+* 会话命名：首条消息以 `[<workflow>] <project> <change|topic>` 开头（如 `[review] ai-system P117`），交 DSH 会话标题的默认回退承接；用户显式 rename 会 pin 标题。语法规格以本节为唯一来源。
+  语法：`[<workflow>] <project> <change|topic>`；`<workflow>` 取既有 workflow 命名（按 `config/workflow-registry.yaml`，如 `prepare`/`spec`/`review`），维护会话用 `maintain`（命令）；总长建议 ≤ 40 字符（只取引导词；具体上限属 DSH 配置，不在本节硬编码）。
 
 ## 1.10 Menu & Command Maintenance
 

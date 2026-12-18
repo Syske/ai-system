@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved**（2026-12-19 用户复核通过，可批准实施） |
+| Status | **Implemented**（2026-12-19 实施完成） |
 | Type | Doc（治理规则正文 + `aic` 入口指针；零代码改动） |
 | Author | AI Maintainer |
 | Created | 2026-12-19 |
@@ -115,3 +115,23 @@ AI 会话的首条消息没有统一命名格式，会话标题只能依赖 DSH 
 |---|---|---|
 | User (AI Maintainer operator) | **Pending** | 2026-12-19 |
 | User (AI Maintainer operator) | **Approved**（复核 N1–N4 已修，可批准实施） | 2026-12-19 |
+
+---
+
+## Implementation Record (2026-12-19)
+
+授权:用户 2026-12-19 复核通过并批准实施。
+
+**实施(两文件,零代码改动)**:
+
+1. `OPERATIONS.md` §1.9 Cross-Cutting Discipline 末尾增会话命名 bullet + 紧接「语法：…」纯文本行（不改成第三条 bullet；两行同属 §1.9 唯一来源）：bullet 照录提案原文；语法行为 `语法：[<workflow>] <project> <change|topic>；<workflow> 取既有 workflow 命名（按 config/workflow-registry.yaml，如 prepare/spec/review），维护会话用 maintain（命令）；总长建议 ≤ 40 字符（只取引导词；具体上限属 DSH 配置，不在本节硬编码）。`
+2. `skills/aic/SKILL.md`「规则在哪（指针）」表在「两个来源冲突时听谁的」之后新增一行：`| 会话怎么命名 | \`OPERATIONS.md\` §1.9 |`（仅指针，无规则正文/语法复述）。
+3. **不动**：无代码改动；DSH 侧「agent 自动 rename」属 R3（插件），本次不做。
+
+**验证**:
+
+- `python3 tools/check.py --profile=change --scope=repo` → `PASS: 0 error(s), 38 warning(s), 17 skipped`
+- `python3 tools/repo-lint.py --repo-root .` → `Skills: 41 | Files: 41 | BLOCKERS: 0 | ERRORS: 0 | WARNINGS: 185 (baseline 199, new 0)`
+- `python3 tools/path-audit.py` → `OK: no broken path dependencies`（BROKEN 0 / ABSOLUTE OUTSIDE 0）
+- `python3 tools/proposal-audit.py` → `GATE ERRORS (0)` / `GATE WARNINGS (0)`
+- 人工核对：diff 仅涉及 `OPERATIONS.md` 与 `skills/aic/SKILL.md`；语法规格仅出现在 `OPERATIONS.md` §1.9；`aic` 仅指针行；示例 `[review] ai-system P117` 长度 24 字符 ≤ 40。

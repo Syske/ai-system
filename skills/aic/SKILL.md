@@ -43,6 +43,7 @@ python3 tools/aic-invoke.py --capability <id> ...
 | 什么不能做、什么要先确认 | `governance/AI_OPERATING_RULES.md` |
 | 适用哪些标准、何时加载 | `loaders/standards-loader.md` |
 | 两个来源冲突时听谁的 | `governance/SOURCE_OF_TRUTH.md` |
+| 会话怎么命名 | `OPERATIONS.md` §1.9 |
 | 该跑哪个 workflow、有哪几个 phase | `config/workflow-registry.yaml`、`workflows/*.md` |
 | 有哪些 skill、各绑到哪个 workflow | `python3 cli/main.py capabilities skill list --json`、`skills/README.md` |
 | 有哪些检查项 | `tools/README.md`、`tools/checks/` |
