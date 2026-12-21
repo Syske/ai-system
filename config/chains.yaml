@@ -11,7 +11,8 @@ version: 1
 # - project: required | optional | none —— 该链是否需要项目上下文。
 #   入口（chain_launcher）按此解析：required 且当前无项目时向用户索取，
 #   none/optional 跳过（不强制选项目）。
-# - 内置链路 + AI 维护（.aic-state.yaml → ai_chains，按使用频率可进化）。
+# - 所有 chain 都在本 tracked config（`cli/services/chain.py:load_chains()` 只读本文件）；
+#   没有 runtime-state chain store，`chain_usage` 亦无实现。
 
 chains:
   - name: analyze-and-publish
