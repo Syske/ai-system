@@ -98,12 +98,20 @@ For `drop`:
 ```
 
 4.2 Use `comment --parent-comment-biz-id <bizId>` (type and location are inherited).
+Take `<bizId>` from the parent's own excerpt (`comments --compact`, or the default printer
+that puts `bizId=` above the body) — never from list order or a remembered mapping. Pass
+`--expect-parent-contains '<label>'` (e.g. `'[P1-1]'`) so a wrong-thread reply fails with
+exit 2 instead of posting.
 
 4.3 Mark resolved with `comment-update -c <bizId> --resolved true` **only** for items the
-user confirmed as closed, and only for resolvable threads (global comments cannot be
-resolved — reply and leave the state).
+user confirmed as closed, and only for resolvable threads. Not resolvable: global
+comments, and another author's comment (`403 you have no access to edit this comment`) —
+for those reply and leave the state, reporting "待 Review 人 resolve".
 
-4.4 Never post or resolve unattended; present the batch and submit after confirmation.
+4.4 After the batch, re-list (`comments --compact`) and assert every
+`parent excerpt ↔ reply content` pair matches the ledger before declaring done.
+
+4.5 Never post or resolve unattended; present the batch and submit after confirmation.
 
 **Output:** MR threads replied; confirmed items resolved
 

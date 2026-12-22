@@ -47,8 +47,17 @@ This skill owns the **orchestration, the confirmation gate and the ledger** — 
   corresponding checklist item actually passes. The standard is injected at review time —
   it is never restated here.
 - **Never resolve a thread unattended** — resolving affects the MR's mergeability.
-- Not every comment is resolvable (global comments are not): reply to those, leave
-  the state alone.
+- Not every comment is resolvable (global comments are not, and **another author's root
+  comment is not** — Codeup returns `403 you have no access to edit this comment`):
+  reply to those, leave the state alone, and report them as "待 Review 人 resolve".
+- **Opaque IDs are never bound to labels by list order or memory.** `comments/list`
+  returns API order, not the reviewer's `[P1-1]/[P2-1]` order, and `comment_biz_id` is
+  opaque. Take the ID from the line whose excerpt matches the item (use the CLI's own
+  printer / `--compact`, not an ad-hoc JSON formatter — fields are snake_case and
+  camelCase silently yields `None`). Before posting a batch, put
+  `root bizId | parent excerpt | intended reply` on the ledger row; pass
+  `--expect-parent-contains '<label>'` on every reply; after the batch, re-list and
+  assert each `parent excerpt ↔ reply content` pair.
 - Keep the access token out of logs and messages (machine-layer credentials only).
 
 ## Output
