@@ -3,7 +3,7 @@
 spec_updater.py — spec-updater Skill 的 CLI 辅助脚本
 
 功能:
-  1. info       项目结构检查（初始化检查）+ openspec-cn validate
+  1. info       项目结构检查（初始化检查）+ openspec validate
   2. build      构建契约（S4: 触发 contract-maintainer 生成脚本 + 校验）
   3. summary    生成目录结构摘要（S5 辅助）
 """
@@ -46,7 +46,7 @@ def _capture(cmd: list[str], cwd=None) -> subprocess.CompletedProcess:
 
 
 def _validate_change(change: str) -> tuple[bool, str]:
-    result = _capture(["openspec-cn", "validate", change])
+    result = _capture(["openspec", "validate", change])
     ok = result.returncode == 0
     summary = result.stdout.strip() if ok else result.stdout.strip() or result.stderr.strip()
     return ok, summary
@@ -65,7 +65,7 @@ def cmd_info(change: str):
     print("=" * 60)
 
     checks = [
-        ("openspec-cn CLI", _capture(["openspec-cn", "--version"]).returncode == 0),
+        ("openspec CLI", _capture(["openspec", "--version"]).returncode == 0),
         ("变更目录", cdir.exists()),
         ("Specs 目录", specs_dir.exists()),
         ("Spec 文件", len(list(specs_dir.rglob("*.md"))) > 0 if specs_dir.exists() else False),
@@ -88,7 +88,7 @@ def cmd_info(change: str):
         for f in spec_files:
             print(f"    - {f.relative_to(cdir)}")
 
-    print(f"\n  > openspec-cn validate {change}")
+    print(f"\n  > openspec validate {change}")
     ok, summary = _validate_change(change)
     if ok:
         print(f"    ✓ 校验通过")
@@ -149,12 +149,12 @@ def cmd_build(change: str):
 
     print(f"[OK] 契约已同步: {output_file}")
 
-    print(f"\n[RUN] openspec-cn validate {change} ...")
+    print(f"\n[RUN] openspec validate {change} ...")
     print("=" * 60)
     ok, summary = _validate_change(change)
     print(summary)
     if not ok:
-        print(f"\n[WARN] openspec-cn 校验发现待修复项（不影响契约生成）")
+        print(f"\n[WARN] openspec 校验发现待修复项（不影响契约生成）")
 
 
 def cmd_summary(change: str):
@@ -172,7 +172,16 @@ def cmd_summary(change: str):
     for f in spec_files:
         rel = f.relative_to(specs_dir)
         content = f.read_text(encoding="utf-8")
-        req_section = "## 修改需求" in content or "## 需求" in content
+        req_section = any(
+            heading in content
+            for heading in (
+                "## ADDED Requirements",
+                "## MODIFIED Requirements",
+                "## REMOVED Requirements",
+                "## RENAMED Requirements",
+                "## Requirements",
+            )
+        )
         yaml_blocks = content.count("```yaml")
         marker = ""
         if req_section:
@@ -198,9 +207,9 @@ def cmd_summary(change: str):
     else:
         print("不存在")
 
-    print(f"\n[RUN] openspec-cn show {change} --json --deltas-only ...")
+    print(f"\n[RUN] openspec show {change} --json --deltas-only ...")
     print("=" * 60)
-    result = _capture(["openspec-cn", "show", change, "--json", "--deltas-only"])
+    result = _capture(["openspec", "show", change, "--json", "--deltas-only"])
     if result.returncode == 0 and result.stdout.strip():
         print("增量需求解析成功（见上方 JSON）")
     else:

@@ -1,13 +1,13 @@
-"""第 50 项 openspec_validate —— change 级 delta spec 必须能被 `openspec-cn validate` 通过（v1）。
+"""第 50 项 openspec_validate —— change 级 delta spec 必须能被 `openspec validate` 通过（v1）。
 
 背景
 ----
-canonical spec 的合并只在 `openspec-cn archive` 发生；在那之前，一份用散文 + 表格
-写的 `specs/<capability>/spec.md` 在 `openspec-cn validate` 眼里就是「没有 delta 章节」
+canonical spec 的合并只在 `openspec archive` 发生；在那之前，一份用散文 + 表格
+写的 `specs/<capability>/spec.md` 在 `openspec validate` 眼里就是「没有 delta 章节」
 ——归档时既不进主 spec，也没有任何信号。仓库里此前没有任何门禁调过 `validate`：
 2026-12-15 全量实测 18 个 workspace 根 / 38 个 change = 73 ERROR + 273 WARNING。
 
-本检查把 `openspec-cn validate --changes --json --no-interactive` 接成 change 档的
+本检查把 `openspec validate --changes --json --no-interactive` 接成 change 档的
 repo 腿：
 
 * 每个 workspace 根调用一次（cwd = 根，`--changes` 一次校验该根下全部 change）；
@@ -16,7 +16,7 @@ repo 腿：
 * 存量债由 `config/openspec-validate-allow.yaml`（`workspace` + `change` + `why`）压住；
   **条目过期（change 已无 finding）→ WARN 提示删除**；未登记的 change 新增违规照常
   计入 error/warn（裸 `check.py` 不受存量影响，仍 PASS）；
-* `openspec-cn` 不在 PATH → `c.skip`（没有执行不得伪装成 PASS）；
+* `openspec` 不在 PATH → `c.skip`（没有执行不得伪装成 PASS）；
 * 只读：不写盘、不改 spec.md、不跑 archive。
 
 性能（2026-12-15 实测）：18 个根顺序 35.7s → `ThreadPoolExecutor(max_workers=8)` 6.9s。
@@ -34,7 +34,7 @@ from .base import ROOT, load_yaml
 
 # 扫描范围：工作区根下每个 workspace 的 openspec/changes/<change>。
 SCAN_GLOB = "workspaces/*/openspec/changes/*"
-CLI = "openspec-cn"
+CLI = "openspec"
 TIMEOUT_SECONDS = 180
 MAX_WORKERS = 8
 ALLOW_REL = Path("config") / "openspec-validate-allow.yaml"
@@ -114,7 +114,7 @@ def _emit_info(c, message):
 
 
 def check_openspec_validate(c, root=None):
-    """校验各 workspace 的 change 级 delta spec 能通过 `openspec-cn validate`。"""
+    """校验各 workspace 的 change 级 delta spec 能通过 `openspec validate`。"""
     repo = Path(root or ROOT)
     ws_root = repo.parent
     roots = workspace_change_roots(ws_root)
@@ -128,7 +128,7 @@ def check_openspec_validate(c, root=None):
         return
 
     if shutil.which(CLI) is None:
-        c.skip(INFO_NAME, f"{CLI} 未安装（npm i -g @studyzy/openspec-cn@2.4.1）")
+        c.skip(INFO_NAME, f"{CLI} 未安装（npm i -g @fission-ai/openspec@2.4.2）")
         return
 
     allowed, error = _load_allow(repo)
@@ -149,7 +149,7 @@ def check_openspec_validate(c, root=None):
     for root_path, items, error in results:
         workspace = root_path.name
         if error:
-            c.error(f"{INFO_NAME}: {workspace}: openspec-cn 调用失败: {error}")
+            c.error(f"{INFO_NAME}: {workspace}: openspec 调用失败: {error}")
             continue
 
         for item in items:

@@ -104,7 +104,7 @@ Identity fields always use the ID suffix.
 | Workspace ID | Workspace directory name under workspaces/ |
 | Project ID | Logical project identifier; names workspaces/{project_id}/ and groups its services (each service maps to projects/{service_id}) |
 | Task ID | Task Card identifier (e.g. T-013) under the active change set |
-| Change ID | Change set identifier: directory name under workspaces/{project_id}/openspec/changes/ (e.g. wecom-live-integration); a kebab-case name chosen at propose time (user-given or AI-derived), registered by openspec-cn new change; aggregates proposal, design, specs, contracts and task cards |
+| Change ID | Change set identifier: directory name under workspaces/{project_id}/openspec/changes/ (e.g. wecom-live-integration); a kebab-case name chosen at propose time (user-given or AI-derived), registered by openspec new change; aggregates proposal, design, specs, contracts and task cards |
 | Issue ID | External defect / issue tracker identifier |
 | Release Version | Version string for a release readiness run |
 | Specification Reference | Identity of a specification artifact (location, not content) |

@@ -132,7 +132,7 @@ Task Card 采用 `templates/prompts/tasks-template.md` 的字段结构与代码�
 | 关系 | 最上游 | 中游 | 最下游 |
 
 协作流程：
-`spec-updater` (S1-S3) → `openspec-cn validate` → `contract-maintainer` (生成契约) → `openspec-cn validate` → **task-splitter** → 输出 Task Card + global-plan
+`spec-updater` (S1-S3) → `openspec validate` → `contract-maintainer` (生成契约) → `openspec validate` → **task-splitter** → 输出 Task Card + global-plan
 
 ## 初始化检查
 

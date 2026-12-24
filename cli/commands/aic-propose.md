@@ -21,7 +21,7 @@ When ready to implement, run the develop workflow (main chain) for the change.
 > loop → status) lives in the **`propose-openspec` skill** — load
 > `skills/propose-openspec/SKILL.md` and execute it step by step. The
 > command below is the thin trigger: derive the change name, then follow
-> the skill's 6 steps (context guardrail → ask goal → `openspec-cn new
+> the skill's 6 steps (context guardrail → ask goal → `openspec new
 > change` → artifact loop → final status).
 
 0. **Confirm project context (guardrail)**
@@ -29,7 +29,7 @@ When ready to implement, run the develop workflow (main chain) for the change.
    Load the `propose-openspec` skill. Key guardrail: cwd must be the
    target project workspace `workspaces/{project_id}/` (contains
    `openspec/`); wrong directory → ask which project; missing `openspec/`
-   → prompt `openspec-cn init`. Formal requirements go through the main
+   → prompt `openspec init`. Formal requirements go through the main
    chain (prepare → spec); standalone use is for small, low-risk changes.
 
 **Output**
@@ -52,7 +52,7 @@ it never omits risk or unresolved items.
 
 **Artifact Creation Guidelines**
 
-- Follow the `instruction` field in `openspec-cn instructions` for each artifact type
+- Follow the `instruction` field in `openspec instructions` for each artifact type
 - The schema defines what each artifact should contain; follow it
 - Read dependency artifacts before creating new ones, for context
 - Use `template` as the structure for the output file - fill its sections

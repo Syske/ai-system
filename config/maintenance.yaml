@@ -981,7 +981,7 @@ last_findings:
   review-T-*.md 同步归入 review 子目录；验证：check.py PASS、单测 268 OK、path-audit 0 broken、
   0 残留旧路径引用、security-storage openspec validate 通过、无新增 CJK
 - >-
-  遗留观察项：italent openspec-cn validate 存量失败（reconcile-state/spec.md 7 需求缺 Scenario 块，
+  遗留观察项：italent openspec validate 存量失败（reconcile-state/spec.md 7 需求缺 Scenario 块，
   spec 合规债，建议走 spec/grilling，与迁移无关）；security-storage reports/ 保留 prepare 期分析子报告
   （非 release 产物）；方案 C（repo 数据源统一）季度候选；run-log 覆盖观察项（memory 文件归属）仍待提交前确认
 - >-

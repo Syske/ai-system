@@ -1,6 +1,6 @@
 # openspec_validate 存量债 allowlist（第 50 项，2026-12-15 采集）
 #
-# 用途：`tools/checks/openspec_validate.py` 跑 `openspec-cn validate --changes` 时，
+# 用途：`tools/checks/openspec_validate.py` 跑 `openspec validate --changes` 时，
 # 未换 delta 语言的存量 change 会稳定报错（2026-12-15：18 个 workspace 根 / 38 个
 # change / 73 ERROR + 273 WARNING）。按「一条 change 一条」登记，命中即压住该 change
 # 的全部 finding；**未登记的 change 新增违规照常 error/warn**。

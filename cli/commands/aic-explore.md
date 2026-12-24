@@ -27,7 +27,7 @@ OpenSpec-specific methodology (context check, artifact reference, capture
 offers) and exploration moves (things you might do, ending exploration) live
 in the **`explore` skill** — load `skills/explore/SKILL.md` and follow it.
 
-Summary: check `openspec-cn list --json` for active changes; when none exist,
+Summary: check `openspec list --json` for active changes; when none exist,
 think freely and offer `/aic-propose` when an insight crystallizes; when one
 exists, read its artifacts and offer to capture decisions into the right
 artifact (proposal/design/specs/tasks).

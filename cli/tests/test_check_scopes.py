@@ -130,7 +130,7 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("contract_yaml", CHANGE_CHECK_NAMES)
 
     def test_openspec_validate_is_a_change_profile_repo_leg(self):
-        # 第 50 项：change 级 delta spec 必须通过 openspec-cn validate，只登记 repo 腿
+        # 第 50 项：change 级 delta spec 必须通过 openspec validate，只登记 repo 腿
         # （派生断言：按名取腿，不写死条目总数）。
         legs = dict(self.entries)["openspec_validate"]
         self.assertEqual({"repo"}, set(legs))

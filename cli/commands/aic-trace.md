@@ -51,7 +51,7 @@ Compare the code differences between the current feature branch and the baseline
    - `TASK_STALE` / `SPEC_STALE` and part of an in-flight change → **backfill existing artifacts** (OPERATIONS.md 1.6):
      update in place `changes/{change_id}/` spec delta, task cards (add acceptance evidence, correct checks), contract entries
    - `UNTRACKED` and the change is approved → **create a new change set**:
-     derive a kebab-case change name → `openspec-cn new change "<name>"` (/aic-propose flow), fill proposal / specs / tasks, attach implementation evidence directly to task cards
+     derive a kebab-case change name → `openspec new change "<name>"` (/aic-propose flow), fill proposal / specs / tasks, attach implementation evidence directly to task cards
    - Unapproved drift → add to **revert recommendations** (develop corrects per spec); this command does not touch code
 
 6. **Next action (always ask after completion)**

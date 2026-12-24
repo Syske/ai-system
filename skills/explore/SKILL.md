@@ -36,7 +36,7 @@ it is a standalone skill that navigates the code graph directly.
 At the start, quickly check what exists:
 
 ```bash
-openspec-cn list --json
+openspec list --json
 ```
 
 **Workspace anchor first**: when a Workspace ID is provided, run the check

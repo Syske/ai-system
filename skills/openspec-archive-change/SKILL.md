@@ -2,7 +2,7 @@
 name: openspec-archive-change
 description: 归档实验性工作流中已完成的变更。当用户想要在实现完成后最终确定并归档变更时使用。
 license: MIT
-compatibility: 需要 openspec-cn CLI。
+compatibility: 需要 openspec CLI。
 metadata:
   author: openspec
   version: "1.0"
@@ -19,7 +19,7 @@ artifact_target: project
 
 1. **如果没有提供变更名称，提示选择**
 
-   运行 `openspec-cn list --json` 获取可用变更。使用 **AskUserQuestion tool** 让用户选择。
+   运行 `openspec list --json` 获取可用变更。使用 **AskUserQuestion tool** 让用户选择。
 
    仅显示活动变更（未归档的）。
    如果可用，包括每个变更使用的 Schema。
@@ -28,7 +28,7 @@ artifact_target: project
 
 2. **检查产出物完成状态**
 
-   运行 `openspec-cn status --change "<name>" --json` 检查产出物完成情况。
+   运行 `openspec status --change "<name>" --json` 检查产出物完成情况。
 
    解析 JSON 以了解：
    - `schemaName`：正在使用的工作流 Schema
@@ -72,7 +72,7 @@ artifact_target: project
    在含 `openspec/` 的目录（workspace 根）运行：
 
    ```bash
-   openspec-cn archive "<name>" -y --json
+   openspec archive "<name>" -y --json
    ```
 
    CLI 自己建 `openspec/changes/archive/YYYY-MM-DD-<name>/`，并把 delta 合并进
@@ -85,7 +85,7 @@ artifact_target: project
    - `--no-validate` 只在用户明确要求时使用（默认先 validate）
 
    > 注：上游已把 CLI 的确定性 spec 合并标为 maintenance mode
-   > （Fission-AI/OpenSpec#2033）；flag/行为变化时以 `openspec-cn archive --help` 为准。
+   > （Fission-AI/OpenSpec#2033）；flag/行为变化时以 `openspec archive --help` 为准。
 
 6. **显示摘要**
 
@@ -111,8 +111,8 @@ artifact_target: project
 
 **防护措施**
 - 如果未提供变更，始终提示选择
-- 使用产出物图（openspec-cn status --json）进行完成度检查
+- 使用产出物图（openspec status --json）进行完成度检查
 - 不要在警告时阻止归档 - 只需告知并确认
-- 归档用 `openspec-cn archive`（不用 `mv`），delta → 主 spec 的合并由 CLI 完成
+- 归档用 `openspec archive`（不用 `mv`），delta → 主 spec 的合并由 CLI 完成
 - `openspec-sync-specs` 只作辅助（CLI 已合并时跳过）
 - 如果存在增量规格说明，始终运行同步评估并在提示前显示综合摘要

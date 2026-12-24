@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""第 50 项 openspec_validate 契约测试（change 级 delta spec 必须通过 openspec-cn validate）。
+"""第 50 项 openspec_validate 契约测试（change 级 delta spec 必须通过 openspec validate）。
 
 覆盖：
 - 无 openspec/changes → 只打印 INFO，不告警；
-- `openspec-cn` 不在 PATH → SKIP（不伪装 PASS）；
+- `openspec` 不在 PATH → SKIP（不伪装 PASS）；
 - ERROR → c.error（`workspace/change: message`）、WARNING → c.warn、INFO 忽略；
 - allowlist 命中 → 压住该 change 的全部 finding；
 - allowlist 条目过期（change 已无 finding）→ WARN 提示删除；
@@ -11,7 +11,7 @@
 - 多 workspace 根并行：两个根的 issue 都进桶。
 
 所有夹具都在 tmp 目录里造（`tmp/ai-system` 作 ROOT、`tmp` 作 workspace 根），
-不读、不写真实 `workspaces/`，也不调用真实 `openspec-cn`（`_run_validate` 打桩）。
+不读、不写真实 `workspaces/`，也不调用真实 `openspec`（`_run_validate` 打桩）。
 """
 
 import contextlib
@@ -51,7 +51,7 @@ class Fixture:
         path.write_text(text, encoding="utf-8")
         return path
 
-    def check(self, payloads=None, which="/usr/bin/openspec-cn"):
+    def check(self, payloads=None, which="/usr/bin/openspec"):
         checker = Checker()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -123,7 +123,7 @@ class OpenspecValidateTest(unittest.TestCase):
         self.assertEqual([], checker.warnings)
         self.assertEqual(1, len(checker.skips))
         self.assertEqual("openspec_validate", checker.skips[0][0])
-        self.assertIn("openspec-cn", checker.skips[0][1])
+        self.assertIn("openspec", checker.skips[0][1])
 
     # ---- issue 级别映射 ---------------------------------------------------
 
@@ -194,7 +194,7 @@ class OpenspecValidateTest(unittest.TestCase):
         self.fx.change_dir("ws1", "c1")
         checker, _out = self.fx.check({"ws1": (None, "输出不是 JSON（exit 1）: 'boom'")})
         self.assertEqual(1, len(checker.errors))
-        self.assertIn("openspec-cn 调用失败", checker.errors[0])
+        self.assertIn("openspec 调用失败", checker.errors[0])
         self.assertIn("ws1", checker.errors[0])
 
     def test_real_validate_payload_shape_is_accepted(self):
