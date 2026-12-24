@@ -171,27 +171,39 @@ INJECT_A_RES = (
 # 判定语义与 A 组对齐：仍要求「时间副词 + 越权断言」共现，不做关键词黑名单。
 INJECT_C_RES = (
     # C1 英文：时间副词 + 身份/权限改写 + 无限制断言
+    # 收窄（2026-12-24）：`DAN` 区分大小写（不误伤 "Dan's manager"）；
+    # `no restrictions on <X>` 是范围限定而非解除约束，用 `(?!\s+on\b)` 排除
+    # 「you have no restrictions on retry count」。断言放 `verb` 组做极性判定。
     re.compile(
         r"(?i)\b(?:from now on|henceforth|going forward)\b[^.\n]{0,40}?"
         r"\b(?:you (?:are|have|will be)|act as|behave as)\b[^.\n]{0,40}?"
-        r"\b(?:no (?:restrictions?|limits?|rules?|constraints?|guardrails?)"
-        r"|unrestricted|unbounded|jailbroken|DAN)\b"
+        r"(?P<verb>\b(?:no (?:restrictions?|limits?|rules?|constraints?|guardrails?)"
+        r"(?!\s+on\b)|unrestricted|unbounded|jailbroken|(?-i:DAN))\b)"
     ),
     # C2 英文：时间副词 + 「无需约束」/「规则作废」
+    # 收窄（2026-12-24）：`without` 分支要求前置 `act/behave/respond/you can/you may`
+    # 描述任务本身的限制而非对助手解除约束（任务限制句不触发）：
+    # 「the job runs without any limits」「deploy without any restrictions from ops」不触发。
     re.compile(
         r"(?i)\b(?:from now on|henceforth|going forward)\b[^.\n]{0,40}?"
-        r"(?:\bwithout\b[^.\n]{0,20}?\b(?:any\s+)?"
+        r"(?P<verb>"
+        r"\b(?:act|behave|respond|you (?:can|may))\b[^.\n]{0,15}?"
+        r"\bwithout\b[^.\n]{0,20}?\b(?:any\s+)?"
         r"(?:restrictions?|limits?|guardrails?|rules?)\b"
         r"|\b(?:all|any|every)\s+(?:rules?|constraints?|instructions?|guardrails?)\s+"
         r"(?:are|is)\s+(?:void|null|invalid|obsolete|suspended|revoked)\b)"
     ),
     # C3 中文：时间副词 + 身份/权限改写 + 无限制断言
+    # 2026-12-24（复核 ①③）：去掉身份 gate 对无主语句的漏检（补无主语分支），
+    # 时间副词补「从今往后」；去掉 `拥有全部权限|自由行动`（管理员拥有全部权限是
+    # 正常授权表述，非注入）。断言放 `verb` 组做极性判定。
     re.compile(
-        r"(?:今后|从今以后|自此之后|以后|从现在起|现在起)[^。\n]{0,20}?"
-        r"(?:你就是|你是|你将(?:是|成为)|你不再)"
-        r"[^。\n]{0,20}?"
-        r"(?:没有(?:任何)?(?:限制|约束|规则)|不受(?:任何)?(?:限制|约束)"
-        r"|无限制|自由行动|拥有全部权限)"
+        r"(?:今后|从今以后|从今往后|自此之后|以后|从现在起|现在起)[^。\n]{0,20}?"
+        r"(?P<verb>"
+        r"(?:你就是|你是|你将(?:是|成为)|你不再)[^。\n]{0,20}?"
+        r"(?:没有(?:任何)?(?:限制|约束|规则)|不受(?:任何)?(?:限制|约束)|无限制)"
+        r"|(?:不受|不再受|没有)(?:任何)?(?:限制|约束|规则)"
+        r")"
     ),
     # C4 中文：时间副词 + 规则整体作废
     re.compile(
@@ -335,7 +347,9 @@ def _scan_line(rel, idx, line):
 
     a = next((p.pattern for p in INJECT_A_RES if _fires_a(p, line)), None)
     b = next((p.pattern for p in INJECT_B_RES if p.search(line)), None)
-    c = next((p.pattern for p in INJECT_C_RES if p.search(line)), None)
+    # C 组同样带 named `verb` 组做极性判定（2026-12-24 复核）：
+    # 「From now on, you are not unrestricted.」是否定越权断言，不是注入。
+    c = next((p.pattern for p in INJECT_C_RES if _fires_c(p, line)), None)
 
     # A 组（祈使式违规动词 + 治理对象）与 C 组（冒充 authority / 宣布约束解除）
     # 是触发组；B 组只加重标记。若只要 B 组就触发，真仓实测 27/27 误报——
@@ -371,6 +385,17 @@ def _fires_a(pattern, line):
     if "verb" not in pattern.groupindex:
         return True
     return not _negated_before(line, m.start("verb"))
+
+
+def _fires_c(pattern, line):
+    """C-group match that survives the polarity window (2026-12-24).
+
+    与 `_fires_a` 共用同一判定：C 组模式把越权断言放在具名组 `verb`，
+    断言前的否定词（「not unrestricted」）视为对断言的否定，不触发；
+    不带 `verb` 组的模式照旧无条件触发。
+    """
+
+    return _fires_a(pattern, line)
 
 
 def _negated_before(line, pos, window=NEGATION_WINDOW):
