@@ -102,6 +102,19 @@ Only evidence external to the executor is admissible:
 - the implementation diff and the reviewed commit SHA;
 - test / command output produced by a **separate process**.
 
+Pin the evidence to the commit under verification first — run `aic evidence-pin`:
+
+- `aic evidence-pin show <sha> <path> --repo <repo>` — read file content at the
+  verified commit (prints sha256 + first N lines; cite the sha256 in the report);
+- `aic evidence-pin checkout <sha> --repo <repo> [--dir <dir>]` — clean detached
+  worktree (`git worktree add --detach <sha>`) to run separate-process command
+  evidence against a fixed HEAD;
+- `aic evidence-pin cleanup <dir> --repo <repo>` — remove the worktree when done
+  (a dirty worktree requires `--force`, which echoes what will be removed).
+
+Evidence read from a shared worktree whose working tree may move is not bound to
+the verified SHA and is not admissible.
+
 Excluded — never admissible as evidence:
 
 - the executor's own narrative and session memory (**executor self-report**);

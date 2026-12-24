@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -128,8 +129,77 @@ def _check(args):
     return 0
 
 
+def _git_version_tuple():
+    """返回 git 主/次版本号，取不到返回 None（供 interpret-trailers 探测）。"""
+    result = subprocess.run(
+        ["git", "--version"], capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        return None
+    match = re.search(r"(\d+)\.(\d+)", result.stdout)
+    if not match:
+        return None
+    return (int(match.group(1)), int(match.group(2)))
+
+
+def _resolve_msgfile(repo, msgfile):
+    """解析提交消息文件：显式路径优先，否则 git --git-path COMMIT_EDITMSG。
+
+    `git rev-parse --git-path` 返回相对路径（cwd 相对，`-C repo` 时即相对
+    repo 根）；必须拼回 repo 再传给 git interpret-trailers。
+    """
+    if msgfile:
+        path = Path(msgfile).expanduser()
+        if not path.is_absolute():
+            path = (repo / path)
+        return path
+    result = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--git-path", "COMMIT_EDITMSG"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise ValueError(
+            f"cannot locate COMMIT_EDITMSG: {result.stderr.strip() or 'git failed'}"
+        )
+    path = Path(result.stdout.strip())
+    if not path.is_absolute():
+        path = (repo / path)
+    return path
+
+
+def _inject_trailer(repo, msgfile, run_id, print_line=False):
+    """把 `Aic-Run-Id: <run_id>` 写进提交消息文件（不覆盖既有文件内容）。"""
+    path = _resolve_msgfile(repo, msgfile)
+    if not path.is_file():
+        raise ValueError(f"commit message file not found: {path}")
+    version = _git_version_tuple()
+    if version is None or version < (2, 2):
+        # 旧 git 没有 interpret-trailers：退化为打印建议行，不失败。
+        print(f"Aic-Run-Id: {run_id}")
+        print(
+            "INFO: git < 2.2 lacks interpret-trailers; trailer 未写入消息文件，"
+            "请手工加上上一行",
+            file=sys.stderr,
+        )
+        return 0
+    result = subprocess.run(
+        [
+            "git", "-C", str(repo), "interpret-trailers", "--in-place",
+            "--trailer", f"Aic-Run-Id: {run_id}", str(path),
+        ],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise ValueError(
+            f"git interpret-trailers failed: {result.stderr.strip() or 'git failed'}"
+        )
+    if print_line:
+        print(f"Aic-Run-Id: {run_id}")
+    return 0
+
+
 def _trailer(args):
-    """打印当前/最近 run 的 commit trailer 行。"""
+    """打印当前/最近 run 的 commit trailer 行；--in-place 时注入提交消息。"""
     target = None
     if args.run_dir:
         path = Path(args.run_dir)
@@ -160,6 +230,18 @@ def _trailer(args):
     if not isinstance(run_id, str) or not run_id:
         print(f"ERROR: no run_id in {target}", file=sys.stderr)
         return 1
+    if getattr(args, "in_place", None) is not None:
+        repo = Path(args.repo).expanduser().resolve() if args.repo else Path.cwd()
+        if not repo.exists():
+            print(f"ERROR: repo path does not exist: {repo}", file=sys.stderr)
+            return 1
+        try:
+            return _inject_trailer(
+                repo, args.in_place, run_id, print_line=bool(args.print_line)
+            )
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
     print(f"Aic-Run-Id: {run_id}")
     return 0
 
@@ -909,6 +991,28 @@ def main(argv=None):
         "--project",
         default=None,
         help="Only consider runs under workspaces/<project>/runs.",
+    )
+    trailer.add_argument(
+        "--in-place",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="MSGFILE",
+        help=(
+            "Write the trailer into the commit message file "
+            "(default: COMMIT_EDITMSG via git --git-path)."
+        ),
+    )
+    trailer.add_argument(
+        "--repo",
+        default=None,
+        help="Git repository for --in-place (default: current directory).",
+    )
+    trailer.add_argument(
+        "--print",
+        dest="print_line",
+        action="store_true",
+        help="Also print the trailer line when --in-place is used.",
     )
     trailer.set_defaults(func=_trailer)
 

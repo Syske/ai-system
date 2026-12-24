@@ -84,6 +84,9 @@ Load in this order, only what the verification requires:
 
 - Task Card → Specification → Contracts → Scenarios
 - Implementation changes and test results for the task
+- Pin command evidence to the verified commit first: `aic evidence-pin show <sha> <path> --repo <repo>`
+  for file content, and `aic evidence-pin checkout <sha> --repo <repo>` for a clean detached worktree
+  to run the verification commands in (see the Input Whitelist in `templates/runtime/runtime-verify.md`)
 
 ## Outputs
 

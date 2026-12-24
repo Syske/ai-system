@@ -343,6 +343,128 @@ class TestRunLogCheckCommand(RunLogTestBase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("no run log", result.stderr)
 
+    def _git(self, repo, *args):
+        """在 repo 里跑 git 并返回 stdout。"""
+        import subprocess
+
+        result = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)} failed: {result.stderr}")
+        return result.stdout
+
+    def _init_git_repo(self, name="repo"):
+        """建一个最小 git 仓库（含一次提交），供 --in-place 用例使用。"""
+        import subprocess
+
+        repo = Path(self.tmp.name) / name
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "init", "-q"],
+            check=True, capture_output=True, text=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "config", "user.email", "t@example.com"],
+            check=True, capture_output=True, text=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "config", "user.name", "tester"],
+            check=True, capture_output=True, text=True,
+        )
+        (repo / "a.txt").write_text("a\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(repo), "add", "a.txt"],
+            check=True, capture_output=True, text=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", "base"],
+            check=True, capture_output=True, text=True,
+        )
+        return repo
+
+    def test_trailer_in_place_explicit_msgfile(self):
+        run = self.start()
+        repo = self._init_git_repo()
+        msg = Path(self.tmp.name) / "MSG"
+        msg.write_text("subject\n\nbody\n", encoding="utf-8")
+        result = self._trailer(
+            "--workspace", str(self.workspace),
+            "--repo", str(repo), "--in-place", str(msg),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = msg.read_text(encoding="utf-8")
+        self.assertIn(f"Aic-Run-Id: {run.run_id}", text)
+        self.assertIn("subject", text)
+
+    def test_trailer_in_place_default_msgfile_in_worktree(self):
+        """worktree 的 `.git` 是文件：--git-path COMMIT_EDITMSG 必须正确定位。"""
+        import subprocess
+
+        run = self.start()
+        repo = self._init_git_repo()
+        wt = Path(self.tmp.name) / "wt"
+        subprocess.run(
+            ["git", "-C", str(repo), "worktree", "add", "-q", "--detach",
+             str(wt), "HEAD"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertTrue((wt / ".git").is_file())
+        msg_path = Path(self._git(wt, "rev-parse", "--git-path",
+                                  "COMMIT_EDITMSG").strip())
+        if not msg_path.is_absolute():
+            msg_path = wt / msg_path
+        msg_path.parent.mkdir(parents=True, exist_ok=True)
+        msg_path.write_text("subject\n", encoding="utf-8")
+        result = self._trailer(
+            "--workspace", str(self.workspace),
+            "--repo", str(wt), "--in-place",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            f"Aic-Run-Id: {run.run_id}",
+            msg_path.read_text(encoding="utf-8"),
+        )
+
+    def test_trailer_in_place_prints_with_print_flag(self):
+        run = self.start()
+        repo = self._init_git_repo()
+        msg = Path(self.tmp.name) / "MSG2"
+        msg.write_text("subject\n", encoding="utf-8")
+        result = self._trailer(
+            "--workspace", str(self.workspace),
+            "--repo", str(repo), "--in-place", str(msg), "--print",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"Aic-Run-Id: {run.run_id}")
+
+    def test_trailer_in_place_missing_msgfile_fails(self):
+        self.start()
+        repo = self._init_git_repo()
+        missing = Path(self.tmp.name) / "no-such-msg"
+        result = self._trailer(
+            "--workspace", str(self.workspace),
+            "--repo", str(repo), "--in-place", str(missing),
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("commit message file not found", result.stderr)
+
+    def test_trailer_uses_first_event_run_id(self):
+        run = self.start()
+        # 追加一条不同 run_id 的事件：trailer 仍取首条事件的 run_id
+        import json
+
+        line = json.dumps({
+            "type": "agent_launched", "run_id": "other-run",
+            "payload": {}, "certainty": "machine",
+        })
+        with run.jsonl_path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+        result = self._trailer("--workspace", str(self.workspace))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"Aic-Run-Id: {run.run_id}")
+
     def test_launch_writes_run_jsonl_lifecycle_events(self):
         """正常退出也要落盘 runs/<run_id>.jsonl 的完整生命周期事件。"""
         from cli.main import _launch

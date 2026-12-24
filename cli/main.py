@@ -884,6 +884,25 @@ def main():
         from cli.services import card_cli
         raise SystemExit(card_cli.main(sys.argv[2:]))
 
+    # P119 W1：`aic run-log draft` 生成诊断日志骨架，独立 argparse；必须在主
+    # parser 前分流，否则 `draft` 会被当成未知位置参数。
+    if len(sys.argv) > 1 and sys.argv[1] == "run-log":
+        from cli.services import run_log_cli
+        raise SystemExit(run_log_cli.main(sys.argv[2:]))
+
+    # P119 W3：`aic evidence-pin show|checkout|cleanup` 固定证据到指定 commit。
+    # 工具是 tools/evidence-pin.py（带连字符，不能直接 import 包名），用 importlib
+    # 按文件加载，保持 `aic evidence-pin ...` 与直接运行完全等价。
+    if len(sys.argv) > 1 and sys.argv[1] == "evidence-pin":
+        import importlib.util
+        pin_path = Path(__file__).resolve().parents[1] / "tools" / "evidence-pin.py"
+        pin_spec = importlib.util.spec_from_file_location("evidence_pin", pin_path)
+        if pin_spec is None or pin_spec.loader is None:
+            raise SystemExit(f"cannot load {pin_path}")
+        pin_module = importlib.util.module_from_spec(pin_spec)
+        pin_spec.loader.exec_module(pin_module)
+        raise SystemExit(pin_module.main(sys.argv[2:]))
+
     # `aic ui` 是本地单人图形界面，独立 argparse 与 HTTP 生命周期；同样
     # 必须在主 parser 前分流，避免 --port/--no-browser 被当成未知参数。
     if len(sys.argv) > 1 and sys.argv[1] == "ui":

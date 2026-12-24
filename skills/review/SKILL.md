@@ -96,7 +96,11 @@ review covers a branch rather than a single task (absorbed 2026-10-18 from the E
 
 Review conclusions are bound to a commit: record the reviewed SHA in the report. When the branch head moves
 after the review, the conclusion is stale for the new revision — require an incremental re-review instead of
-reusing the earlier approval.
+reusing the earlier approval. Collect evidence against that SHA via `aic evidence-pin` (not from a
+workspace whose working tree may move): `aic evidence-pin show <sha> <path> --repo <repo>` prints
+sha256 + first lines of a file at the SHA, `aic evidence-pin checkout <sha> --repo <repo> [--dir <dir>]`
+gives a clean detached worktree for command evidence, and `aic evidence-pin cleanup <dir> --repo <repo>`
+removes it (a dirty worktree needs `--force`, which echoes what will be removed).
 
 ### Evidence Levels (证据等级) in Findings
 
@@ -120,6 +124,10 @@ not confirm it. Before recording any PASS, work through this checklist:
       its result recorded, not assumed.
 - [ ] The reviewed commit SHA is recorded; a later head move makes the verdict
       stale (see Branch-Level Review).
+- [ ] Evidence was pinned to the reviewed SHA first: file content read with
+      `aic evidence-pin show <sha> <path> --repo <repo>`, command evidence run in
+      an `aic evidence-pin checkout <sha> --repo <repo>` worktree, not read from a
+      shared worktree whose working tree may move.
 
 ### Independence Gate (hard rule)
 
@@ -130,6 +138,10 @@ not confirm it. Before recording any PASS, work through this checklist:
   from a separate process (command/gate output), and the files needed to judge the
   diff. Producer self-report, narrative or chat summary is **not** evidence — with
   only that material the verdict is `UNDETERMINED`.
+- Pin the reviewed commit before collecting that evidence: run `aic evidence-pin`
+  first (`show <sha> <path> --repo <repo>` for file content; `checkout <sha>
+  --repo <repo>` for a clean detached worktree to run commands in). Evidence taken
+  from a worktree whose HEAD may move is not bound to the reviewed SHA.
 - Record the reviewed SHA and the round. When the branch head moves after the
   review, the verdict is stale for the new revision.
 
