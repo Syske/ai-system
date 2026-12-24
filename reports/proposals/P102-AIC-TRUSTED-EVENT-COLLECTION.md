@@ -377,7 +377,7 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 
 ---
 
-# 附二：P2 Spec（**Draft** 2026-12-24 — 待用户确认；不改变 P102 提案状态）
+# 附二：P2 Spec（**Approved** 2026-12-24 — 用户确认五点后进入实施；不改变 P102 提案状态）
 
 > 性质：D14 非冻结项的实施前契约草案（对齐治理路线阶段 3「P102-P2 正式 Spec」）。
 > 只覆盖 P2（最小运行事件契约及追加机制）；P3–P5 不在本 Spec 冻结。
@@ -385,8 +385,9 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 > `tools/checks/review_independence.py`、`tools/aic-invoke.py`、`cli/main.py`；
 > 前置最小切片 Spec（`AIC-v1-运行时日志最小修复-Spec-2026-12-07.md`，阶段定位「P2 前置最小切片；不宣告 P2/P3/P4/P5 完成」）；
 > 治理目标 G1（`AIC-共智四原则对照发现与治理目标-2026-12-24.md`，判定字段不得兜底转正）。
-> 状态：**Draft，待用户确认后方可进入实施（D14：先 Spec，不直接编码）**。
-> 本附录不修改 P102 提案 Status（Approved）、不修改 P1 验收结论、不宣告 P2 已实施或已验收。
+> 状态：**Approved（2026-12-24 用户就 §7 五点拍板）**，实施记录见本附录末
+> `## Implementation Record (P2, 2026-12-24)`。
+> 本附录不修改 P102 提案 Status（Approved）、不修改 P1 验收结论。
 
 ## 0. 冻结面与待定面
 
@@ -404,26 +405,26 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 
 | certainty | 唯一允许写入路径 | 现状 |
 |---|---|---|
-| `machine` | AIC 代码内部路径：`cli/services/run_log.py` 事件函数、`tools/run-log.py`（review-completed 等）、`tools/aic-invoke.py`；不提供任何可由调用方指定 certainty 的 CLI 参数 | 已实现：`certainty` 硬编码（`cli/services/run_log.py:295`、`tools/run-log.py:318`/`:760`、`tools/aic-invoke.py:65`） |
-| `agent` | 仅 `aic run record`（新入口） | 未实施（P2 待补） |
-| `user` | 仅 `aic run confirm`（新入口，交互式确认后登记） | 未实施（P2 待补） |
+| `machine` | AIC 代码内部路径：`cli/services/run_log.py` 事件函数、`tools/run-log.py`（review-completed 等）、`tools/aic-invoke.py`；不提供任何可由调用方指定 certainty 的 CLI 参数 | 已实现：`EVENT_CERTAINTIES` 按事件类型固定（`cli/services/run_log.py:46`、`_event_line` `:298-307`；`tools/run-log.py:400`/`:854`；`tools/aic-invoke.py:65`） |
+| `agent` | 仅 `aic run record`（新入口） | 已实施（P2） |
+| `user` | 仅 `aic run confirm`（新入口，交互式确认后登记） | 已实施（P2） |
 
 ### 1.2 强制规则（写路径即契约）
 
 - certainty 由入口常量写入，不由 payload / CLI 参数决定：`aic run record` 恒写 `"agent"`，`aic run confirm` 恒写 `"user"`；调用方传入的 `certainty` 不能改变顶层值（或直接拒绝）。
-- **`aic run record` 不能产生 machine 事件**（P102 P2 验收的负测试）：不提供 `--certainty` 选项；machine 属事件类型（`run_started` / `prompt_prepared` / `agent_launched` / `agent_launch_failed` / `agent_session_closed` / `artifact_snapshot` / `tool_observed` / `diagnostic_checked` / `evidence_recorded`，现行 9 类，`cli/services/run_log.py:28-38`）不可经 `aic run record` 写入。
+- **`aic run record` 不能产生 machine 事件**（P102 P2 验收的负测试）：不提供 `--certainty` 选项；machine 属事件类型（`run_started` / `prompt_prepared` / `agent_launched` / `agent_launch_failed` / `agent_session_closed` / `artifact_snapshot` / `tool_observed` / `diagnostic_checked` / `evidence_recorded`，现行 9 类，`cli/services/run_log.py:30-41`）不可经 `aic run record` 写入。
 - P2 新增（沿用 P102 §5.2 命名）：
   - `phase_event` — `aic run record` 写入（`certainty: agent`），用于阶段/工作说明类事件；
   - `plan_approved` — `aic run confirm` 写入（`certainty: user`）。
   - P102 §5.2 的 `prompt_delivered`、`gate_result`、`contract_eval` 属机器路径，不在 `aic run record` 可写范围；其中 `gate_result` / `contract_eval` 是 P3 接线内容，P2 只保留「agent 不可写」约束。
-- 判定类字段拒收：`aic run record` 的 payload 递归拒绝判定键（复用 `EVIDENCE_FORBIDDEN_KEYS`，`cli/services/run_log.py:41-54`；及 `_reject_verdict_keys`，`:271-284`：`verdict` / `passed` / `approved` / `status` / `decision` 等，含嵌套 dict/list）；拒绝即报错、零写入。
-- run 内上下文：`aic run record` 复用 `review_target` 同构解析（`tools/run-log.py:771-777`）：`AIC_RUN_JSONL` 定文件、`AIC_RUN_ID` 定 run；缺失时非零退出、零写入（不谎报成功）。目标文件必须存在且该 run_id 的 `run_started` 在同一文件内（防止向陌生/跨域文件追加）。
+- 判定类字段拒收：`aic run record` 的 payload 递归拒绝判定键（复用 `EVIDENCE_FORBIDDEN_KEYS`，`cli/services/run_log.py:53-66`；及 `_reject_verdict_keys`，`:283-297`：`verdict` / `passed` / `approved` / `status` / `decision` 等，含嵌套 dict/list）；拒绝即报错、零写入。
+- run 内上下文：`aic run record` 复用 `review_target` 同构解析（`tools/run-log.py:865-875`）：`AIC_RUN_JSONL` 定文件、`AIC_RUN_ID` 定 run；缺失时非零退出、零写入（不谎报成功）。目标文件必须存在且该 run_id 的 `run_started` 在同一文件内（防止向陌生/跨域文件追加）。
 - `aic run confirm`（user certainty）：仅在交互式终端（TTY）提示并等待用户确认后追加事件；非交互调用（stdin 非 TTY / 无确认词）→ 拒绝且零写入，不得被 agent 以非交互方式伪造 `certainty: user`（负测试）。命令名与交互提示文案为待确认项（§7）。
 - 事件 schema 不变：顶层五字段 `{type, ts, run_id, certainty, payload}`、单行 JSON、append-only（不修改/不重写旧行）、`fsync`；`run_started` 独占创建（`create=True`，不覆盖既有 run）；重复 `review_completed` 去重返回 None；继续拒绝 `completed` / `succeeded` / `verdict` 等事件类型（`cli/services/run_log.py:28-38`）。
 
 ## 2. 路径与无项目 run 落点（明确）
 
-已实施于 `cli/services/run_log.py:_run_paths`（`:323-336`），本 Spec 确认其为 P2 契约：
+已实施于 `cli/services/run_log.py:_run_paths`（`:335-348`），本 Spec 确认其为 P2 契约：
 
 - 合法 project_id（`_PROJECT_ID_RE = ^[A-Za-z0-9._-]+$`，`:67`，且非 `.` / `..`）→ `<workspace>/workspaces/<pid>/runs/<run_id>.jsonl`；
 - 无 project 或非法 project_id → `<workspace>/runs/<run_id>.jsonl`（原始非法值只入 payload，不参与路径；不得创建 `workspaces/<非法值>`）；
@@ -446,7 +447,7 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 - 两类读者，分别约束：
   1. **判定/写入前读取（authoritative）→ fail-loud**：JSON 解析失败、非对象、不可读文件均抛错并指明 `<file>:<line>`；不继续、不跳过、不回写。
      - 现状：`read_events`（`cli/services/run_log.py:495-524`）已抛 ValueError。
-     - **P2 缺口**：`append_review_completed` 使用 `read_jsonl_tolerant`（`tools/run-log.py:329-353`）且丢弃 `_bad`（`:750`）——去重/scope 绑定读取时坏行被静默跳过；P2 要求该路径 fail-loud（遇坏行报错、零写入、文件不变）。
+     - **P2 缺口（已修复）**：`append_review_completed` 原用 `read_jsonl_tolerant`（`tools/run-log.py:411-435`）且丢弃 `_bad`（`tools/run-log.py:831-855`，现已改为 `run_log.read_events` :844）——去重/scope 绑定读取时坏行被静默跳过；P2 要求该路径 fail-loud（遇坏行报错、零写入、文件不变）。
   2. **诊断/报告 reader（report-only，如 `read_indexed_events`，`cli/services/run_log.py:233-254`）→ 可继续读取，但必须显式计数并上报**（信息/告警含 `bad_lines`），不得静默；一旦坏行影响被判定任务的状态，按 §5 判不可判定/阻断（fail-closed）。
 - 不修复、不截断、不重写坏行；历史 JSONL 字节不变（读取前后 hash 对比作为测试断言）。
 
@@ -454,13 +455,13 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 
 ### 5.1 判定规则
 
-- `review_state` 合法词表 = 单一来源 `REVIEW_STATES`（`tools/run-log.py:447`）：`pending` / `in_progress` / `passed` / `needs_revision` / `rejected`；不另立第二套。
-- `verdict` 是辅助字段，仅允许 `pass` / `changes_required` / `reject`（文档口径见 `skills/review/SKILL.md:154`、`templates/runtime/runtime-review.md:167`；写入端现仅校验非空字符串，`tools/run-log.py:570-573`）。**`verdict` 不得被映射成 `review_state`**。
+- `review_state` 合法词表 = 单一来源 `REVIEW_STATES`（`tools/run-log.py:529`）：`pending` / `in_progress` / `passed` / `needs_revision` / `rejected`；不另立第二套。
+- `verdict` 是辅助字段，仅允许 `pass` / `changes_required` / `reject`（文档口径见 `skills/review/SKILL.md:154`、`templates/runtime/runtime-review.md:167`；写入端按 `REVIEW_VERDICTS` 封闭枚举校验，`tools/run-log.py:533`、`:658-662`；经用户 2026-12-24 确认）。**`verdict` 不得被映射成 `review_state`**。
 - 规则（fail-closed）：
   1. `review_state` 合法 → 以它为准；其它字段（verdict / reviewer / independence / round 等）只做既有独立性与完整性检查，不改变状态。
   2. `review_state` 缺失、为空、类型非字符串、或不在 `REVIEW_STATES` → 该条 `review_completed` 的判定结果 = **不可判定 / 阻断**；不得判 `passed`，不得判 `needs_revision`；必须发出阻断性诊断（ERROR / gate_errors ≥ 1），不得只 WARN。
   3. 最新 review 记录为不可判定 → 该 scope 的当前状态为不可判定/阻断（不据此放行，不自动回退到上一条合法状态）。
-  4. 非法与缺失必须在诊断信息中分别标注（保留现行「缺」与「非法值」区分）；`tools/checks/review_independence.py:_mapped_state`（`:132-150`）的「按 verdict 映射」口径**废弃**。
+  4. 非法与缺失必须在诊断信息中分别标注（保留现行「缺」与「非法值」区分）；`tools/checks/review_independence.py:_mapped_state`（`:132-150`）的「按 verdict 映射」口径**废弃**，已替换为 `_review_state`（`:134-149`）判 `indeterminate`。
 - 判定结果输出不得含成功语义：对负例断言「不是 passed、不含 passed/成功语义」（沿用 P1 的「非成功断言义务」）。
 
 ### 5.2 正例
@@ -472,7 +473,7 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 
 下列 8 条为 2026-12-24 扫描 `<workspace>/runs/*.jsonl` 与 `<workspace>/workspaces/*/runs/*.jsonl` 的实测结果（全部位于 `workspaces/202612-agent-mcp-capability-batch2/runs/`）；样本原样保留、不迁移、不重写、不删除、不加豁免标记：
 
-| # | 文件:行 | review_state（非法原值） | verdict | task | round | 现行 `_mapped_state` 兜底 | P2 要求判定 |
+| # | 文件:行 | review_state（非法原值） | verdict | task | round | 原 `_mapped_state` 兜底（已废弃） | P2 要求判定 |
 |---|---|---|---|---|---|---|---|
 | 1 | `workspaces/202612-agent-mcp-capability-batch2/runs/workflow-review-20261214-153455-432dc15c.jsonl:8` | `pass` | `pass` | T-003 | 4 | 映射为 `passed`（仅 WARN） | 不可判定/阻断 |
 | 2 | `workspaces/202612-agent-mcp-capability-batch2/runs/workflow-review-20261214-154800-9f3a1c2e.jsonl:2` | `pass` | `pass` | T-002 | 2 | 映射为 `passed`（仅 WARN） | 不可判定/阻断 |
@@ -502,12 +503,28 @@ Spec 不改验收标准本身，只把每条映射到可复核证据。
 | G1：非法/缺失 review_state 判不可判定/阻断 | 8 条历史样本逐条断言结果 = 不可判定/阻断，且断言结果不含 `passed` 成功语义、不含「映射为 needs_revision」；缺/空/非字符串负例；合法状态正例不受影响；历史 JSONL hash 读取前后一致 |
 | 兼容 | 既有 `cli/tests/test_review_independence.py` 等测试按新口径更新（原「按 verdict 映射」断言废弃）；`check.py` 通过 |
 
-**门禁水位说明（实测基线）**：现行 `check.py --profile=change --scope=repo` 为 PASS（0 error / 39 warning / 17 skipped）；P2 实施后 8 条历史非法样本将按新口径产生阻断性诊断（ERROR），属于预期水位变化，需在实施授权时确认。
+**门禁水位说明（用户 2026-12-24 确认的混合口径）**：能参与卡判定的（bound scope）最新 `review_state` 非法/缺失 → gate ERROR；无归属的历史记录（unbound，8 条历史样本均属此类）→ 仅 WARN 且仅改语义，不升 ERROR，`check.py --profile=change --scope=repo` 保持 PASS（实测 PASS 0 error / 39 warning / 17 skipped，8 条 WARN 文案改为「不可判定/阻断」）。
 
-## 7. 待确认（Draft 评审点）
+## 7. 用户确认（2026-12-24，原 Draft 评审点）
 
-1. `verdict` 是否也做封闭枚举校验（现行写入端只要求非空字符串；文档口径 `pass|changes_required|reject`）？
-2. `aic run confirm` 的命令名与交互确认协议（TTY 提示 + 确认词；非交互拒绝）。
-3. 门禁水位变化：非法/缺失 `review_state` 改为不可判定/阻断后，历史 8 条将产生新的 gate error——是否接受该水位，或另有展示口径？
-4. P102 §5.2 的 `prompt_delivered` 与现行实现事件名 `prompt_prepared` 是否统一命名（P2 默认不改名，避免破坏既有读取方）？
-5. P2 实施授权与 Task Card：本 Spec 仅为 Draft；批准后才进入编码（D14：先 Spec，不直接编码）。
+1. `verdict` 封闭枚举校验 → **确认**：写入端按 `pass` / `changes_required` / `reject` 封闭枚举校验（`REVIEW_VERDICTS`）。
+2. `aic run confirm` 命令名与交互协议 → **确认**：仅 TTY 交互确认（提示后须输入 `yes`）；非 TTY / 无确认词拒绝且零写入。
+3. 门禁水位 → **确认混合口径**：能参与卡判定的（bound）最新 `review_state` 非法/缺失 → ERROR 阻断；无归属历史记录（unbound，含 8 条历史样本）→ WARN 仅改语义，`check.py` 保持 PASS。
+4. `prompt_delivered` 与 `prompt_prepared` 命名 → **确认**：统一沿用现行 `prompt_prepared`，不改名。
+5. P2 实施授权 → **确认**：用户 2026-12-24「按这个执行」授权进入实施（D14：先 Spec 后编码，Spec 为本文）。
+
+## Implementation Record (P2, 2026-12-24)
+
+**状态：Implemented（待用户验收）**
+
+| 交付项 | 文件 / 证据 |
+|---|---|
+| 事件 certainty 映射与 agent/user 写入路径 | `cli/services/run_log.py`：`MACHINE_EVENT_TYPES`/`AGENT_EVENT_TYPES=("phase_event",)`/`USER_EVENT_TYPES=("plan_approved",)`/`EVENT_CERTAINTIES`；`_event_line` 按事件类型写 certainty；`resolve_recorded_run_id`/`_record_certain_event`/`record_phase_event`/`record_plan_approved`（payload `certainty` 拒收、判定键递归拒收） |
+| `aic run record|confirm` CLI | 新增 `cli/services/run_cli.py`（无 `--certainty`；record 仅 agent 事件；confirm 仅 TTY 输入 `yes` 才写 user 事件；缺 run 上下文/目标不存在/run_id 不匹配 → 非零退出零写入）；`cli/main.py` 在 `run-log` 后分流 `run` |
+| verdict 封闭枚举 | `tools/run-log.py:533` `REVIEW_VERDICTS`；`_normalize_review_payload` `:658-662` 校验 |
+| 损坏行 fail-loud | `tools/run-log.py:844` `append_review_completed` 改用 `run_log.read_events`（坏行报错含 `file:line`、零写入、字节不变） |
+| G1 判定字段不得兜底转正 | `tools/checks/review_independence.py`：`_review_state` 返回 `("indeterminate", note)`（缺/非法分别标注，不再按 verdict 映射）；bound scope 最新不可判定 → `c.error` + `gate_errors`；unbound → 仅 WARN；不自动回退旧合法状态；docstring 第 6 条重写 |
+| 测试 | 新增 `cli/tests/test_run_cli.py`（record/confirm certainty、负例、dispatch）；`cli/tests/test_review_independence.py` 旧映射断言改为新口径 + bound ERROR/unbound WARN/latest 不回退/state 优先/pending 未终结/真实树历史样本 WARN-only；`cli/tests/test_review_evidence.py` verdict 封闭枚举 + 坏行 fail-loud 零写入；实跑 6 模块 167 OK |
+| 验证 | `python3 tools/check.py --profile=change --scope=repo`；`python3 tools/proposal-audit.py`；`git diff --check`；`python3 tools/pre_commit_gate.py`（见提交记录） |
+
+**偏离与说明**：8 条历史 JSONL 未改写（只读诊断，unbound → WARN）；P102 提案 Status 仍为 Approved；P1 验收结论未动；P3–P5 未实施。
