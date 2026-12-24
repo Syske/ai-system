@@ -1,5 +1,6 @@
 """Shared infrastructure for check submodules."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -26,6 +27,39 @@ class Checker:
     def skip(self, item, reason):
         """记录一条未执行的检查腿及其缺失依赖（不计 error/warn）。"""
         self.skips.append((item, reason))
+
+
+CARD_SCAN_SKIP_DIRS = frozenset({
+    "temp",
+    "worktrees",
+    ".git",
+    "node_modules",
+    ".venv",
+    "venv",
+    "__pycache__",
+})
+
+
+def iter_card_dirs(ws_root):
+    """枚举 <ws_root>/**/tasks/cards 目录（按路径排序）。
+
+    只认 `tasks/cards` 两级结构，并在遍历中剪掉 `temp/`、`worktrees/`、`.git/` 等与
+    任务卡无关但体积巨大的目录。不剪枝时全量遍历 workspaces/（实测 >4.5 万目录，
+    其中 temp/ 与 worktrees/ 占绝大多数）会让 cli 单测与 check.py 卡死
+    （2026-12-22：unittest 193 项后停在 test_card_sync.TestRealRepo）。
+    """
+    found = []
+    for dirpath, dirnames, _ in os.walk(ws_root):
+        dirnames[:] = sorted(d for d in dirnames if d not in CARD_SCAN_SKIP_DIRS)
+        p = Path(dirpath)
+        if p.name == "cards" and p.parent.name == "tasks":
+            found.append(p)
+    return sorted(found)
+
+
+def iter_card_md(ws_root):
+    """枚举 <ws_root>/**/tasks/cards/*.md（按路径排序，与 iter_card_dirs 同一剪枝）。"""
+    return sorted(p for d in iter_card_dirs(ws_root) for p in d.glob("*.md"))
 
 
 def load_yaml(path):

@@ -26,7 +26,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, iter_card_dirs
 
 SIDECAR_SUFFIX = ".card.json"
 _RENDER = None
@@ -146,7 +146,7 @@ def _candidate_roots(md, workspace, repo_root):
 
 def _scan_cards(ws_root):
     """枚举所有 card 目录下的 md 卡与 JSON 原生卡（按路径排序，保证确定性）。"""
-    card_dirs = sorted(p for p in ws_root.glob("**/tasks/cards") if p.is_dir())
+    card_dirs = iter_card_dirs(ws_root)
     md_cards, json_cards = [], []
     for d in card_dirs:
         md_stems = {p.stem for p in d.glob("*.md")}

@@ -30,7 +30,7 @@ try:
 except Exception:  # pragma: no cover - yaml 是既有依赖
     yaml = None
 
-from .base import ROOT
+from .base import ROOT, iter_card_dirs
 
 SIDECAR_SUFFIX = ".card.json"
 
@@ -163,7 +163,7 @@ def check_scope_guard(c, root=None):
         c.skip("scope_guard", f"no workspaces/ under {workspace}")
         return
 
-    card_dirs = sorted(p for p in ws_base.glob("**/tasks/cards") if p.is_dir())
+    card_dirs = iter_card_dirs(ws_base)
     md_cards, json_cards = [], []
     for d in card_dirs:
         md_stems = {p.stem for p in d.glob("*.md")}

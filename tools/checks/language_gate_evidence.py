@@ -24,7 +24,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, iter_card_dirs
 
 SIDECAR_SUFFIX = ".card.json"
 GAUGE_GATE = "language-gate"
@@ -134,7 +134,7 @@ def check_language_gate_evidence(c, root=None):
         c.skip("language_gate_evidence", f"no runs/*.jsonl under {ws_root}")
         return
 
-    card_dirs = sorted(p for p in ws_root.glob("**/tasks/cards") if p.is_dir())
+    card_dirs = iter_card_dirs(ws_root)
     render = _load_render_card()
     cards = []
     for d in card_dirs:

@@ -24,7 +24,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, iter_card_md
 
 # 旁车 JSON 源的规范文件名后缀：卡片 T-001.md 对应 T-001.card.json
 SIDECAR_SUFFIX = ".card.json"
@@ -53,9 +53,12 @@ def sidecar_for(md_path):
 
 
 def scan_md_cards(workspace):
-    """枚举 workspace/workspaces/**/tasks/cards/*.md（按路径排序，保证确定性）。"""
-    base = Path(workspace) / "workspaces"
-    return sorted(base.glob("**/tasks/cards/*.md"))
+    """枚举 workspace/workspaces/**/tasks/cards/*.md（按路径排序，保证确定性）。
+
+    走 base.iter_card_md 的剪枝版（跳过 temp/ worktrees/ .git/ 等重目录），不再全量
+    glob（旧实现在 4.5 万目录下卡死单测，2026-12-22）。
+    """
+    return iter_card_md(Path(workspace) / "workspaces")
 
 
 def check_card_sync(c, root=None):

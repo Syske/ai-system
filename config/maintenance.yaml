@@ -18,10 +18,38 @@
 # 门禁 tools/checks/config_yaml.py（check.py）继续兜底；改后自查：
 #   python3 -c "import yaml;yaml.safe_load(open('config/maintenance.yaml'))"
 
-last_run: 2026-11-20
+last_run: 2026-12-22
 mode: on-demand
-next_maintenance: '2026-11-27'   # 11-17 周检已逾期，本次 on-demand 已跑全量门禁+一致性+报告，按 +7d 续期
+next_maintenance: '2026-12-29'   # 2026-12-22 weekly（逾期 ~25 天补做），按 +7d 续期
 last_findings:
+- >-
+  巡检 2026-12-22（weekly，逾期 ~25 天补做；Stage 0 资格考 5/5，run_id 35475de760bb4a25）：
+  工具面 quick-check OK 0 findings / repo-lint 0-0-178（baseline 199，new 0）/ path-audit 0 broken（283 文件 1387 引用）/
+  extensions 0-0 / check.py --profile=change 1 FAIL（新 change 202612-workbuddy-mcp-apps 无 delta，prepare 刚建）+ 38 WARN；
+  指标 Skills 41 / Workflows 16 / RFC 15 / Governance 63 / Templates 30（Governance -8 = 13dfb66 删 6 个空
+  standards stub + repo-metrics 排除 memory/drafts；Skills +1 = aic）。
+- >-
+  高：H1 维护逾期 ~25 天（自 2026-11-23 基线起 80 提交 / 279 文件 delta CHANGED）；
+  H2 OAuth 明文 token（access_token / refresh_token）落在 workspaces/202612-agent-mcp-capability-batch2/temp/，
+  文件名本身命中敏感值模式；H3 cli/tests 全量单测卡死（193 项 ok 后停在
+  test_card_sync.TestRealRepo.test_real_repo_all_legacy_no_error，timeout 70/150 均 exit 124）→ verify full 门禁不可完成。
+- >-
+  中：spec_drift 18 卡（T-001..T-022 缺/漂移，修法 aic card edit --spec）；scope_guard 17 卡 SKIP（多服务卡未声明 service）；
+  review_completed 的 review_state 写 pass/changes_required/approved（不在 REVIEW_STATES，写方与枚举不同步）；
+  run_logs 103/276 缺必填节（新建文件×78 / 偏差×62 / 修改文件×49）；commit_trailer 10/10 缺 Aic-Run-Id；
+  dup-rules 7 类 78 处（D2 23 / D6 21 / D4 11 / D1 8 / D5 7 / D8 5 / D7 3）；2 份 contract YAML 语法错
+  （pywechat-live-2608 wecom-live-integration）；提案 18 开放 + issue 11 开放、pending 79 条中 78 条 >21 天、最老 130 天。
+- >-
+  本期已执行修复（用户 2026-12-22 确认后）：①删除 7 个明文 OAuth token 文件（batch2 temp 5 个 +
+  batch1 temp 2 个），二次扫描无残留，保留项目源码/文档副本命中项；②修 6 个 checks 模块的 `workspaces/**`
+  无剪枝 glob（→ tools/checks/base.py 的 iter_card_dirs / iter_card_md，剪 temp/worktrees/.git/node_modules 等）
+  + 新增回归测试 test_card_sync.TestSemantics::test_scan_prunes_temp_and_worktrees；
+  cli/tests 全量 2,484 测试 592s 跑完（原 >150s 卡死），check.py 170s → 17.2s 且 findings 不变。
+  落盘：报告 reports/maintenance/MAINTENANCE-2026-12-22.md、reports/README.md 索引行、指标快照、本轮诊断日志；
+  proposal-audit --refresh-index 改写 reports/PROPOSALS.md（4 行标题缩短，保留）。
+  未做/待用户：tools/workflow-command-audit.py（需 --repo-root）、Experience Inbox 3 篇草稿 triage、
+  knowledge-runs 快照停在 2026-11-20 18:38、OAuth 落盘路径/命名收紧、已泄漏 token 服务端吊销、
+  202612-workbuddy-mcp-apps 的 Q1–Q3 待裁决。
 - >-
   on-demand 专项（2026-11-20，Mode=on-demand，Scope=projects/coolcollege-skills 技能与 extensions 关联/识别）：
   资格考 5/5 PASS（run-binding 有效，metrics/maintenance-exam-20261120-182826-01835273.json）。门禁

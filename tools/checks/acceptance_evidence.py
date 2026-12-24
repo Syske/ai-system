@@ -22,7 +22,7 @@ import json
 import re
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, iter_card_dirs
 
 SIDECAR_SUFFIX = ".card.json"
 _RENDER = None
@@ -86,7 +86,7 @@ def check_acceptance_evidence(c, root=None):
         c.skip("acceptance_evidence", f"no workspaces/ under {workspace}")
         return
 
-    card_dirs = sorted(p for p in ws_root.glob("**/tasks/cards") if p.is_dir())
+    card_dirs = iter_card_dirs(ws_root)
     md_cards, json_cards = [], []
     for d in card_dirs:
         md_stems = {p.stem for p in d.glob("*.md")}

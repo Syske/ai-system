@@ -27,7 +27,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from .base import ROOT
+from .base import ROOT, iter_card_dirs
 
 # 旁车 JSON 源后缀（与 card_sync.SIDECAR_SUFFIX 保持一致）
 SIDECAR_SUFFIX = ".card.json"
@@ -75,7 +75,7 @@ def check_spec_drift(c, root=None):
         c.skip("spec_drift", f"no workspaces/ under {workspace}")
         return
 
-    card_dirs = sorted(p for p in cards_glob_base.glob("**/tasks/cards") if p.is_dir())
+    card_dirs = iter_card_dirs(cards_glob_base)
     md_cards = []
     json_cards = []
     for d in card_dirs:

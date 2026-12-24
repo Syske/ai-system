@@ -146,6 +146,21 @@ class TestSemantics(_Fixture):
         side = self.add_sidecar(md)
         self.assertEqual(side, sidecar_for(md))
 
+    def test_scan_prunes_temp_and_worktrees(self):
+        """扫描只认 <ws>/<proj>/.../tasks/cards；temp/ 与 worktrees/ 下的同名目录不采。
+
+        回归点：旧实现 `workspaces/**` 全量 glob，walking 4.5 万目录（temp/worktrees 占
+        绝大多数），2026-12-22 实测使 cli 单测 193 项后卡死、check.py 单次 170s。
+        """
+        self.add_card()
+        ws = self.ws / "workspaces"
+        for boom in ("proj/temp", "proj/worktrees/wt1"):
+            d = ws / boom / "tasks" / "cards"
+            d.mkdir(parents=True)
+            (d / "T-999.md").write_text(CARD_TEXT, encoding="utf-8")
+        found = [p.name for p in scan_md_cards(self.ws)]
+        self.assertEqual(["T-001.md"], found)
+
 
 class TestRealRepo(unittest.TestCase):
 
