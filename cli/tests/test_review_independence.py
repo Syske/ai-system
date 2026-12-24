@@ -8,7 +8,9 @@
 - 状态门禁：最新 needs_revision/rejected + 卡 done/completed → ERROR（点名任务/卡/最后一条
   review 位置）；最新 passed → 0；卡不存在 → 不误报；
 - 去重：同一 (task, reviewer, round) 多处只报 1 条；
-- review_state 缺失按 verdict 映射（pass→passed，其余→needs_revision）并在 WARN 提示；
+- 判定字段不得兜底转正（P102 P2 / G1）：review_state 缺失/非法判「不可判定」，
+  不得按 verdict 映射；已归属 scope 最新不可判定 → ERROR 阻断（不自动回退旧合法状态）；
+  无归属（unbound）历史记录仅 WARN，门禁水位保持 PASS；
 - 无 review 事件但存在 run 文件 → 1 条 WARN（adoption），`AIC_REVIEW_INDEPENDENCE_GATE=1`
   升级为 ERROR；无 runs/ → SKIP；
 - 坏行/坏 JSON/非对象 payload 不崩；事件 schema 与 `tools/run-log.py` 对齐（不建第二套）。
@@ -213,7 +215,7 @@ class ReviewIndependenceCase(unittest.TestCase):
 
     def test_duplicate_same_key_reported_once(self):
         # 同一 (reviewed_task_id, reviewer_run_id, round) 出现在两个 run 文件 → 只报 1 条。
-        event = _review(review_state=_DROP)
+        event = _review(reviewer_run_id=_DROP)
         self.fx.runs("rev-1.jsonl", _started("rev-1", "T-001"), event)
         self.fx.runs("rev-2.jsonl", _started("rev-1", "T-001"), event)
         checker, _out = self.fx.check()
@@ -221,19 +223,24 @@ class ReviewIndependenceCase(unittest.TestCase):
         self.assertIn("共 2 处", checker.warnings[0])
         self.assertIn("rev-1.jsonl:2", checker.warnings[0])
 
-    def test_missing_review_state_maps_from_verdict(self):
+    def test_missing_review_state_is_indeterminate_not_mapped(self):
         self.fx.runs("rev-1.jsonl", _review(review_state=_DROP))
         checker, _out = self.fx.check()
         self.assertEqual(1, len(checker.warnings), checker.warnings)
-        self.assertIn("映射为 passed", checker.warnings[0])
+        self.assertIn("缺 review_state", checker.warnings[0])
+        self.assertIn("不可判定/阻断", checker.warnings[0])
+        self.assertNotIn("映射为", checker.warnings[0])
+        self.assertEqual([], checker.errors, checker.errors)
 
-    def test_missing_review_state_maps_non_pass_to_needs_revision(self):
+    def test_missing_review_state_does_not_map_non_pass_to_needs_revision(self):
         self.fx.runs(
             "rev-1.jsonl", _review(review_state=_DROP, verdict="changes_required")
         )
         checker, _out = self.fx.check()
         self.assertEqual(1, len(checker.warnings), checker.warnings)
-        self.assertIn("映射为 needs_revision", checker.warnings[0])
+        self.assertIn("缺 review_state", checker.warnings[0])
+        self.assertIn("不可判定/阻断", checker.warnings[0])
+        self.assertNotIn("映射为", checker.warnings[0])
 
     def test_invalid_review_state_value_is_named_as_invalid(self):
         self.fx.runs(
@@ -243,7 +250,89 @@ class ReviewIndependenceCase(unittest.TestCase):
         self.assertEqual(1, len(checker.warnings), checker.warnings)
         self.assertIn("非法值", checker.warnings[0])
         self.assertIn("changes_required", checker.warnings[0])
+        self.assertIn("不可判定/阻断", checker.warnings[0])
+        self.assertIn("不得按 verdict 兜底", checker.warnings[0])
         self.assertNotIn("缺 review_state", checker.warnings[0])
+
+    # ---- G1 判定字段不得兜底转正（P102 P2）--------------------------------
+
+    def test_bound_invalid_review_state_blocks_scope(self):
+        self.fx.runs(
+            "rev-1.jsonl",
+            _started("rev-1", "T-001"),
+            _review(review_state="pass", verdict="pass"),
+        )
+        checker, _out = self.fx.check()
+        self.assertEqual(1, len(checker.errors), checker.errors)
+        error = checker.errors[0]
+        self.assertIn("不可判定", error)
+        self.assertIn("t-001", error)
+        self.assertIn("rev-1.jsonl:2", error)
+        self.assertNotIn("passed", error)
+        self.assertEqual(1, len(checker.warnings), checker.warnings)
+
+    def test_bound_missing_review_state_blocks_scope(self):
+        self.fx.runs(
+            "rev-1.jsonl",
+            _started("rev-1", "T-001"),
+            _review(review_state=_DROP),
+        )
+        checker, _out = self.fx.check()
+        self.assertEqual(1, len(checker.errors), checker.errors)
+        self.assertIn("不可判定", checker.errors[0])
+
+    def test_latest_indeterminate_does_not_fall_back_to_earlier_passed(self):
+        self.fx.runs(
+            "rev-1.jsonl",
+            _started("rev-1", "T-001"),
+            _review(review_state="passed", verdict="pass", round=0,
+                    ts="2026-12-12T09:00:00+08:00"),
+            _review(review_state="approved", verdict="pass", round=1,
+                    ts="2026-12-12T10:00:00+08:00"),
+        )
+        checker, _out = self.fx.check()
+        self.assertEqual(1, len(checker.errors), checker.errors)
+        self.assertIn("不可判定", checker.errors[0])
+        self.assertIn("阻断", checker.errors[0])
+        self.assertNotIn("passed", checker.errors[0])
+
+    def test_state_wins_over_verdict_when_gating(self):
+        self.fx.runs(
+            "rev-1.jsonl",
+            _started("rev-1", "T-001"),
+            _review(review_state="needs_revision", verdict="pass"),
+        )
+        self.fx.card("T-001", status="done")
+        checker, _out = self.fx.check()
+        self.assertEqual(1, len(checker.errors), checker.errors)
+        self.assertIn("needs_revision", checker.errors[0])
+        self.assertNotIn("不可判定", checker.errors[0])
+
+    def test_pending_review_state_is_not_treated_as_passed(self):
+        self.fx.runs(
+            "rev-1.jsonl",
+            _started("rev-1", "T-001"),
+            _review(review_state="pending", verdict="pass"),
+        )
+        self.fx.card("T-001", status="done")
+        checker, _out = self.fx.check()
+        self.assertEqual([], checker.errors, checker.errors)
+        self.assertEqual([], checker.warnings, checker.warnings)
+
+    def test_real_tree_historical_invalid_states_are_warn_only(self):
+        checker = Checker()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            check_review_independence(checker)
+        self.assertEqual([], checker.errors, checker.errors)
+        self.assertTrue(
+            any("不可判定" in warning for warning in checker.warnings),
+            checker.warnings,
+        )
+        self.assertFalse(
+            any("映射为" in warning for warning in checker.warnings),
+            checker.warnings,
+        )
 
     # ---- 状态门禁 ---------------------------------------------------------
 

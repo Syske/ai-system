@@ -528,6 +528,10 @@ REVIEW_COMPLETED_EVENT = "review_completed"
 # 只有 passed 允许进入下一步；needs_revision 回修复；rejected 停止升级。
 REVIEW_STATES = ("pending", "in_progress", "passed", "needs_revision", "rejected")
 
+# verdict 封闭词表（P102 P2 / G1：文档口径 pass | changes_required | reject；
+# 写入端按封闭枚举校验，历史 JSONL 只读不回溯）。
+REVIEW_VERDICTS = ("pass", "changes_required", "reject")
+
 # 同一任务的修订轮次上限：round 0 = 首次 review，1–2 = 修复后重审；
 # 再次 needs_revision（round >= 2）即升级用户，不自动放行。
 MAX_REVISION_ROUNDS = 2
@@ -654,6 +658,12 @@ def _normalize_review_payload(payload):
     verdict = payload["verdict"]
     if not isinstance(verdict, str) or not verdict.strip():
         raise ValueError("verdict must be a non-empty string")
+    verdict = verdict.strip()
+    if verdict not in REVIEW_VERDICTS:
+        raise ValueError(
+            f"invalid verdict: {verdict!r} (expected one of "
+            f"{', '.join(REVIEW_VERDICTS)})"
+        )
     state = payload["review_state"]
     if state not in REVIEW_STATES:
         raise ValueError(f"invalid review_state: {state!r}")
@@ -678,7 +688,7 @@ def _normalize_review_payload(payload):
     normalized = {
         "reviewer_run_id": reviewer_run_id.strip(),
         "reviewed_task_id": task_id.strip(),
-        "verdict": verdict.strip(),
+        "verdict": verdict,
         "review_state": state,
         "round": round_no,
         "independence": independence,
@@ -829,7 +839,9 @@ def append_review_completed(jsonl_path, run_id, payload, now=None):
         raise ValueError("run_id must be a non-empty string")
     normalized = _normalize_review_payload(payload)
     path = Path(jsonl_path)
-    events, _bad = read_jsonl_tolerant(path)
+    # P102 P2：写入前读取必须 fail-loud——坏行/非对象/不可读均抛错并指出 file:line，
+    # 不静默跳过、不落盘（文件字节保持不变）。
+    events = run_log.read_events(path)
     _bind_review_scope(path, events, run_id, payload, normalized)
     key = _review_key(normalized)
     if any(event.get("type") == REVIEW_COMPLETED_EVENT and _review_key(event.get("payload")) == key

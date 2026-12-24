@@ -23,9 +23,11 @@ reviewer 为空、reviewer 就是实现者自己的 run、verdict=pass 却没有
      `AI_CONTEXT_STACK_GATE` 同款约定）。「有 run」指**可归属到任务**的 run
      （`run_started.payload.task_id` 非空）：一条任务都不挂的 run 历史没有 review 可核对，
      只留 INFO，不告警（否则 adoption 期会凭空多一条噪音）。
-  6. `review_state` 缺失或非法（不在 `REVIEW_STATES`）时按 verdict 映射
-     （pass→passed，其余→needs_revision）并在 WARN 中区分「缺」与「非法值」；
-     同一 `(task_scope, reviewer_run_id, round)` 去重，无归属记录仅做字段诊断。
+  6. 判定字段不得兜底转正（P102 P2 / G1）：`review_state` 缺失或非法（不在
+     `REVIEW_STATES`）判「不可判定」，不得按 verdict 语义映射为 passed/needs_revision；
+     已归属 scope 的最新 review 不可判定 → 该 scope 阻断（ERROR），不自动回退旧合法
+     状态；无归属（unbound）历史记录只做字段诊断（WARN），不影响门禁水位。
+     同一 `(task_scope, reviewer_run_id, round)` 去重。
   7. 坏行/坏 JSON/坏文件计入 INFO；无 `runs/` → 整腿 SKIP。
 
 只读：不写 run、不改卡；状态词表与字段名复用
@@ -129,25 +131,21 @@ def _implementer_runs(starts):
     return mapping
 
 
-def _mapped_state(payload, run_log):
-    """review_state 缺失或非法时按 verdict 映射（pass→passed，其余→needs_revision）。"""
+def _review_state(payload, run_log):
+    """解析 review_state：缺失/非法判 indeterminate（不可判定/阻断），不得按 verdict 兜底。"""
     states = getattr(run_log, "REVIEW_STATES", ())
     raw = payload.get("review_state")
     state = _norm(raw)
     if state in states:
         return state, None
-    verdict = _norm(payload.get("verdict"))
-    mapped = "passed" if verdict == "pass" else "needs_revision"
     if state:
         note = (
-            f"review_state 非法值 {raw!r}（不在 REVIEW_STATES；按 "
-            f"verdict={payload.get('verdict')!r} 映射为 {mapped}）"
+            f"review_state 非法值 {raw!r}（不在 REVIEW_STATES；"
+            f"不可判定/阻断，不得按 verdict 兜底）"
         )
     else:
-        note = (
-            f"缺 review_state（按 verdict={payload.get('verdict')!r} 映射为 {mapped}）"
-        )
-    return mapped, note
+        note = "缺 review_state（不可判定/阻断，不得按 verdict 兜底）"
+    return "indeterminate", note
 
 
 def _round_of(payload):
@@ -229,7 +227,7 @@ def check_review_independence(c, root=None):
                 unbound += 1
             reviewer = _norm(payload.get("reviewer_run_id"))
             round_no = _round_of(payload)
-            state, state_note = _mapped_state(payload, run_log)
+            state, state_note = _review_state(payload, run_log)
             verdict = _norm(payload.get("verdict"))
             independence = payload.get("independence")
 
@@ -265,6 +263,14 @@ def check_review_independence(c, root=None):
     cards = _scan_cards(workspace)
     gate_errors = 0
     for scope, (_rank, state, loc) in sorted(latest.items()):
+        if state == "indeterminate":
+            c.error(
+                f"review 状态不可判定：任务 {scope[2]} 最新 review_completed 的 "
+                f"review_state 缺失或非法（最后一条 review 见 {loc}）—— "
+                f"不得由 verdict 兜底转正；该 scope 阻断"
+            )
+            gate_errors += 1
+            continue
         if state not in ("needs_revision", "rejected"):
             continue
         card = cards.get(scope)

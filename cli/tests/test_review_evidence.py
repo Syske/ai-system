@@ -11,6 +11,8 @@
 - 追加：恰好 1 条、单行追加不改写既有内容、七字段 schema 完整；
   重复调用（同一 reviewer/task/round）不重复写；不同 round 各自记录；
 - 坏路径：append 抛 OSError；CLI 只写 stderr、exit 2、无 traceback；
+- 损坏行 fail-loud（P102 P2）：写入前严格读取，遇坏行抛错并指出 file:line，
+  零写入（文件字节不变）；verdict 写入端按封闭枚举 pass/changes_required/reject 校验；
 - env-gated：`AIC_RUN_JSONL` + `AIC_RUN_ID` 都在才写；缺失时零写入、exit 0；
 - reviewer_run_id 缺省时从 run_started 事件补齐；
 - `--help` 暴露 review-completed 子命令与关键参数。
@@ -202,6 +204,23 @@ class TestPayloadValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._append(_payload(review_state="approved"))
 
+    def test_verdict_must_be_closed_enum(self):
+        for bad in ("needs_revision", "changes_requested", "", "   ", "PASS"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                self._append(_payload(verdict=bad))
+
+    def test_verdict_enum_accepts_the_three_values(self):
+        for verdict, state in (
+            ("pass", "passed"),
+            ("changes_required", "needs_revision"),
+            ("reject", "rejected"),
+        ):
+            payload = _payload(
+                verdict=verdict, review_state=state, round=len(verdict)
+            )
+            event = self._append(payload)
+            self.assertEqual(event["payload"]["verdict"], verdict)
+
     def test_round_must_be_non_negative_int(self):
         for bad in (-1, "1", 1.5, True):
             with self.assertRaises(ValueError, msg=repr(bad)):
@@ -329,15 +348,21 @@ class TestAppendReviewCompleted(unittest.TestCase):
         )
         self.assertEqual(len(self.run_file.events("review_completed")), 2)
 
-    def test_corrupt_lines_do_not_break_dedupe(self):
+    def test_corrupt_lines_fail_loud_and_zero_write(self):
         with self.run_file.path.open("a", encoding="utf-8") as handle:
             handle.write("{not json\n")
             handle.write('{"type":"review_completed","ts":"x"}\n')
-        event = self.tool.append_review_completed(
-            self.run_file.path, "run-abc", _payload()
-        )
-        self.assertIsNotNone(event)
-        self.assertEqual(len(self.run_file.events("review_completed")), 2)
+        before_bytes = self.run_file.path.read_bytes()
+        before_lines = len(self.run_file.lines())
+        with self.assertRaises(ValueError) as ctx:
+            self.tool.append_review_completed(
+                self.run_file.path, "run-abc", _payload()
+            )
+        message = str(ctx.exception)
+        self.assertIn("run.jsonl:", message)
+        self.assertIn("invalid JSON", message)
+        self.assertEqual(self.run_file.path.read_bytes(), before_bytes)
+        self.assertEqual(len(self.run_file.lines()), before_lines)
 
     def test_unwritable_path_raises_oserror(self):
         bad = pathlib.Path(self._tmp.name) / "missing-dir" / "run.jsonl"

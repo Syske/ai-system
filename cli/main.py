@@ -890,6 +890,13 @@ def main():
         from cli.services import run_log_cli
         raise SystemExit(run_log_cli.main(sys.argv[2:]))
 
+    # P102 P2：`aic run record|confirm` 是 agent/user 事件的写入入口，certainty 由
+    # 写入路径固定（record→agent，confirm→user）。独立 argparse，必须在主 parser
+    # 前分流（工作流列表里没有名为 run 的 workflow）。
+    if len(sys.argv) > 1 and sys.argv[1] == "run":
+        from cli.services import run_cli
+        raise SystemExit(run_cli.main(sys.argv[2:]))
+
     # P119 W3：`aic evidence-pin show|checkout|cleanup` 固定证据到指定 commit。
     # 工具是 tools/evidence-pin.py（带连字符，不能直接 import 包名），用 importlib
     # 按文件加载，保持 `aic evidence-pin ...` 与直接运行完全等价。

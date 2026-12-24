@@ -5,7 +5,9 @@
 均不接 CLI 主入口；真实启动接线属于后续 R3。
 
 信任边界：
-- 所有事件由本模块的 AIC 代码路径产生，certainty 固定为 machine；
+- 顶层 certainty 由事件类型唯一决定（EVENT_CERTAINTIES）：machine 事件只由
+  本模块 AIC 代码路径产生；agent 事件只经 record_phase_event（aic run record）；
+  user 事件只经 record_plan_approved（aic run confirm）；
 - 顶层行 schema 沿用 P102 五字段 {type, ts, run_id, certainty, payload}，
   provenance 放在 payload 内且由机器覆盖，不接受调用方自述伪造；
 - provider 会话关闭不等于任务完成，不产生 completed / succeeded / verdict；
@@ -25,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 
 RUN_KINDS = ("command", "workflow", "skill")
-EVENT_TYPES = (
+MACHINE_EVENT_TYPES = (
     "run_started",
     "prompt_prepared",
     "agent_launched",
@@ -36,6 +38,16 @@ EVENT_TYPES = (
     "diagnostic_checked",
     "evidence_recorded",
 )
+# P102 P2：agent / user 事件由专用写入入口（aic run record / aic run confirm）产生，
+# 顶层 certainty 由事件类型唯一决定，调用方不得指定。
+AGENT_EVENT_TYPES = ("phase_event",)
+USER_EVENT_TYPES = ("plan_approved",)
+EVENT_TYPES = MACHINE_EVENT_TYPES + AGENT_EVENT_TYPES + USER_EVENT_TYPES
+EVENT_CERTAINTIES = {
+    **{name: "machine" for name in MACHINE_EVENT_TYPES},
+    **{name: "agent" for name in AGENT_EVENT_TYPES},
+    **{name: "user" for name in USER_EVENT_TYPES},
+}
 ACTOR_ROLES = ("orchestrator", "executor", "verifier", "user", "system")
 EVIDENCE_SCHEMA_VERSION = 1
 EVIDENCE_FORBIDDEN_KEYS = frozenset(
@@ -292,7 +304,7 @@ def _event_line(event_type, run_id, payload, now=None):
         "type": event_type,
         "ts": _iso_now(now),
         "run_id": run_id,
-        "certainty": "machine",
+        "certainty": EVENT_CERTAINTIES[event_type],
         "payload": payload,
     }
     return json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -739,4 +751,65 @@ def record_evidence(run, evidence, now=None):
     _append_event(
         run.jsonl_path, "evidence_recorded", run.run_id, evidence.payload(),
         now=now, run=run,
+    )
+
+
+def resolve_recorded_run_id(path, run_id=None):
+    """校验目标 run 日志存在且含 run_started；返回（并核验）该文件的 run_id。
+
+    P102 P2：agent / user 事件只能追加到真实存在的 run 记录里——目标文件必须存在，
+    且文件内 run_started 的 run_id 与调用方声明的 run_id 一致（防止向陌生/跨域文件追加）。
+    """
+    target = Path(path)
+    if not target.exists():
+        raise FileNotFoundError(f"run log path does not exist: {target}")
+    events = read_events(target)
+    started = next(
+        (event for event in events if event.get("type") == "run_started"), None
+    )
+    if started is None:
+        raise ValueError(f"no run_started event in {target}")
+    actual = started.get("run_id")
+    if not isinstance(actual, str) or not actual:
+        raise ValueError(f"run_started event missing run_id in {target}")
+    if run_id is not None and run_id != actual:
+        raise ValueError(
+            f"run_id {run_id!r} does not match run_started {actual!r} in {target}"
+        )
+    return actual
+
+
+def _record_certain_event(path, event_type, payload, certainty, run_id=None, now=None):
+    """按写入路径写入 agent/user 事件；certainty 由路径固定，不接受 payload 自述。"""
+    expected = EVENT_CERTAINTIES.get(event_type)
+    if expected is None:
+        raise ValueError(f"unsupported event type: {event_type!r}")
+    if expected != certainty:
+        raise ValueError(
+            f"event type {event_type!r} requires certainty {expected!r}; "
+            f"{certainty!r} write path cannot produce it"
+        )
+    if not isinstance(payload, dict):
+        raise TypeError("event payload must be a dict")
+    if "certainty" in payload:
+        raise ValueError(
+            "payload must not set certainty; certainty is fixed by the write path"
+        )
+    _reject_verdict_keys(payload, "payload")
+    actual_run_id = resolve_recorded_run_id(path, run_id)
+    _append_event(path, event_type, actual_run_id, payload, now=now)
+    return actual_run_id
+
+
+def record_phase_event(path, payload, run_id=None, now=None):
+    """Agent 写入路径：记录 phase_event（certainty 固定 agent）。"""
+    return _record_certain_event(
+        path, "phase_event", payload, "agent", run_id=run_id, now=now
+    )
+
+
+def record_plan_approved(path, payload, run_id=None, now=None):
+    """用户写入路径：记录 plan_approved（certainty 固定 user）。"""
+    return _record_certain_event(
+        path, "plan_approved", payload, "user", run_id=run_id, now=now
     )
