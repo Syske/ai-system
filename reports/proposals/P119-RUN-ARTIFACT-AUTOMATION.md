@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved** |
+| Status | **Implemented** |
 | Type | Structural（新增 CLI 子命令 + 工具脚本 + 技能取证步骤改写；不改 runtime/workflow 正文、不改既有 check 判定口径） |
 | Author | AI Maintainer |
 | Created | 2026-12-22 |
@@ -157,6 +157,39 @@
 
 ---
 
-## Implementation Record (待实施授权后追加)
+## Implementation Record (2026-12-24)
 
-未开始。**立项获批 ≠ 实施授权**：本提案状态 `Approved`；`cli/`、`tools/`、`skills/` 本轮零修改，须另行授予实施授权方可执行 §5。
+**状态：Implemented（2026-12-24）** — 实施授权：用户 2026-12-24「按这个优先级执行」（本会话，按 Approved 提案 §5 的 W1–W5 全量实施）。
+
+### 交付证据
+
+| 项 | 交付 | 证据 |
+|---|---|---|
+| W1 `aic run-log draft` | 新增 `cli/services/run_log_cli.py`（`repo_root_of` / `resolve_base` / `derive_file_lists` / `default_output_path` / `build_skeleton`）；`cli/main.py` 在 `card` 后分派 `run-log` | `cli/tests/test_run_log_cli.py` 13 用例 OK（九节 + Run ID 行、dry-run 不写盘、`--write` 默认 `<workspace>/logs/<workflow>-<ts>.md` 且被 `run_logs.main_chain_logs` 扫到、拒绝覆盖、git 派生含未提交/未跟踪、`--base` 默认 HEAD 无 upstream、非仓库报错、latest run 选择、`cli/main.py` 端到端） |
+| W2 `trailer --in-place/--repo/--print` | 扩展 `tools/run-log.py`：`_git_version_tuple` / `_resolve_msgfile`（`git rev-parse --git-path COMMIT_EDITMSG`，相对路径拼回 repo，兼容 worktree）/ `_inject_trailer`（`git interpret-trailers --in-place --trailer "Aic-Run-Id: <run_id>"`；git<2.2 退化打印建议行） | `cli/tests/test_run_log.py` 新增 6 用例（显式 msgfile、worktree 默认 msgfile、`--print`、缺 msgfile 报错、首条事件 run_id、`_git`/`_init_git_repo` 辅助）；`trailer` 原 stdout 行为保留（无 `--in-place` 时仍打印 `Aic-Run-Id:`） |
+| W3 `aic evidence-pin` | 新增 `tools/evidence-pin.py`（`show` / `checkout` / `cleanup`，`--repo` 默认 cwd 仓库；`cleanup` 缺省由 worktree 反推仓库）；`cli/main.py` 用 importlib 加载 `tools/evidence-pin.py` 分派 `evidence-pin` | `cli/tests/test_evidence_pin.py` 13 用例 OK（show sha256 + 前 N 行、任意 commit、缺路径报错、他 cwd 经 `--repo`、非仓库拒绝；checkout 干净 detached、拒绝已存在目录、缺省临时目录；cleanup 脏树无 `--force` 拒绝并回显、`--force` 清理并回显将删内容、干净清理、缺 `--repo` 反推、缺目录报错） |
+| W3 技能/模板文本 | `skills/review/SKILL.md:97`（commit 绑定段）、检查单（Adversarial Verification）与 Independence Gate whitelist 增「先跑 `aic evidence-pin`」；`templates/runtime/runtime-verify.md` Input Whitelist 增 `show/checkout/cleanup` 三条用法 + 共享 worktree 证据不可采；`workflows/verify.md` Context 增「先跑 `aic evidence-pin`」 | 文本随本实现提交；英文纪律区（`templates/runtime/*.md`、`workflows/*.md`）保持英文 |
+| W4 Inbox triage | 3 篇草稿登记去留（下表） | 本记录 |
+| W5 测试 | — | `python3 -m unittest cli.tests.test_run_log cli.tests.test_run_log_cli cli.tests.test_evidence_pin -q` → **68 OK** |
+| 工具索引 | `tools/README.md` 新增 `evidence-pin.py` 行并更新 `run-log.py` 行 | `check.py` 的 `tools/README.md` 注册校验通过 |
+
+### W4 Inbox triage 登记（不改内容归属，只登记去留）
+
+| 草稿 | 去留 | 去向 / 说明 |
+|---|---|---|
+| `governance/memory/drafts/20261214-no-tests-to-run-not-unittest-pass.md` | 保留（待后续维护周期 promote） | verify 判定口径：`mvn test` exit 0 + `No tests to run` 应记 `unittest = not-applicable` + 显式未验证项，不是 `pass` |
+| `governance/memory/drafts/20261214-review-shared-worktree-evidence.md` | 保留（待后续维护周期 promote） | review 取证纪律：已由本次 W3 文本（`aic evidence-pin`）承接；草稿仍保留其源证据 |
+| `governance/memory/drafts/20261125-code-review-ut-coverage.md` | 保留（待后续维护周期 promote） | review 检查项两条：①覆盖率口径是否落地到 `pom.xml`（jacoco excludes）；②`lenient(` / `MockitoJUnitRunner.Silent` 的 master→branch 增量 |
+
+计数：`triaged=3`，`promoted=0`，`redirected=0`，`discarded=0` —— 本轮只登记去留，不改草稿归属、不删除（后续维护周期按 `governance/memory/MEMORY_GUIDELINES.md` Triage 流程 promote）。
+
+### 验证
+
+- `python3 -m unittest cli.tests.test_run_log cli.tests.test_run_log_cli cli.tests.test_evidence_pin -q` → 68 OK
+- `python3 tools/check.py --profile=change --scope=repo` → **PASS: 0 error(s), 39 warning(s), 17 skipped**
+- `python3 tools/proposal-audit.py` → GATE ERRORS (0)，GATE WARNINGS (0)（`Status` 改为 `Implemented` 后，Approved-but-Review-Log 告警消失；Review Log 历史行未改）
+- `git diff --check` → 干净
+
+### 偏离
+
+- **无功能偏离**。实现细节两处补充：`tools/evidence-pin.py` 的 `cleanup --repo` 默认 `None`（由 worktree 反推仓库；提案只写「`--repo` 默认 cwd 所属仓库」，而 cleanup 按 worktree 反推更稳，且显式 `--repo` 仍可用）；`aic evidence-pin` 经 `cli/main.py` importlib 加载 `tools/evidence-pin.py`（带连字符的工具名不能直接 `import`，与直接运行脚本等价）。

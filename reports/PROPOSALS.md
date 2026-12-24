@@ -34,7 +34,7 @@
 | Implemented | Skill 产出契约（Artifact Contract） | 2026 | `proposals/P116-SKILL-ARTIFACT-CONTRACT.md` |
 | Implemented | 技能目录与按需加载入口（Skill Catalog & On-Demand Loading） | 2026 | `proposals/P117-SKILL-CATALOG-ON-DEMAND-LOADING.md` |
 | Implemented | 会话命名规范（Session Naming Discipline） | 2026 | `proposals/P118-SESSION-NAMING-DISCIPLINE.md` |
-| Approved | 运行产物自动化与证据固定（Run-Artifact Automation & Evidence Pinning） | 2026 | `proposals/P119-RUN-ARTIFACT-AUTOMATION.md` |
+| Implemented | 运行产物自动化与证据固定（Run-Artifact Automation & Evidence Pinning） | 2026 | `proposals/P119-RUN-ARTIFACT-AUTOMATION.md` |
 | Implemented | 移除 langchain 依赖（openai SDK 直调） | 2026 | `proposals/P12-LANGCHAIN-REMOVAL.md` |
 | Implemented | 破除 3 个 Skill 依赖环（S3） | 2026 | `proposals/P13-DEPENDENCY-CYCLE-CLEANUP.md` |
 | Implemented | 跨服务 SNAPSHOT 治理纪律（S4） | 2026 | `proposals/P14-SNAPSHOT-GOVERNANCE.md` |
